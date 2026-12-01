@@ -546,7 +546,8 @@
   .ew-pl{background:#5B9BD5}
   .ew-sp{background:repeating-linear-gradient(135deg,#BDD7EE 0 6px,#E3EEF8 6px 11px)}
   .ew-goal{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
-  .ew-goal::after{content:"Goal";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600}
+  .ew-goal::after{content:attr(data-label);position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;white-space:nowrap}
+  .ew-goal.at-end::after{left:auto;right:0;transform:none}   /* goal is the end of the bar: keep its label inside */
   .ew-ticks{position:relative;height:24px;margin-top:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
   .ew-ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
   .ew-ticks span.first{transform:none}
@@ -635,6 +636,14 @@
   .ew-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   .ew-more{margin-top:10px}
   .ew-more .btn{width:100%}
+  /* "Loaded at" line and Refresh button under the banner */
+  .ew-status{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-8px 0 16px}
+  .ew-status .asof{margin-top:0}
+  .ew-status .btn{padding:6px 12px;font-size:13px}
+  /* Expected amount on each sponsor card */
+  .ew-worth{font-size:13px;font-weight:600;text-align:right;line-height:1.15;color:var(--navy-deep);min-width:64px}
+  .ew-worth small{display:block;font-size:9.5px;font-weight:500;color:var(--muted)}
+  .ew-worth.dim{color:#9AA3B2}
   .ew-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--navy-deep);color:#fff;padding:11px 18px;border-radius:9px;font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:90vw;z-index:50}
   .bs-note{color:var(--muted);font-size:12.5px;margin:10px 0 0;font-style:italic;max-width:90ch}
 
@@ -949,6 +958,10 @@
         <div class="ew-bfacts"><span>Friday, May 21, 2027</span><span>Michigan Central Station, Detroit</span><span class="ew-days" id="ew-days" hidden></span></div>
       </div>
     </div>
+    <div class="ew-status" id="ew-status" hidden>
+      <div class="asof" id="ew-asof"></div>
+      <button class="btn" id="ew-refresh" type="button">Refresh</button>
+    </div>
     <div id="ew-msg"></div>
     <div id="ew-body" hidden>
      <div class="ew-top">
@@ -991,6 +1004,7 @@
         <input id="ew-f-search" type="search" placeholder="Search sponsor name…" aria-label="Search sponsors">
         <select id="ew-f-fund" aria-label="Fundraiser"><option value="">All fundraisers</option></select>
         <select id="ew-f-lk" aria-label="Likelihood"><option value="">All likelihoods</option><option>Confirmed</option><option>Confirmed - Need Names</option><option>Speculative</option><option>Unlikely</option><option>Declined</option></select>
+        <select id="ew-f-sort" aria-label="Sort by"><option value="lk">Sort: Likelihood</option><option value="amt">Sort: Largest first</option><option value="name">Sort: Name</option><option value="action">Sort: Most recent action</option></select>
         <button class="btn" id="ew-f-clear" type="button" hidden>Clear</button>
       </div>
       <div class="ew-count" id="ew-count"></div>
@@ -4846,7 +4860,8 @@ const EWMC_EDITABLE = EWMC_COLUMNS.filter(c => c.edit);
 /* ---------- 3. State ---------- */
 const EW = {
   rows: [], goal: 0, tickets: 0, loaded: false, loading: false,
-  filter: { search: "", fund: "", lk: "" }, shown: EWMC_PAGE_SIZE, openId: null, scale: 1
+  filter: { search: "", fund: "", lk: "" }, sort: "lk", shown: EWMC_PAGE_SIZE, openId: null, scale: 1,
+  loadedAt: null
 };
 
 /* ---------- 4. Small helpers ---------- */
@@ -4867,6 +4882,21 @@ const ewNeedsNames  = r => r.lk === "Confirmed - Need Names";
 const ewIsAddl      = r => r.lvl === "Additional Donation";
 const ewIsOfficial  = r => ewConfirmed(r) && r.lvl !== "" && !ewIsAddl(r);
 
+// What a sponsor is worth, for the amount shown on their card:
+// Sponsorship Amount if entered, else the Sponsorship Level's value, else the Target Level's value.
+function ewWorth(r) {
+  if (!ewBlank(r.samt))       return { amt: ewNum(r.samt),      from: "entered" };
+  if (tierAmount(r.lvl))      return { amt: tierAmount(r.lvl), from: "level" };
+  if (tierAmount(r.tgt))      return { amt: tierAmount(r.tgt), from: "target" };
+  return { amt: 0, from: "" };
+}
+// Excel date number (or a typed date) → a number we can sort on; blank = 0
+const ewDateValue = v => {
+  if (ewBlank(v)) return 0;
+  const n = Number(v); if (isFinite(n) && n > 0) return n;
+  const d = Date.parse(v); return isNaN(d) ? 0 : d / 86400000 + 25569;
+};
+
 // Turn one Excel row into a tidy sponsor object
 function ewMapRow(xl) {
   const r = {};
@@ -4885,9 +4915,13 @@ function ewMessage(title, text, isError) {
   if (isError) $("ew-retry").onclick = ewLoad;
 }
 
+// First load shows the loading message. A refresh keeps the current numbers on screen
+// until the new ones arrive, and if the refresh fails the old numbers stay with a note.
 function ewLoad() {
+  const refreshing = EW.loaded;
   EW.loading = true;
-  ewMessage("Loading the live EWMC numbers…");
+  if (refreshing) { $("ew-refresh").disabled = true; $("ew-refresh").textContent = "Refreshing…"; }
+  else ewMessage("Loading the live EWMC numbers…");
   client.getUserIdentityToken()
     .then(token => fetch(EWMC_READ_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: token }))
     .then(res => { if (!res.ok) throw new Error(`the EWMC flow returned status ${res.status}`); return res.json(); })
@@ -4901,14 +4935,33 @@ function ewLoad() {
       else if (Array.isArray(payload.goalRows) && payload.goalRows.length) EW.goal = ewNum(payload.goalRows[0]["Event Goal"]);
       EW.rows = rows.map(ewMapRow).filter(r => String(r.name).trim() !== "");
       EW.loaded = true;
+      EW.loadedAt = new Date();
+      if (EW.openId && !EW.rows.some(r => r.cid === EW.openId)) EW.openId = null;
       ewFillFundraisers();
       ewRenderAll();
-      $("ew-msg").innerHTML = ""; $("ew-body").hidden = false;
+      ewShowLoadedAt();
+      $("ew-msg").innerHTML = ""; $("ew-body").hidden = false; $("ew-status").hidden = false;
       requestAnimationFrame(ewDrawTicks);
+      if (refreshing) ewToast("Refreshed ✓");
     })
-    .catch(e => ewMessage("The EWMC numbers didn’t load", `Nothing is shown rather than something wrong. (${e.message || e})`, true))
-    .finally(() => { EW.loading = false; });
+    .catch(e => {
+      if (refreshing) ewToast(`Didn’t refresh: ${e.message || e}. Still showing the numbers loaded at ${ewTime(EW.loadedAt)}.`);
+      else ewMessage("The EWMC numbers didn’t load", `Nothing is shown rather than something wrong. (${e.message || e})`, true);
+    })
+    .finally(() => {
+      EW.loading = false;
+      $("ew-refresh").disabled = false; $("ew-refresh").textContent = "Refresh";
+    });
 }
+
+// "Loaded from the scoreboard Dec 1 at 10:42 AM"
+const ewTime = d => d ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+function ewShowLoadedAt() {
+  const d = EW.loadedAt; if (!d) return;
+  const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  $("ew-asof").textContent = `Loaded from the scoreboard ${day} at ${ewTime(d)}`;
+}
+$("ew-refresh").addEventListener("click", () => { if (!EW.loading) ewLoad(); });
 
 /* ---------- 6. The money rules ----------
    These are the same rules the tile used:
@@ -4976,8 +5029,12 @@ function ewRenderProgress(t) {
   $("ew-bar-in").style.width = t.inDoor / EW.scale * 100 + "%";
   $("ew-bar-pl").style.width = t.pledged / EW.scale * 100 + "%";
   $("ew-bar-sp").style.width = t.spec / EW.scale * 100 + "%";
-  $("ew-bar-goal").hidden = !(t.everything > goal);
-  $("ew-bar-goal").style.left = goal / EW.scale * 100 + "%";
+  // Goal marker: always shown (when there is a goal), labeled with the amount
+  const goalMark = $("ew-bar-goal"), goalAtEnd = goal >= EW.scale;
+  goalMark.hidden = !(goal > 0);
+  goalMark.style.left = goalAtEnd ? "calc(100% - 2px)" : goal / EW.scale * 100 + "%";
+  goalMark.classList.toggle("at-end", goalAtEnd);
+  goalMark.dataset.label = "Goal " + ewUsd(goal);
   ewDrawTicks();
 
   $("ew-list-in").innerHTML = ewSubList("Sponsorships", t.sponsorships, t.lists.sponsorships) +
@@ -5047,21 +5104,39 @@ function ewFiltered() {
     (!f.fund || r.fund === f.fund) &&
     (!f.lk || r.lk === f.lk));
 }
+// Sort order for the sponsor list (the Sort dropdown)
+const EWMC_LK_ORDER = { "Confirmed": 0, "Confirmed - Need Names": 1, "Speculative": 2, "": 3, "Unlikely": 4, "Declined": 5 };
+function ewSorted(list) {
+  const byName  = (a, b) => ewDisplayName(a).localeCompare(ewDisplayName(b));
+  const byMoney = (a, b) => (ewWorth(b).amt + b.door) - (ewWorth(a).amt + a.door) || byName(a, b);
+  const rules = {
+    lk:     (a, b) => (EWMC_LK_ORDER[a.lk] ?? 3) - (EWMC_LK_ORDER[b.lk] ?? 3) || byMoney(a, b),
+    amt:    byMoney,
+    name:   byName,
+    action: (a, b) => ewDateValue(b.ra) - ewDateValue(a.ra) || byName(a, b)   // no action date goes last
+  };
+  return [...list].sort(rules[EW.sort] || rules.lk);
+}
 function ewRenderRoster() {
-  const list = ewFiltered(), f = EW.filter, filtering = f.search || f.fund || f.lk, showing = Math.min(EW.shown, list.length);
+  const list = ewSorted(ewFiltered()), f = EW.filter, filtering = f.search || f.fund || f.lk, showing = Math.min(EW.shown, list.length);
   $("ew-count").textContent = filtering
     ? `${list.length} match${list.length === 1 ? "" : "es"} of ${EW.rows.length} · showing ${showing}`
     : list.length > EW.shown ? `Showing ${showing} of ${EW.rows.length} sponsors` : `${EW.rows.length} sponsors`;
   $("ew-f-clear").hidden = !filtering;
 
   $("ew-roster").innerHTML = list.length ? list.slice(0, EW.shown).map(r => {
-    const meta = [String(r.sname || "").trim() ? r.name : "", tierShort(r.lvl || r.tgt) || "—", r.fund].filter(Boolean).map(esc).join(" · ");
+    // Show the Sponsorship Level, or say "Target:" when only a Target Level is set
+    const tierText = r.lvl ? tierShort(r.lvl) : r.tgt ? "Target: " + tierShort(r.tgt) : "No level yet";
+    const meta = [String(r.sname || "").trim() ? r.name : "", tierText, r.fund].filter(Boolean).map(esc).join(" · ");
+    const w = ewWorth(r), wDim = r.lk === "Unlikely" || r.lk === "Declined";
+    const worthHtml = w.amt ? `<span class="ew-worth${wDim ? " dim" : ""}">${ewUsd(w.amt)}<small>${w.from === "entered" ? "amount" : w.from}</small></span>` : "";
     const open = r.cid === EW.openId;
     return `<div class="ew-card${open ? " open" : ""}" data-id="${esc(r.cid)}">
       <button class="ew-row" type="button" aria-expanded="${open}">
         <span><span class="ew-name">${esc(ewDisplayName(r))}</span><span class="ew-meta">${meta}</span></span>
         <span class="ew-right">
           ${r.lk ? `<span class="ew-lk ${EWMC_LK_STYLE[r.lk] || ""}">${esc(EWMC_LK_LABEL[r.lk] || r.lk)}</span>` : ""}
+          ${worthHtml}
           ${r.door ? `<span class="ew-door">${ewUsd(r.door)}<small>in door</small></span>` : ""}
           <span class="ew-chev">›</span>
         </span>
@@ -5162,6 +5237,7 @@ function ewRenderAll() {
 $("ew-f-search").addEventListener("input", e => { EW.filter.search = e.target.value.trim().toLowerCase(); EW.shown = EWMC_PAGE_SIZE; ewRenderRoster(); });
 $("ew-f-fund").addEventListener("change", e => { EW.filter.fund = e.target.value; EW.shown = EWMC_PAGE_SIZE; ewRenderRoster(); });
 $("ew-f-lk").addEventListener("change", e => { EW.filter.lk = e.target.value; EW.shown = EWMC_PAGE_SIZE; ewRenderRoster(); });
+$("ew-f-sort").addEventListener("change", e => { EW.sort = e.target.value; EW.shown = EWMC_PAGE_SIZE; ewRenderRoster(); });
 $("ew-f-clear").addEventListener("click", () => {
   EW.filter = { search: "", fund: "", lk: "" }; EW.shown = EWMC_PAGE_SIZE;
   ["ew-f-search", "ew-f-fund", "ew-f-lk"].forEach(id => $(id).value = "");
