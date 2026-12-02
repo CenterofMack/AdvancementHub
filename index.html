@@ -1416,7 +1416,7 @@ document.addEventListener("click", e => { if (!MENUS.some(m => m.contains(e.targ
      issues   (one row per mailing, from Issues & Costs)
    It loads the first time the tab is opened, then stays loaded. */
 const MAILING_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/10/workflows/3deacbca1425429ba318a9d0bf00e81d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ewVzuzfFlHLw-0KwmYjTt24ZcHYkywHphWq5IURs2kM";
-const MP = { prog: "Internal", view: "Tracking", data: null, loaded: false, loading: false };
+const MP = { prog: "Internal", view: "Tracking", cutMode: "complete", data: null, loaded: false, loading: false };
 const MP_SUB = { Internal: "Internal mailings: Impact, Bi-Monthly Mailing and Capitol Confidential", External: "External mailings" };
 const MP_PROGRAMS = [
   { key: "Impact", name: "Impact Newsletter", color: "#006C85" },
@@ -1464,9 +1464,22 @@ function mpLoad() {
 }
 
 // The month the current-year lines stop at: the last complete month
-function mpCut() {
+function mpCompleteMonth() {
   const st = MP.data.settings || {}, m = Math.round(num(st.lastCompleteMonth));
   return m >= 1 && m <= 12 ? m : 12;
+}
+// Month of the last run date in the report year (null if it can't be worked out)
+function mpRunMonth(year) {
+  const dt = toDate((MP.data.settings || {}).dataThrough); if (!dt) return null;
+  const y = dt.getUTCFullYear();
+  return y > year ? 12 : y < year ? null : dt.getUTCMonth() + 1;
+}
+// "complete" = through the last complete month; "latest" = through the last run date
+function mpCut(year) {
+  const full = mpCompleteMonth();
+  if (MP.cutMode !== "latest") return full;
+  const run = mpRunMonth(year);
+  return run && run > full ? run : full;
 }
 function mpThrough() {
   const st = MP.data.settings || {};
@@ -1532,10 +1545,17 @@ function mpBarChart(cats, series, fmt, label) {
 
 /* --- Traditional Tracking: year-to-date pacing --- */
 function mpDrawTracking() {
-  const d = MP.data, cut = mpCut(), year = Math.round(num(d.settings && d.settings.reportYear)) || new Date().getFullYear();
+  const d = MP.data, year = Math.round(num(d.settings && d.settings.reportYear)) || new Date().getFullYear();
+  const cut = mpCut(year), full = mpCompleteMonth(), partial = cut > full;
+  const runDate = fmtDate(d.settings && d.settings.dataThrough), runM = mpRunMonth(year);
   const yearColors = [{ color: "#A7AFBD", width: 2 }, { color: "#5B9BD5", width: 2 }, { color: "var(--navy-deep)", width: 3 }];
+  const btn = (mode, label) => `<button type="button" data-mpc="${mode}" aria-pressed="${MP.cutMode === mode}">${label}</button>`;
+  const latestLabel = runM && runM > full ? `Through last run (${runDate})` : `Through last run`;
   let html = `<div class="card"><h2>Traditional Tracking</h2>
-    <p class="sub">Running total by gift date. Is this year ahead of or behind the last two? ${year} is shown through ${MP_MONTH_FULL[cut - 1]}, the last complete month.</p>`;
+    <div style="margin:4px 0 10px"><span class="segbtn">${btn("complete", "Through " + MP_MON[full - 1] + " (complete months)")}${btn("latest", latestLabel)}</span></div>
+    <p class="sub">Running total by gift date. Is this year ahead of or behind the last two? ${partial
+      ? `${year} is shown through ${runDate}. ${MP_MONTH_FULL[cut - 1]} is only partly in, while earlier years show the full month, so ${MP_MON[cut - 1]} will look low until it ends.`
+      : `${year} is shown through ${MP_MONTH_FULL[cut - 1]}, the last complete month.`}</p>`;
   MP_PROGRAMS.forEach(p => {
     const prog = d.monthly.find(m => m.program === p.key); if (!prog) return;
     const yrs = prog.years.filter(y => y.year <= year).sort((a, b) => a.year - b.year).slice(-3);
@@ -1548,7 +1568,7 @@ function mpDrawTracking() {
     const at = s => s ? num(s.values[cut - 1]) : 0, chg = (a, b) => b ? (a - b) / b : null;
     const pc = v => v === null ? "" : `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${(v * 100).toFixed(0)}% vs. ${year - 1}</span>`;
     html += `<h3 style="margin:22px 0 4px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">${esc(p.name)}</h3>
-      <div class="mp-pace"><span>${year} through ${MP_MON[cut - 1]}: <b>${money(at(cur))}</b> ${pc(chg(at(cur), at(prev)))}</span>
+      <div class="mp-pace"><span>${year} through ${partial ? runDate : MP_MON[cut - 1]}: <b>${money(at(cur))}</b> ${pc(chg(at(cur), at(prev)))}</span>
         <span><b>${mpCount(at(curG))}</b> gifts ${pc(chg(at(curG), at(prevG)))}</span></div>
       <div class="mp-grid">
         <div class="mp-chart chart"><h4>Gross income, year to date</h4>${mpLineChart(inc, mpMoney, p.name + " gross income year to date")}</div>
@@ -1556,6 +1576,10 @@ function mpDrawTracking() {
       </div>${mpLegend(inc)}`;
   });
   $("mpv-Tracking").innerHTML = html + `</div>`;
+  $("mpv-Tracking").querySelectorAll("[data-mpc]").forEach(b => b.onclick = () => {
+    if (MP.cutMode === b.dataset.mpc) return;
+    MP.cutMode = b.dataset.mpc; mpDrawTracking();
+  });
 }
 
 /* --- Cost & Return: what each program costs against what it brings in --- */
