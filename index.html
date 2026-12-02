@@ -2597,7 +2597,9 @@ function renderOverview(rows) {
   const fr = OV.filter(r => r.section === "Fundraising"); const v = i => num(fr[i] && fr[i].value);
   const goal = v(1), moneyIn = v(2), projected = v(3), ye = v(4), vsGoal = v(5), pctGoal = v(6);
   // Stretch goal: ribs from Chris's smoker if MONEY IN THE DOOR reaches it (projections don't count, they gotta earn it)
-  const MEAT_GOAL = 14e6, meatWon = moneyIn >= MEAT_GOAL;
+  // Meat Spectacular target by projection year (add next year's line here; a year not listed uses the newest one)
+  const MEAT_GOALS = { "2026": 14e6, "2027": 14.5e6 };
+  const MEAT_GOAL = MEAT_GOALS[PY.year] || MEAT_GOALS[Object.keys(MEAT_GOALS).sort().pop()], meatWon = moneyIn >= MEAT_GOAL;
   const scale = Math.max(goal, ye, MEAT_GOAL) * 1.08 || 1;
   // Notch spacing: the smallest step that keeps it to about 16 notches; amounts on every notch or every other one
   const step = [100e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6, 25e6].find(s => scale / s <= 16) || 50e6;
