@@ -1665,6 +1665,7 @@ function mpxCredit() {
 }
 // Labels for 24 months from January of the appeal year
 const MPX_24 = [...MP_MON, ...MP_MON.map(m => m + " Y2")];
+const MPX_DATA_START = 2022;   // first year in the income query (Gift Date >= 1/1/2022)
 function mpxLine24(series, fmt, label) {
   const W = 560, H = 250, L = 62, R = 14, T = 14, B = 30;
   const all = series.flatMap(s => s.values.filter(v => v !== null));
@@ -1711,7 +1712,8 @@ function mpxDrawAppealYear(box, year, full, cut, partial, runDate, latestLabel) 
 
   // Table 2: raised to date, by the year the appeal was written (last six years)
   const yrs = [];
-  for (let y = year - 5; y <= year; y++) yrs.push(y);
+  // The income query starts 1/1/2022, so appeals written before 2022 are missing their early gifts - leave them off
+  for (let y = Math.max(year - 5, MPX_DATA_START); y <= year; y++) yrs.push(y);
   let rows2 = "";
   yrs.slice().reverse().forEach(y => {
     let tot = 0, gifts = 0;
@@ -1737,7 +1739,7 @@ function mpxDrawAppealYear(box, year, full, cut, partial, runDate, latestLabel) 
     <div class="bs-tablewrap"><table class="bs">
       <thead><tr><th class="txt">Appeals written in</th>${MPX_PROGRAMS.map(pp => `<th>${esc(pp.name)}</th>`).join("")}<th>Total</th><th>Gifts</th></tr></thead>
       <tbody>${rows2}</tbody></table></div>
-    <p class="bs-note">Older years are essentially final. Charts below run 24 months from January of the year the appeals were written ("Y2" is the following year), so each year's appeals line up month by month.</p>`;
+    <p class="bs-note">Older years are essentially final. Starts with ${MPX_DATA_START} appeals because the gift data begins 1/1/${MPX_DATA_START}. Charts below run 24 months from January of the year the appeals were written ("Y2" is the following year), so each year's appeals line up month by month.</p>`;
   MPX_PROGRAMS.forEach(pp => {
     const p = ay(pp.key); if (!p) return;
     const show = p.years.filter(y => y.year <= year).sort((a, b) => a.year - b.year).slice(-3);
