@@ -6029,6 +6029,7 @@ const AH_DIR = "Special directions for a special request";
 const AH_TEMPLATES = [
   { name: "Meeting recap", questions: [
     { id: "who", label: "Who attended?", type: "text" },
+    { id: "bluf", label: "BLUF", type: "long", hint: "Bottom line up front" },
     { id: "topics", label: "What was discussed?", type: "long" },
     { id: "interests", label: "Interests or concerns they raised", type: "long" },
     { id: "next", label: "Next steps and who owns them", type: "long" }
@@ -6149,7 +6150,7 @@ function ahRenderReqs() {
 
 function ahTemplateFields() {
   const t = AH_TEMPLATES.find(x => x.name === AH.tpl) || AH_TEMPLATES[0];
-  $("ah-q-wrap").innerHTML = t.questions.length ? `<details class="ah-req" open style="margin-top:12px"><summary><span>${esc(t.name)}</span></summary><div class="ah-grid2">${t.questions.map(q => `<div${q.type === "long" ? "" : ""}><label class="ah-l" for="ah-tq-${q.id}">${esc(q.label)}</label>${q.type === "long" ? `<textarea id="ah-tq-${q.id}" rows="2"></textarea>` : `<input type="text" id="ah-tq-${q.id}">`}</div>`).join("")}</div></details>` : "";
+  $("ah-q-wrap").innerHTML = t.questions.length ? `<details class="ah-req" open style="margin-top:12px"><summary><span>${esc(t.name)}</span></summary><div class="ah-grid2">${t.questions.map(q => `<div${q.type === "long" ? "" : ""}><label class="ah-l" for="ah-tq-${q.id}">${esc(q.label)}</label>${q.type === "long" ? `<textarea id="ah-tq-${q.id}" rows="2"${q.hint ? ` placeholder="${esc(q.hint)}"` : ""}></textarea>` : `<input type="text" id="ah-tq-${q.id}"${q.hint ? ` placeholder="${esc(q.hint)}"` : ""}>`}</div>`).join("")}</div></details>` : "";
 }
 
 function ahWire() {
@@ -6205,7 +6206,7 @@ function ahCollect() {
     contact: { address: v("ah-contact-addr"), email: v("ah-contact-email"), phone: v("ah-contact-phone"), directions: v("ah-contact-dir") },
     action: { category: v("ah-cat"), location: v("ah-loc"), date: v("ah-date"), completed: v("ah-done"), fundraisers: frs,
       interests: checked("ah-int"), summary: v("ah-sum"), notes: v("ah-notes") },
-    template: { name: t.name, answers: t.questions.map(q => ({ question: q.label, answer: v("ah-tq-" + q.id) })) },
+    template: { name: t.name, answers: t.questions.map(q => ({ question: q.label, hint: q.hint || "", answer: v("ah-tq-" + q.id) })) },
     reportingRequests: v("ah-extra"),
     attachments: AH.files.map(f => f.name)
   };
@@ -6237,7 +6238,7 @@ function ahSubmit() {
   if (d.requests.includes("gift")) body += `\nINCOMING GIFT\n${line("Amount", money2(d.gift.amount))}${line("Gift type", d.gift.giftType)}${line("Expected", d.gift.expected)}${line(AH_DIR, d.gift.directions)}`;
   if (d.requests.includes("contact")) body += `\nCONTACT INFO UPDATE\n${line("New address", d.contact.address)}${line("New email", d.contact.email)}${line("New phone", d.contact.phone)}${line(AH_DIR, d.contact.directions)}`;
   body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date", d.action.date)}${line("Completed", d.action.completed)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Philanthropic interests", d.action.interests.join(", "))}${line("Summary", d.action.summary)}`;
-  if (d.template.answers.some(a => a.answer)) body += `\n${d.template.name.toUpperCase()}\n` + d.template.answers.filter(a => a.answer).map(a => `${a.question}\n${a.answer}\n`).join("");
+  if (d.template.answers.some(a => a.answer)) body += `\n${d.template.name.toUpperCase()}\n` + d.template.answers.filter(a => a.answer).map(a => `${a.question}${a.hint ? " (" + a.hint.toLowerCase() + ")" : ""}\n${a.answer}\n`).join("");
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
