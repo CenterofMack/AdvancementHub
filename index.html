@@ -1982,7 +1982,7 @@ function mpxResults(c) {
       const sign = String(b.better).toLowerCase() === "lower" ? "≤" : "≥";
       return `${esc(b.metric)}: <span style="${CLR.g};padding:0 5px;border-radius:4px">${sign} ${esc(f(b.green))}</span> <span style="${CLR.y};padding:0 5px;border-radius:4px">${sign} ${esc(f(b.yellow))}</span>`;
     }).join(" &nbsp;·&nbsp; ");
-    return `<div style="margin:2px 0"><b>${type}:</b> ${items}</div>`;
+    return `<div style="margin:2px 0"><b>${type === "House File" ? "House File (Michigan + National House File)" : "Prospect (Michigan + National Prospect)"}:</b> ${items}</div>`;
   }).join("");
 
   return `<div class="card">
