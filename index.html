@@ -1656,6 +1656,21 @@ function mpxBars(bars, fmt, label) {
   return svgOpen(W, H, label) + g + "</svg>";
 }
 
+// Sideways bars, one per mailing, with the amount and gift count at the end. bars: [{ label, sub, value, gifts, color }]
+function mpxHBars(bars, label) {
+  const W = 560, rowH = 34, T = 6, L = 118, R = 120, H = T * 2 + rowH * bars.length;
+  const max = Math.max(1, ...bars.map(b => b.value)), x = v => L + (W - L - R) * v / max;
+  let g = "";
+  bars.forEach((b, i) => {
+    const y0 = T + rowH * i, bh = 20, yb = y0 + (rowH - bh) / 2;
+    g += `<text x="${L - 10}" y="${yb + 9}" text-anchor="end" style="font-size:12.5px;font-weight:700;fill:var(--ink)">${esc(b.label)}</text>`;
+    g += `<text class="ax" x="${L - 10}" y="${yb + 21}" text-anchor="end" style="font-size:10px">${esc(b.sub)}</text>`;
+    g += `<rect x="${L}" y="${yb}" width="${Math.max(2, x(b.value) - L)}" height="${bh}" rx="3" fill="${b.color}" data-tip="${esc(b.label)}: ${esc(money(b.value))}, ${esc(mpCount(b.gifts))} gifts"/>`;
+    g += `<text x="${x(b.value) + 8}" y="${yb + 14}" style="font-size:12px;font-weight:700;fill:var(--ink)">${esc(money(b.value))}<tspan class="ax" style="font-weight:400"> · ${esc(mpCount(b.gifts))} gifts</tspan></text>`;
+  });
+  return svgOpen(W, H, label) + g + "</svg>";
+}
+
 /* Program summary, credited to the year the appeal was written */
 function mpxAppealYear(c) {
   const d = MP.ext, ay = key => (d.byAppealYear || []).find(m => m.program === key);
@@ -1699,17 +1714,13 @@ function mpxAppealYear(c) {
       const r = yr(p, y);
       bars.push({ label: String(y), value: r ? num(r.total) : 0, color: pp.color, faded: y !== year, note: y === year ? "so far" : "" });
     }
-    // Lines: each of this year's mailings, running total by month
-    const mine = (d.byAppeal || []).filter(a => a.program === pp.key && num(a.appealYear) === year && Array.isArray(a.months))
+    // Sideways bars: each of this year's mailings, raised so far
+    const mine = (d.byAppeal || []).filter(a => a.program === pp.key && num(a.appealYear) === year)
       .sort((a, b) => num(a.start) - num(b.start));
-    const lines = mine.map((a, i) => {
-      const sd = toDate(a.start), startM = sd ? sd.getUTCMonth() : 0; let run = 0;
-      return { name: mpxCode(a.appeal), color: MPX_LINE_COLORS[i % MPX_LINE_COLORS.length], width: 2.5,
-        values: a.months.map((v, m) => { if (m >= cut) return null; run += num(v); return m < startM && run === 0 ? null : run; }) };
-    });
+    const hbars = mine.map(a => ({ label: mpxCode(a.appeal), sub: "Mailed " + fmtDate(a.start), value: num(a.amount), gifts: num(a.gifts), color: pp.color }));
     html += mpxH3(esc(pp.name)) + `<div class="mp-grid">
       <div class="mp-chart chart"><h4>Raised by each year's mailings</h4>${mpxBars(bars, mpMoney, pp.name + " raised by year of mailing")}</div>
-      <div class="mp-chart chart"><h4>${year} mailings, running total</h4>${lines.length ? mpLineChart(lines, mpMoney, pp.name + " " + year + " mailings") + mpLegend(lines) : `<p class="sub">No ${year} mailings yet.</p>`}</div>
+      <div class="mp-chart chart"><h4>${year} mailings, raised so far</h4>${hbars.length ? mpxHBars(hbars, pp.name + " " + year + " mailings") : `<p class="sub">No ${year} mailings yet.</p>`}</div>
     </div>`;
   });
   return html + `<p class="bs-note">Pledges and recurring-gift records are left out; their payments count. Mailings before ${MPX_DATA_START} aren't shown because the gift data starts 1/1/${MPX_DATA_START}.</p></div>`;
