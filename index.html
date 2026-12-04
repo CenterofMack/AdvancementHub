@@ -1640,9 +1640,6 @@ function mpxControls(c, canLatest, part) {
   let html = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 4px">`;
   {
     html += sel("mpx-grp", "Group by", opt("program", "Each program", MP.extGroup) + opt("type", "House File vs. Prospect", MP.extGroup) + opt("all", "All External combined", MP.extGroup));
-    const appealYearView = MP.extCredit === "appeal" && MP.ext.hasAppealYear;
-    if (!appealYearView && MP.extMeasure === "net") MP.extMeasure = "gross";   // net needs mailing costs, so only by year written
-    html += sel("mpx-meas", "Show", opt("gross", "Gross income", MP.extMeasure) + (appealYearView ? opt("net", "Net income (after mailing cost)", MP.extMeasure) : "") + opt("gifts", "Number of gifts", MP.extMeasure));
     if (MP.ext.hasAppealYear) html += sel("mpx-cr", "Credit gifts by", opt("appeal", "Year appeal was written (Mackinac preference)", MP.extCredit) + opt("gift", "Gift date", MP.extCredit));
     html += sel("mpx-thru", "Through", (canLatest ? opt("latest", `Last run (${c.runDate})`, MP.extCut) : "") + opt("complete", `End of ${MP_MONTH_FULL[c.full - 1]}`, canLatest ? MP.extCut : "complete"));
   }
@@ -1742,6 +1739,15 @@ function mpxLargeGifts(c) {
   </div>`;
 }
 
+// "Show" dropdown that sits above the charts (it only changes the charts, not the table above)
+function mpxShowSel(allowNet) {
+  if (!allowNet && MP.extMeasure === "net") MP.extMeasure = "gross";   // net needs mailing costs, so only by year written
+  const o = (v, t) => `<option value="${v}"${MP.extMeasure === v ? " selected" : ""}>${t}</option>`;
+  return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:26px 0 4px;padding-top:16px;border-top:1px solid var(--line)">
+    <h3 style="margin:0;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Charts</h3>
+    <div class="bs-through"><label for="mpx-meas">Show</label><select id="mpx-meas">${o("gross", "Gross income")}${allowNet ? o("net", "Net income (after mailing cost)") : ""}${o("gifts", "Number of gifts")}</select></div></div>`;
+}
+
 /* Groups for the "Group by" dropdown: each program, House File vs. Prospect, or everything */
 function mpxGroups() {
   const P = k => MPX_PROGRAMS.find(p => p.key === k);
@@ -1770,38 +1776,36 @@ function mpxAppealYear(c) {
   const net = (g, y) => { const ms = mailings(g, y), withC = ms.filter(a => a.appeal in costOf);
     return { value: withC.reduce((s2, a) => s2 + num(a.amount) - costOf[a.appeal], 0), left: ms.length - withC.length, n: ms.length }; };
 
-  let rows = "", tot = { a: 0, b: 0, f: 0, g: 0, h: 0, na: 0, nf: 0, left: 0 };
+  let rows = "", netRows = "", tot = { a: 0, b: 0, f: 0, g: 0, h: 0, na: 0, nf: 0, left: 0 };
   groups.forEach(g => {
     const a = gross(g, year, true), b = gross(g, year - 1, true), f = gross(g, year - 1, false);
     const gi = gifts(g, year, true), hi = gifts(g, year - 1, true);
     const na = net(g, year), nf = net(g, year - 1);
     tot.a += a; tot.b += b; tot.f += f; tot.g += gi; tot.h += hi; tot.na += na.value; tot.nf += nf.value; tot.left += na.left + nf.left;
     const sw = g.programs.map(pr => `<i class="sw" style="background:${mpxProgColor(pr)}"></i>`).join("");
-    rows += meas === "net"
-      ? `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(na.value)}${na.left ? ` <span class="sub" style="font-size:11px">(${na.n - na.left} of ${na.n} mailings)</span>` : ""}</td><td>${money(nf.value)}${nf.left ? ` <span class="sub" style="font-size:11px">(${nf.n - nf.left} of ${nf.n})</span>` : ""}</td><td>${money(a)}</td><td>${money(f)}</td></tr>`
-      : `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(a)}</td><td>${money(b)}</td><td>${mpxPc(mpxChg(a, b))}</td><td>${money(f)}</td><td>${mpCount(gi)}</td><td>${mpCount(hi)}</td><td>${mpxPc(mpxChg(gi, hi))}</td></tr>`;
+    netRows += `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(na.value)}${na.left ? ` <span class="sub" style="font-size:11px">(${na.n - na.left} of ${na.n} mailings)</span>` : ""}</td><td>${money(nf.value)}${nf.left ? ` <span class="sub" style="font-size:11px">(${nf.n - nf.left} of ${nf.n})</span>` : ""}</td><td>${money(a)}</td><td>${money(f)}</td></tr>`;
+    rows += `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(a)}</td><td>${money(b)}</td><td>${mpxPc(mpxChg(a, b))}</td><td>${money(f)}</td><td>${mpCount(gi)}</td><td>${mpCount(hi)}</td><td>${mpxPc(mpxChg(gi, hi))}</td></tr>`;
   });
-  if (groups.length > 1) rows += meas === "net"
-    ? `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.na)}</td><td>${money(tot.nf)}</td><td>${money(tot.a)}</td><td>${money(tot.f)}</td></tr>`
-    : `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.a)}</td><td>${money(tot.b)}</td><td>${mpxPc(mpxChg(tot.a, tot.b))}</td><td>${money(tot.f)}</td><td>${mpCount(tot.g)}</td><td>${mpCount(tot.h)}</td><td>${mpxPc(mpxChg(tot.g, tot.h))}</td></tr>`;
+  if (groups.length > 1) netRows += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.na)}</td><td>${money(tot.nf)}</td><td>${money(tot.a)}</td><td>${money(tot.f)}</td></tr>`;
+  if (groups.length > 1) rows += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.a)}</td><td>${money(tot.b)}</td><td>${mpxPc(mpxChg(tot.a, tot.b))}</td><td>${money(tot.f)}</td><td>${mpCount(tot.g)}</td><td>${mpCount(tot.h)}</td><td>${mpxPc(mpxChg(tot.g, tot.h))}</td></tr>`;
 
   const ns = Array.isArray(d.noStart) ? d.noStart : [];
   const flag = ns.length ? `<div class="mp-flag">Heads up: ${ns.length} appeal${ns.length === 1 ? " has" : "s have"} no Appeal Start Date in RE, so ${money(ns.reduce((a, x) => a + num(x.amount), 0))} isn't counted in any year: ${esc(ns.slice(0, 6).map(x => x.appeal).join("; "))}${ns.length > 6 ? "; …" : ""}.</div>` : "";
   const thru = partial ? runDate : `the end of ${MP_MONTH_FULL[cut - 1]}`;
-  const head = meas === "net"
-    ? `<th class="txt">Program</th><th>${year} mailings, net so far</th><th>${year - 1} mailings, net final</th><th>${year} gross so far</th><th>${year - 1} gross final</th>`
-    : `<th class="txt">Program</th><th>${year} mailings</th><th>${year - 1} mailings, YTD</th><th>Change</th><th>${year - 1} mailings, final</th><th>Gifts ${year}</th><th>Gifts ${year - 1}, YTD</th><th>Gift change</th>`;
+  const netHead = `<th class="txt">Program</th><th>${year} mailings, net so far</th><th>${year - 1} mailings, net final</th><th>${year} gross so far</th><th>${year - 1} gross final</th>`;
+  const head = `<th class="txt">Program</th><th>${year} mailings</th><th>${year - 1} mailings, YTD</th><th>Change</th><th>${year - 1} mailings, final</th><th>Gifts ${year}</th><th>Gifts ${year - 1}, YTD</th><th>Gift change</th>`;
 
   let html = `<div class="card">
     <p class="sub" style="margin-top:0"><b>How this is counted:</b> every gift goes to the year its appeal was written (RE Appeal Start Date), no matter when the gift arrives.
       Think of it as asking how many copies the <i>Black Album</i> has sold over its life, not how many Metallica albums sold this calendar year.
       A January gift to a December mailing still counts for the December mailing's year.</p>
     ${flag}
-    ${mpxH3(meas === "net" ? `Net income: ${year} mailings vs. ${year - 1} mailings` : `${year} mailings vs. ${year - 1} mailings, through ${esc(thru)}`)}
-    <p class="sub">${meas === "net"
-      ? `Net is each mailing's income minus its cost in RE. Mailings with no cost entered yet are left out of net (the count shows how many are in), so ${year} net will fill in as costs are entered. Gross is shown for comparison.`
-      : `${year - 1} YTD is what the ${year - 1} mailings had raised by this date last year, so the comparison is fair. ${year - 1} final is everything those mailings have raised to date. All dollar figures are gross income (before mailing costs).`}</p>
-    <div class="bs-tablewrap"><table class="bs"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    ${mpxH3(`${year} mailings vs. ${year - 1} mailings, through ${esc(thru)}`)}
+    <p class="sub">${year - 1} YTD is what the ${year - 1} mailings had raised by this date last year, so the comparison is fair. ${year - 1} final is everything those mailings have raised to date. All dollar figures are gross income (before mailing costs).</p>
+    <div class="bs-tablewrap"><table class="bs"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${mpxShowSel(true)}
+    ${meas === "net" ? `<p class="sub">Net is each mailing's income minus its cost in RE. Mailings with no cost entered yet are left out of net (the count shows how many are in), so ${year} net will fill in as costs are entered.</p>
+      <div class="bs-tablewrap" style="margin-bottom:6px"><table class="bs"><thead><tr>${netHead}</tr></thead><tbody>${netRows}</tbody></table></div>` : ""}`;
 
   const fmt = meas === "gifts" ? mpCount : mpMoney;
   groups.forEach(g => {
@@ -1856,7 +1860,8 @@ function mpxGiftDate(c) {
     ${mpxH3(`Year to date through ${esc(thru)}`)}
     <div class="bs-tablewrap"><table class="bs">
       <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1} YTD</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1} YTD</th><th>Gift change</th><th>Avg gift ${year}</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`;
+      <tbody>${rows}</tbody></table></div>
+    ${mpxShowSel(false)}`;
   const key = meas === "gifts" ? "gifts" : "amount", fmt = meas === "gifts" ? mpCount : mpMoney;
   groups.forEach(g => {
     const yrs = [year - 2, year - 1, year];
