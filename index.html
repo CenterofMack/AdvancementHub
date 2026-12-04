@@ -1893,7 +1893,10 @@ function mpxResults(c) {
       part += rowHtml(`Total: ${esc(region === "Michigan" && type === "Prospect" ? "Michigan Prospect" : region === "National" && type === "Prospect" ? "National Prospect" : region === "Michigan" ? "House File" : "National House File")}`, tx.partial ? '<span style="font-size:11px;color:var(--muted)">Rates use only the mailings with a mailed count / cost entered</span>' : "", tx, type, true);
     });
     if (!regionRows.length) return;
-    body += `<tr><td colspan="12" class="txt" style="background:var(--navy-deep);color:#fff;font-weight:700;letter-spacing:.02em">${region}</td></tr>` + part;
+    // Region banner, then the column names again so they're right there when you scroll down to National
+    const COLS = ["Mailed", "Donors", "Response", "Avg gift", "Income", "Cost", "Net", "Income / letter", "Cost / letter", "Net / letter", "$ per $1"];
+    body += `<tr><td colspan="12" class="txt" style="background:var(--navy-deep);color:#fff;font-weight:700;letter-spacing:.02em">${region}</td></tr>`
+      + `<tr style="background:#F0F3F8;color:var(--navy-deep);font-weight:600;font-size:12px"><td class="txt" style="background:#F0F3F8">Mailing</td>${COLS.map(h => `<td>${h}</td>`).join("")}</tr>` + part;
   });
   const legend = ["House File", "Prospect"].map(type => {
     const items = bench.filter(b => b.type === type).map(b => {
