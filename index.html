@@ -1622,7 +1622,10 @@ function mpxDraw() {
   on("mpx-thru", v => MP.extCut = v);
   on("mpx-yr", v => MP.extYear = v);
   on("mpx-cat", v => MP.extCat = v);
-  on("mpx-gy", v => MP.extGiftYear = v);
+  box.querySelectorAll("[data-lgb]").forEach(tr => tr.onclick = () => {
+    const d = box.querySelector(`[data-lgd="${tr.dataset.lgb}"]`); if (!d) return;
+    d.hidden = !d.hidden; const ar = tr.querySelector(".lg-arrow"); if (ar) ar.textContent = d.hidden ? "▸" : "▾";
+  });
 }
 
 // The dropdown bar along the top
@@ -1678,40 +1681,40 @@ function mpxHBars(bars, label) {
   return svgOpen(W, H, label) + g + "</svg>";
 }
 
-/* Larger gifts in a calendar year: counts and totals by size, by gift date (not affected by the other dropdowns) */
+/* Larger gifts by calendar year (gift date): number of gifts by size, this year and the three before.
+   Not affected by the other dropdowns. Click a size row to see each gift: mailing, date and amount. */
 function mpxLargeGifts(c) {
   const list = Array.isArray(MP.ext.largeGifts) ? MP.ext.largeGifts : [];
-  const years = [...new Set(list.map(g => num(g.year)))].filter(Boolean).sort((a, b) => b - a);
   const runY = (toDate((MP.ext.settings || {}).dataThrough) || new Date()).getUTCFullYear();
-  if (!years.includes(runY)) years.unshift(runY);
-  if (!MP.extGiftYear || !years.includes(Number(MP.extGiftYear))) MP.extGiftYear = String(runY);
-  const y = Number(MP.extGiftYear), inYear = list.filter(g => num(g.year) === y);
+  const years = [runY, runY - 1, runY - 2, runY - 3];
   const BANDS = [
-    { name: "$10,000 and up", lo: 10000, hi: Infinity },
-    { name: "$5,000 – $9,999.99", lo: 5000, hi: 10000 },
-    { name: "$1,000 – $4,999.99", lo: 1000, hi: 5000 }
+    { key: "10k", name: "$10,000 and up", lo: 10000, hi: Infinity },
+    { key: "5k", name: "$5,000 – $9,999.99", lo: 5000, hi: 10000 },
+    { key: "1k", name: "$1,000 – $4,999.99", lo: 1000, hi: 5000 }
   ];
-  const opt = v => `<option value="${v}"${String(v) === MP.extGiftYear ? " selected" : ""}>${v}${v === runY ? " (so far)" : ""}</option>`;
   const progColor = p => (MPX_PROGRAMS.find(x => x.key === p) || {}).color || "#8A94A6";
-  let rows = "", details = "", allN = 0, allT = 0;
+  const inBand = (g, b) => num(g.amount) >= b.lo && num(g.amount) < b.hi;
+  const cols = years.length + 1;
+  let rows = "";
   BANDS.forEach(b => {
-    const gs = inYear.filter(g => num(g.amount) >= b.lo && num(g.amount) < b.hi).sort((p, q) => num(q.amount) - num(p.amount));
-    const tot = gs.reduce((a, g) => a + num(g.amount), 0); allN += gs.length; allT += tot;
-    rows += `<tr><td class="txt">${esc(b.name)}</td><td>${mpCount(gs.length)}</td><td>${money(tot)}</td></tr>`;
-    if (gs.length) details += `<details style="margin:6px 0"><summary style="cursor:pointer;font-weight:600;color:var(--navy-deep)">${esc(b.name)}: ${gs.length} gift${gs.length === 1 ? "" : "s"}, ${money(tot)}</summary>
-      <div class="bs-tablewrap" style="margin-top:6px;max-height:320px;overflow:auto"><table class="bs"><thead><tr><th class="txt">Mailing</th><th>Gift date</th><th>Amount</th></tr></thead><tbody>
-      ${gs.map(g => `<tr><td class="txt">${(g.programs || []).map(p => `<i class="sw" style="background:${progColor(p)}"></i>`).join("")}${esc((g.appeals || []).join("; ") || "(no appeal)")}</td><td>${esc(fmtDate(g.date))}</td><td>${money(num(g.amount))}</td></tr>`).join("")}
-      </tbody></table></div></details>`;
+    const counts = years.map(y => list.filter(g => num(g.year) === y && inBand(g, b)).length);
+    rows += `<tr data-lgb="${b.key}" style="cursor:pointer" title="Click to see each gift"><td class="txt"><span class="lg-arrow" style="display:inline-block;width:14px;color:var(--navy-deep)">▸</span>${esc(b.name)}</td>${counts.map(n => `<td>${mpCount(n)}</td>`).join("")}</tr>`;
+    const gs = list.filter(g => years.includes(num(g.year)) && inBand(g, b)).sort((p, q) => num(q.date) - num(p.date));
+    let inner = "", lastY = null;
+    gs.forEach(g => {
+      if (num(g.year) !== lastY) { lastY = num(g.year); inner += `<tr><td colspan="3" class="txt" style="background:#F3F6FA;font-weight:700">${lastY}${lastY === runY ? " so far" : ""}</td></tr>`; }
+      inner += `<tr><td class="txt">${(g.programs || []).map(p => `<i class="sw" style="background:${progColor(p)}"></i>`).join("")}${esc((g.appeals || []).join("; ") || "(no appeal)")}</td><td>${esc(fmtDate(g.date))}</td><td>${money(num(g.amount))}</td></tr>`;
+    });
+    rows += `<tr data-lgd="${b.key}" hidden><td colspan="${cols}" class="txt" style="padding:6px 10px 12px;background:#FAFBFD;white-space:normal">
+      ${gs.length ? `<div class="bs-tablewrap" style="max-height:320px;overflow:auto"><table class="bs"><thead><tr><th class="txt">Mailing</th><th>Gift date</th><th>Amount</th></tr></thead><tbody>${inner}</tbody></table></div>` : `<span class="sub">No gifts of this size in these years.</span>`}
+    </td></tr>`;
   });
-  rows += `<tr style="font-weight:700"><td class="txt">All gifts of $1,000+</td><td>${mpCount(allN)}</td><td>${money(allT)}</td></tr>`;
+  const totals = years.map(y => list.filter(g => num(g.year) === y && num(g.amount) >= 1000).length);
+  rows += `<tr style="font-weight:700"><td class="txt">All gifts of $1,000+</td>${totals.map(n => `<td>${mpCount(n)}</td>`).join("")}</tr>`;
   return `<div class="card">
-    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px">
-      <h3 style="margin:0;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Larger gifts in ${y}${y === runY ? " so far" : ""}</h3>
-      <div class="bs-through"><label for="mpx-gy">Year</label><select id="mpx-gy">${years.map(opt).join("")}</select></div>
-    </div>
-    <p class="sub">Every External gift of $1,000 or more that arrived in ${y}, by gift date. The dropdowns further down don't change this box. A gift split across External mailings counts once, at its combined amount.</p>
-    <div class="bs-tablewrap" style="max-width:560px"><table class="bs"><thead><tr><th class="txt">Gift size</th><th>Gifts</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${details ? `<div style="margin-top:10px">${details}</div>` : ""}
+    <h3 style="margin:0 0 4px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Larger gifts by year</h3>
+    <p class="sub">Number of External gifts of $1,000 or more, by the year they arrived. The dropdowns further down don't change this box. A gift split across External mailings counts once, at its combined amount. Click a size to see each gift.</p>
+    <div class="bs-tablewrap" style="max-width:820px"><table class="bs"><thead><tr><th class="txt">Gift size</th>${years.map(y => `<th>${y}${y === runY ? " so far" : ""}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
   </div>`;
 }
 
