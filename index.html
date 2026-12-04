@@ -1639,7 +1639,10 @@ function mpxControls(c, canLatest, part) {
     + sel("mpx-by", "View", opt("category", "Program summary", MP.extBy) + opt("results", "Appeal results (Bluebook view)", MP.extBy)) + `</div></div>`;
   let html = `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 4px">`;
   {
+    const appealYearView = MP.extCredit === "appeal" && MP.ext.hasAppealYear;
+    if (!appealYearView && MP.extMeasure === "net") MP.extMeasure = "gross";   // net needs mailing costs, so only by year written
     html += sel("mpx-grp", "Group by", opt("program", "Each program", MP.extGroup) + opt("type", "House File vs. Prospect", MP.extGroup) + opt("all", "All External combined", MP.extGroup));
+    html += sel("mpx-meas", "Show", opt("gross", "Gross income", MP.extMeasure) + (appealYearView ? opt("net", "Net income (after mailing cost)", MP.extMeasure) : "") + opt("gifts", "Number of gifts", MP.extMeasure));
     if (MP.ext.hasAppealYear) html += sel("mpx-cr", "Credit gifts by", opt("appeal", "Year appeal was written (Mackinac preference)", MP.extCredit) + opt("gift", "Gift date", MP.extCredit));
     html += sel("mpx-thru", "Through", (canLatest ? opt("latest", `Last run (${c.runDate})`, MP.extCut) : "") + opt("complete", `End of ${MP_MONTH_FULL[c.full - 1]}`, canLatest ? MP.extCut : "complete"));
   }
@@ -1684,10 +1687,9 @@ function mpxHBars(bars, label, meas) {
     const y0 = top + rowH * i, bh = Math.min(22, rowH * 0.62), yb = y0 + (rowH - bh) / 2;
     g += `<text x="${L - 10}" y="${yb + 9}" text-anchor="end" style="font-size:12.5px;font-weight:700;fill:var(--ink)">${esc(b.label)}</text>`;
     g += `<text class="ax" x="${L - 10}" y="${yb + 21}" text-anchor="end" style="font-size:10px">${esc(b.sub)}</text>`;
-    if (b.missing) { g += `<text x="${x0 + 8}" y="${yb + 14}" style="font-size:12px;font-weight:600;fill:#B3261E">Cost not entered</text>`; return; }
     const xa = Math.min(x0, x(b.value)), w = Math.max(2, Math.abs(x(b.value) - x0)), neg = b.value < 0;
     const main = meas === "gifts" ? `${mpCount(b.value)} gifts` : money(b.value);
-    const extra = meas === "gifts" ? "" : ` · ${mpCount(b.gifts)} gifts`;
+    const extra = meas === "gifts" ? "" : b.noCost ? " · cost not in yet" : ` · ${mpCount(b.gifts)} gifts`;
     g += `<rect x="${xa}" y="${yb}" width="${w}" height="${bh}" rx="3" fill="${neg ? "#B3261E" : b.color}" data-tip="${esc(b.label)}: ${esc(main)}"/>`;
     g += `<text x="${Math.max(x0, x(b.value)) + 8}" y="${yb + 14}" style="font-size:12px;font-weight:700;fill:var(--ink)">${esc(main)}<tspan class="ax" style="font-weight:400">${esc(extra)}</tspan></text>`;
   });
@@ -1774,7 +1776,7 @@ function mpxAppealYear(c) {
   const costOf = {}; (d.appeals || []).forEach(a => { if (a.cost !== "" && a.cost !== null && a.cost !== undefined && isFinite(Number(a.cost))) costOf[a.appeal] = num(a.cost); });
   const mailings = (g, y) => (d.byAppeal || []).filter(a => g.programs.includes(a.program) && num(a.appealYear) === y);
   const net = (g, y) => { const ms = mailings(g, y), withC = ms.filter(a => a.appeal in costOf);
-    return { value: withC.reduce((s2, a) => s2 + num(a.amount) - costOf[a.appeal], 0), left: ms.length - withC.length, n: ms.length }; };
+    return { value: ms.reduce((s2, a) => s2 + num(a.amount) - (a.appeal in costOf ? costOf[a.appeal] : 0), 0), left: ms.length - withC.length, n: ms.length }; };
 
   let rows = "", netRows = "", tot = { a: 0, b: 0, f: 0, g: 0, h: 0, na: 0, nf: 0, left: 0 };
   groups.forEach(g => {
@@ -1783,7 +1785,7 @@ function mpxAppealYear(c) {
     const na = net(g, year), nf = net(g, year - 1);
     tot.a += a; tot.b += b; tot.f += f; tot.g += gi; tot.h += hi; tot.na += na.value; tot.nf += nf.value; tot.left += na.left + nf.left;
     const sw = g.programs.map(pr => `<i class="sw" style="background:${mpxProgColor(pr)}"></i>`).join("");
-    netRows += `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(na.value)}${na.left ? ` <span class="sub" style="font-size:11px">(${na.n - na.left} of ${na.n} mailings)</span>` : ""}</td><td>${money(nf.value)}${nf.left ? ` <span class="sub" style="font-size:11px">(${nf.n - nf.left} of ${nf.n})</span>` : ""}</td><td>${money(a)}</td><td>${money(f)}</td></tr>`;
+    netRows += `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(na.value)}${na.left ? ` <span class="sub" style="font-size:11px">(costs in for ${na.n - na.left} of ${na.n})</span>` : ""}</td><td>${money(nf.value)}${nf.left ? ` <span class="sub" style="font-size:11px">(costs in for ${nf.n - nf.left} of ${nf.n})</span>` : ""}</td><td>${money(a)}</td><td>${money(f)}</td></tr>`;
     rows += `<tr><td class="txt">${sw} ${esc(g.name)}</td><td>${money(a)}</td><td>${money(b)}</td><td>${mpxPc(mpxChg(a, b))}</td><td>${money(f)}</td><td>${mpCount(gi)}</td><td>${mpCount(hi)}</td><td>${mpxPc(mpxChg(gi, hi))}</td></tr>`;
   });
   if (groups.length > 1) netRows += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.na)}</td><td>${money(tot.nf)}</td><td>${money(tot.a)}</td><td>${money(tot.f)}</td></tr>`;
@@ -1800,12 +1802,13 @@ function mpxAppealYear(c) {
       Think of it as asking how many copies the <i>Black Album</i> has sold over its life, not how many Metallica albums sold this calendar year.
       A January gift to a December mailing still counts for the December mailing's year.</p>
     ${flag}
-    ${mpxH3(`${year} mailings vs. ${year - 1} mailings, through ${esc(thru)}`)}
-    <p class="sub">${year - 1} YTD is what the ${year - 1} mailings had raised by this date last year, so the comparison is fair. ${year - 1} final is everything those mailings have raised to date. All dollar figures are gross income (before mailing costs).</p>
-    <div class="bs-tablewrap"><table class="bs"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-    ${mpxShowSel(true)}
-    ${meas === "net" ? `<p class="sub">Net is each mailing's income minus its cost in RE. Mailings with no cost entered yet are left out of net (the count shows how many are in), so ${year} net will fill in as costs are entered.</p>
-      <div class="bs-tablewrap" style="margin-bottom:6px"><table class="bs"><thead><tr>${netHead}</tr></thead><tbody>${netRows}</tbody></table></div>` : ""}`;
+    ${meas === "net" ? `${mpxH3(`Net income: ${year} mailings vs. ${year - 1} mailings`)}
+      <div class="mp-flag">Not all of this year's mailing expenses are in RE yet. Costs are entered from the Bluebook and reviewed monthly, so net comes down as they're added. Mailings still waiting on a cost count their income with no expense taken off yet; the note in each cell says how many mailings have their cost in.</div>
+      <p class="sub">Net is each mailing's income minus its cost in RE. Gross is shown for comparison.</p>
+      <div class="bs-tablewrap"><table class="bs"><thead><tr>${netHead}</tr></thead><tbody>${netRows}</tbody></table></div>`
+    : `${mpxH3(`${year} mailings vs. ${year - 1} mailings, through ${esc(thru)}`)}
+      <p class="sub">${year - 1} YTD is what the ${year - 1} mailings had raised by this date last year, so the comparison is fair. ${year - 1} final is everything those mailings have raised to date. All dollar figures are gross income (before mailing costs).</p>
+      <div class="bs-tablewrap"><table class="bs"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`}`;
 
   const fmt = meas === "gifts" ? mpCount : mpMoney;
   groups.forEach(g => {
@@ -1814,14 +1817,14 @@ function mpxAppealYear(c) {
     for (let y = Math.max(year - 4, MPX_DATA_START); y <= year; y++) {
       const nt = meas === "net" ? net(g, y) : null, noCosts = nt && nt.n > 0 && nt.left === nt.n;
       const v = meas === "gifts" ? gifts(g, y, false) : meas === "net" ? nt.value : gross(g, y, false);
-      bars.push({ label: String(y), value: v, color: g.color, faded: y !== year, note: noCosts ? "no costs in RE" : y === year ? "so far" : nt && nt.left ? `${nt.n - nt.left} of ${nt.n} mailings` : "" });
+      bars.push({ label: String(y), value: v, color: g.color, faded: y !== year, note: noCosts ? "costs not in yet" : nt && nt.left ? `costs in ${nt.n - nt.left}/${nt.n}` : y === year ? "so far" : "" });
     }
     // Sideways bars: each of this year's mailings
     const mine = mailings(g, year).sort((a, b) => num(b.start) - num(a.start)).reverse();
     const hb = mine.map(a => {
       const cost = costOf[a.appeal];
-      const v = meas === "gifts" ? num(a.gifts) : meas === "net" ? (cost === undefined ? null : num(a.amount) - cost) : num(a.amount);
-      return { label: mpxCode(a.appeal), sub: "Mailed " + fmtDate(a.start), value: v === null ? 0 : v, gifts: num(a.gifts), color: mpxProgColor(a.program), missing: v === null };
+      const v = meas === "gifts" ? num(a.gifts) : meas === "net" ? num(a.amount) - (cost === undefined ? 0 : cost) : num(a.amount);
+      return { label: mpxCode(a.appeal), sub: "Mailed " + fmtDate(a.start), value: v, gifts: num(a.gifts), color: mpxProgColor(a.program), noCost: meas === "net" && cost === undefined };
     });
     const what = meas === "gifts" ? "Gifts to" : meas === "net" ? "Net from" : "Raised by";
     html += mpxH3(esc(g.name)) + `<div class="mp-grid">
@@ -1861,7 +1864,7 @@ function mpxGiftDate(c) {
     <div class="bs-tablewrap"><table class="bs">
       <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1} YTD</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1} YTD</th><th>Gift change</th><th>Avg gift ${year}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    ${mpxShowSel(false)}`;
+`;
   const key = meas === "gifts" ? "gifts" : "amount", fmt = meas === "gifts" ? mpCount : mpMoney;
   groups.forEach(g => {
     const yrs = [year - 2, year - 1, year];
