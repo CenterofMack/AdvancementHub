@@ -1705,8 +1705,16 @@ function mpxLargeGifts(c) {
       if (num(g.year) !== lastY) { lastY = num(g.year); inner += `<tr><td colspan="3" class="txt" style="background:#F3F6FA;font-weight:700">${lastY}${lastY === runY ? " so far" : ""}</td></tr>`; }
       inner += `<tr><td class="txt">${(g.programs || []).map(p => `<i class="sw" style="background:${progColor(p)}"></i>`).join("")}${esc((g.appeals || []).join("; ") || "(no appeal)")}</td><td>${esc(fmtDate(g.date))}</td><td>${money(num(g.amount))}</td></tr>`;
     });
+    // Summary by category (program), same years across the top; each gift listed underneath if wanted
+    const byProg = MPX_PROGRAMS.map(pp => {
+      const cnt = years.map(y => gs.filter(g => num(g.year) === y && (g.programs || []).includes(pp.key)).length);
+      return cnt.some(n => n) ? `<tr><td class="txt"><i class="sw" style="background:${pp.color}"></i> ${esc(pp.name)}</td>${cnt.map(n => `<td>${n ? mpCount(n) : '<span style="color:var(--muted)">–</span>'}</td>`).join("")}</tr>` : "";
+    }).join("");
     rows += `<tr data-lgd="${b.key}" hidden><td colspan="${cols}" class="txt" style="padding:6px 10px 12px;background:#FAFBFD;white-space:normal">
-      ${gs.length ? `<div class="bs-tablewrap" style="max-height:320px;overflow:auto"><table class="bs"><thead><tr><th class="txt">Mailing</th><th>Gift date</th><th>Amount</th></tr></thead><tbody>${inner}</tbody></table></div>` : `<span class="sub">No gifts of this size in these years.</span>`}
+      ${gs.length ? `<div class="bs-tablewrap"><table class="bs"><thead><tr><th class="txt">${esc(b.name)} by category</th>${years.map(y => `<th>${y}${y === runY ? " so far" : ""}</th>`).join("")}</tr></thead><tbody>${byProg}</tbody></table></div>
+        <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;color:var(--navy-deep)">Show each gift (${gs.length})</summary>
+          <div class="bs-tablewrap" style="margin-top:6px;max-height:320px;overflow:auto"><table class="bs"><thead><tr><th class="txt">Mailing</th><th>Gift date</th><th>Amount</th></tr></thead><tbody>${inner}</tbody></table></div>
+        </details>` : `<span class="sub">No gifts of this size in these years.</span>`}
     </td></tr>`;
   });
   const totals = years.map(y => list.filter(g => num(g.year) === y && num(g.amount) >= 1000).length);
