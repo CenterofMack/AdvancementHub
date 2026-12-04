@@ -1746,7 +1746,9 @@ function mpxGiftDate(c) {
   });
   rows += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(t.a)}</td><td>${money(t.b)}</td><td>${mpxPc(mpxChg(t.a, t.b))}</td><td>${mpCount(t.g)}</td><td>${mpCount(t.h)}</td><td>${t.g ? money(t.a / t.g) : ""}</td></tr>`;
   const thru = partial ? runDate : MP_MONTH_FULL[cut - 1];
-  let html = `<div class="card"><p class="sub" style="margin-top:0">Gifts counted by the date they arrived, whatever mailing they answered (the calendar-year view).</p>
+  let html = `<div class="card"><p class="sub" style="margin-top:0"><b>How this is counted:</b> every gift goes to the year it arrived, whatever mailing it answered.
+      Think of it as asking how many Metallica albums sold this calendar year, across every album they've ever put out, not how one album has done over its life.
+      A January gift to last December's mailing counts for this year.</p>
     ${mpxH3(`Year to date through ${esc(thru)}`)}
     <div class="bs-tablewrap"><table class="bs">
       <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1}</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1}</th><th>Avg gift ${year}</th></tr></thead>
@@ -1845,7 +1847,9 @@ function mpxResults(c) {
     <div style="display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 8px">
       <div class="bs-through"><label for="mpx-yr">Mailings written in</label><select id="mpx-yr">${years.map(y => opt(y, String(y), MP.extYear)).join("")}</select></div>
     </div>
-    <p class="sub">Click a mailing code to open the appeal in Raiser's Edge. Like the Bluebook, but from Raiser's Edge: income is every gift to the mailing to date (by year written), donors are unique constituents, and response and average gift use donors. Cost and pieces mailed come from the appeal in RE.</p>
+    <p class="sub"><b>How this is counted:</b> each mailing gets every gift it has ever brought in, whenever the gift arrived, the way you'd count every copy the <i>Black Album</i> has sold since it came out.
+      Like the Bluebook, but from Raiser's Edge: donors are unique constituents, response and average gift use donors, and cost and pieces mailed come from the appeal in RE.
+      Click a mailing code to open the appeal in Raiser's Edge.</p>
     ${missing ? `<div class="mp-flag">Heads up: ${missing} mailing${missing === 1 ? " is" : "s are"} missing a cost or a mailed count in RE, so ${missing === 1 ? "its" : "their"} cost figures are blank. Enter them from the Bluebook and they'll fill in after the next weekly load.</div>` : ""}
     <div class="sub" style="font-size:12.5px;margin:6px 0 10px">${legend}<div style="margin-top:2px">Red is anything below the yellow line. Change the cutoffs on the External Benchmarks tab of the workbook.</div></div>
     <div class="bs-tablewrap mpx-scroll" style="max-height:70vh;overflow:auto"><table class="bs" style="min-width:1100px">
