@@ -1865,10 +1865,26 @@ function mpxGiftDate(c) {
     ${mpxShowSel(false)}`;
   const key = meas === "gifts" ? "gifts" : "amount", fmt = meas === "gifts" ? mpCount : mpMoney;
   groups.forEach(g => {
-    const yrs = [year - 2, year - 1, year];
-    const cum = (vals, stopAt) => { let s2 = 0; return vals.map((v, i) => { if (i >= stopAt) return null; s2 += num(v); return s2; }); };
-    const lines = yrs.map((y, i) => ({ name: String(y), ...yearColors[i], values: cum(monthsOf(g, y, key), y === year ? cut : 12) }));
-    html += mpxH3(esc(g.name)) + `<div class="mp-grid"><div class="mp-chart chart"><h4>${meas === "gifts" ? "Number of gifts" : "Gross income"}, year to date</h4>${mpLineChart(lines, fmt, g.name + " year to date")}${mpLegend(lines)}</div></div>`;
+    // Bars: what arrived in each calendar year (this year so far)
+    const bars = [];
+    for (let y = Math.max(year - 4, MPX_DATA_START); y <= year; y++) {
+      const v = monthsOf(g, y, key).reduce((a, x) => a + x, 0);
+      bars.push({ label: String(y), value: v, color: g.color, faded: y !== year, note: y === year ? "so far" : "" });
+    }
+    // Sideways bars: which mailings this year's gifts answered (top 8, the rest added together)
+    const yk = String(year);
+    const byMailing = (d.byAppeal || []).filter(a => g.programs.includes(a.program) && a.years && a.years[yk])
+      .map(a => ({ label: mpxCode(a.appeal), sub: a.start ? "Mailed " + fmtDate(a.start) : "", value: num(a.years[yk][meas === "gifts" ? 1 : 0]), gifts: num(a.years[yk][1]), color: mpxProgColor(a.program) }))
+      .filter(b => b.value > 0).sort((a, b) => b.value - a.value);
+    let hb = byMailing.slice(0, 8);
+    if (byMailing.length > 8) {
+      const rest = byMailing.slice(8);
+      hb.push({ label: `${rest.length} other mailings`, sub: "older or smaller", value: rest.reduce((a, b) => a + b.value, 0), gifts: rest.reduce((a, b) => a + b.gifts, 0), color: "#A7AFBD" });
+    }
+    html += mpxH3(esc(g.name)) + `<div class="mp-grid">
+      <div class="mp-chart chart"><h4>${meas === "gifts" ? "Gifts received" : "Gross income received"} each calendar year</h4>${mpxBars(bars, fmt, g.name + " by calendar year")}</div>
+      <div class="mp-chart chart"><h4>${year} so far, by the mailing the gifts answered</h4>${hb.length ? mpxHBars(hb, g.name + " " + year + " gifts by mailing", meas === "gifts" ? "gifts" : "gross") : `<p class="sub">No gifts yet in ${year}.</p>`}</div>
+    </div>`;
   });
   return html + `</div>`;
 }
