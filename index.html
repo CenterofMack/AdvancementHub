@@ -1037,7 +1037,7 @@
       <div id="mpv-Cost" hidden></div>
     </div>
     <div id="mp-External" hidden>
-      <div class="notice"><h2>External mailings are coming</h2><p>Reports for the external mailing program will appear here in a future update.</p></div>
+      <div id="mpx"></div>
     </div>
   </section>
   <section class="panel" id="panel-Tulip" hidden>
@@ -1416,8 +1416,15 @@ document.addEventListener("click", e => { if (!MENUS.some(m => m.contains(e.targ
      issues   (one row per mailing, from Issues & Costs)
    It loads the first time the tab is opened, then stays loaded. */
 const MAILING_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/10/workflows/3deacbca1425429ba318a9d0bf00e81d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ewVzuzfFlHLw-0KwmYjTt24ZcHYkywHphWq5IURs2kM";
-const MP = { prog: "Internal", view: "Tracking", cutMode: "complete", data: null, loaded: false, loading: false };
-const MP_SUB = { Internal: "Internal mailings: Impact, Bi-Monthly Mailing and Capitol Confidential", External: "External mailings" };
+const MP = { prog: "Internal", view: "Tracking", cutMode: "complete", data: null, ext: null, extCut: "complete", loaded: false, loading: false };
+const MP_SUB = { Internal: "Internal mailings: Impact, Bi-Monthly Mailing and Capitol Confidential", External: "External mailings: House File, National House File, Michigan Prospect and National Prospect" };
+// External programs (from External Mailing Program - Live, via the Hub External Export script)
+const MPX_PROGRAMS = [
+  { key: "House File",          name: "House File",          color: "#006C85" },
+  { key: "National House File", name: "National House File", color: "#D9822B" },
+  { key: "Michigan Prospect",   name: "Michigan Prospect",   color: "#2E6B47" },
+  { key: "National Prospect",   name: "National Prospect",   color: "#7A5C99" }
+];
 const MP_PROGRAMS = [
   { key: "Impact", name: "Impact Newsletter", color: "#006C85" },
   { key: "BMM",    name: "Bi-Monthly Mailing (BMM)", color: "#D9822B" },
@@ -1429,10 +1436,10 @@ const MP_MONTH_FULL = ["January","February","March","April","May","June","July",
 function mpRender() {
   document.querySelectorAll("[data-mp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mp === MP.prog));
   document.querySelectorAll("[data-mpv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mpv === MP.view));
-  $("mp-sub").textContent = MP_SUB[MP.prog] + (MP.data && MP.prog === "Internal" ? "  ·  " + mpThrough() : "");
-  $("mp-External").hidden = MP.prog !== "External";
+  $("mp-sub").textContent = MP_SUB[MP.prog] + (MP.data && MP.prog === "Internal" ? "  ·  " + mpThrough()
+    : MP.ext && MP.prog === "External" ? "  ·  Data through " + fmtDate(MP.ext.settings && MP.ext.settings.dataThrough) : "");
+  $("mp-External").hidden = MP.prog !== "External" || !MP.loaded;
   $("mp-Internal").hidden = MP.prog !== "Internal" || !MP.loaded;
-  $("mp-msg").hidden = MP.prog !== "Internal";
   $("mpv-Tracking").hidden = MP.view !== "Tracking"; $("mpv-Cost").hidden = MP.view !== "Cost";
 }
 document.querySelectorAll("[data-mp]").forEach(b => b.addEventListener("click", () => { MP.prog = b.dataset.mp; mpRender(); }));
@@ -1447,7 +1454,7 @@ function mpMessage(title, text, retry) {
 }
 function mpLoad() {
   MP.loading = true;
-  mpMessage("Loading the Internal Mailing Program numbers…");
+  mpMessage("Loading the Mailing Program numbers…");
   client.getUserIdentityToken()
     .then(token => fetch(MAILING_URL, { method: "POST", body: token }))
     .then(async res => {
@@ -1456,8 +1463,9 @@ function mpLoad() {
       const d = await res.json();
       if (!d.mailing || !Array.isArray(d.mailing.monthly)) { mpMessage("The Mailing Program didn't load", "The data service sent back something unexpected.", true); return; }
       MP.data = d.mailing; MP.loaded = true;
+      MP.ext = d.external && Array.isArray(d.external.monthly) ? d.external : null;
       $("mp-msg").innerHTML = "";
-      mpDrawTracking(); mpDrawCost(); mpRender();
+      mpDrawTracking(); mpDrawCost(); mpxDraw(); mpRender();
     })
     .catch(() => mpMessage("The Mailing Program didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { MP.loading = false; });
@@ -1579,6 +1587,78 @@ function mpDrawTracking() {
   $("mpv-Tracking").querySelectorAll("[data-mpc]").forEach(b => b.onclick = () => {
     if (MP.cutMode === b.dataset.mpc) return;
     MP.cutMode = b.dataset.mpc; mpDrawTracking();
+  });
+}
+
+/* --- External Mailing Program: Traditional Tracking for the four external programs --- */
+function mpxDraw() {
+  const box = $("mpx");
+  if (!MP.ext) {
+    box.innerHTML = `<div class="notice"><h2>External numbers aren't available</h2><p>The External Mailing Program data didn't come back with this load. Try again later, or ask ${esc(OWNER)}.</p></div>`;
+    return;
+  }
+  const d = MP.ext, st = d.settings || {};
+  const year = Math.round(num(st.reportYear)) || new Date().getFullYear();
+  const full = (m => m >= 1 && m <= 12 ? m : 12)(Math.round(num(st.lastCompleteMonth)));
+  const runDt = toDate(st.dataThrough), runDate = fmtDate(st.dataThrough);
+  const runM = runDt ? (runDt.getUTCFullYear() > year ? 12 : runDt.getUTCFullYear() < year ? null : runDt.getUTCMonth() + 1) : null;
+  const cut = MP.extCut === "latest" && runM && runM > full ? runM : full, partial = cut > full;
+  const yearColors = [{ color: "#A7AFBD", width: 2 }, { color: "#5B9BD5", width: 2 }, { color: "var(--navy-deep)", width: 3 }];
+  const btn = (mode, label) => `<button type="button" data-mpxc="${mode}" aria-pressed="${MP.extCut === mode}">${label}</button>`;
+  const latestLabel = runM && runM > full ? `Through last run (${runDate})` : `Through last run`;
+  const prog = key => d.monthly.find(m => m.program === key);
+  const yr = (p, y) => { const r = p && p.years.find(x => x.year === y); return r || null; };
+  const upTo = (arr, n) => arr ? arr.slice(0, n).reduce((a, v) => a + num(v), 0) : 0;
+  const chg = (a, b) => b ? (a - b) / b : null;
+  const pc = v => v === null ? "" : `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${(v * 100).toFixed(0)}%</span>`;
+  const thru = partial ? runDate : MP_MON[cut - 1];
+
+  // Year-to-date table: this year vs. last year through the same month
+  let tot = { a: 0, b: 0, g: 0, h: 0 }, rowsHtml = "";
+  // "Through last run" compares with last year through the same day (from the export's toDate block)
+  const sameDay = partial && Array.isArray(d.toDate) && d.toDate.length;
+  MPX_PROGRAMS.forEach(pp => {
+    const p = prog(pp.key), cy = yr(p, year), py = yr(p, year - 1);
+    const t = sameDay ? d.toDate.find(x => x.program === pp.key) : null;
+    const a = t ? num(t.amount) : upTo(cy && cy.amount, cut), b = t ? num(t.priorAmount) : upTo(py && py.amount, cut);
+    const g = t ? num(t.gifts) : upTo(cy && cy.gifts, cut), h = t ? num(t.priorGifts) : upTo(py && py.gifts, cut);
+    tot.a += a; tot.b += b; tot.g += g; tot.h += h;
+    rowsHtml += `<tr><td class="txt"><i class="sw" style="background:${pp.color}"></i> ${esc(pp.name)}</td><td>${money(a)}</td><td>${money(b)}</td><td>${pc(chg(a, b))}</td><td>${mpCount(g)}</td><td>${mpCount(h)}</td><td>${g ? money(a / g) : ""}</td></tr>`;
+  });
+  rowsHtml += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.a)}</td><td>${money(tot.b)}</td><td>${pc(chg(tot.a, tot.b))}</td><td>${mpCount(tot.g)}</td><td>${mpCount(tot.h)}</td><td>${tot.g ? money(tot.a / tot.g) : ""}</td></tr>`;
+
+  // This year's month-by-month income, one line per program
+  const monthLines = MPX_PROGRAMS.map(pp => { const cy = yr(prog(pp.key), year);
+    return { name: pp.name, color: pp.color, width: 2.5, values: MP_MON.map((_, i) => i >= cut ? null : num(cy ? cy.amount[i] : 0)) }; });
+
+  let html = `<div class="card"><h2>External Mailing Program</h2>
+    <div style="margin:4px 0 10px"><span class="segbtn">${btn("complete", "Through " + MP_MON[full - 1] + " (complete months)")}${btn("latest", latestLabel)}</span></div>
+    <p class="sub">Gifts by gift date to the House File, National House File, Michigan Prospect and National Prospect letters. ${partial
+      ? `${year} is shown through ${runDate}${sameDay ? `. The table compares with ${year - 1} through the same day` : ""}. In the charts, ${MP_MONTH_FULL[cut - 1]} is only partly in, so its point will look low until the month ends.`
+      : `${year} is shown through ${MP_MONTH_FULL[cut - 1]}, the last complete month, and compared with ${year - 1} through the same month.`}</p>
+    <h3 style="margin:18px 0 8px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Year to date through ${esc(thru)}</h3>
+    <div class="bs-tablewrap"><table class="bs">
+      <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1}</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1}</th><th>Avg gift ${year}</th></tr></thead>
+      <tbody>${rowsHtml}</tbody></table></div>
+    <div class="mp-grid" style="margin-top:18px">
+      <div class="mp-chart chart"><h4>Income by month, ${year}</h4>${mpLineChart(monthLines, mpMoney, "External income by month by program")}${mpLegend(MPX_PROGRAMS)}</div>
+    </div>`;
+  MPX_PROGRAMS.forEach(pp => {
+    const p = prog(pp.key); if (!p) return;
+    const yrs = p.years.filter(y => y.year <= year).sort((a, b) => a.year - b.year).slice(-3);
+    const cum = (vals, stopAt) => { let t = 0; return vals.map((v, i) => { if (i >= stopAt) return null; t += num(v); return t; }); };
+    const build = key => yrs.map((y, i) => ({ name: String(y.year), ...yearColors[yearColors.length - yrs.length + i], values: cum(y[key], y.year === year ? cut : 12) }));
+    const inc = build("amount"), gifts = build("gifts");
+    html += `<h3 style="margin:22px 0 4px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">${esc(pp.name)}</h3>
+      <div class="mp-grid">
+        <div class="mp-chart chart"><h4>Gross income, year to date</h4>${mpLineChart(inc, mpMoney, pp.name + " gross income year to date")}</div>
+        <div class="mp-chart chart"><h4>Number of gifts, year to date</h4>${mpLineChart(gifts, mpCount, pp.name + " gifts year to date")}</div>
+      </div>${mpLegend(inc)}`;
+  });
+  box.innerHTML = html + `<p class="bs-note">Pledges and recurring-gift records are left out; their payments count. Split gifts count only the split to each program. Mailing costs will be added later.</p></div>`;
+  box.querySelectorAll("[data-mpxc]").forEach(b => b.onclick = () => {
+    if (MP.extCut === b.dataset.mpxc) return;
+    MP.extCut = b.dataset.mpxc; mpxDraw();
   });
 }
 
