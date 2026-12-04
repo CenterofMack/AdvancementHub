@@ -1416,7 +1416,7 @@ document.addEventListener("click", e => { if (!MENUS.some(m => m.contains(e.targ
      issues   (one row per mailing, from Issues & Costs)
    It loads the first time the tab is opened, then stays loaded. */
 const MAILING_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/10/workflows/3deacbca1425429ba318a9d0bf00e81d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ewVzuzfFlHLw-0KwmYjTt24ZcHYkywHphWq5IURs2kM";
-const MP = { prog: "Internal", view: "Tracking", cutMode: "complete", data: null, ext: null, extCut: "complete", loaded: false, loading: false };
+const MP = { prog: "Internal", view: "Tracking", cutMode: "complete", data: null, ext: null, extCut: "complete", extBy: "category", extCredit: "appeal", extCat: "All", extYear: "All", loaded: false, loading: false };
 const MP_SUB = { Internal: "Internal mailings: Impact, Bi-Monthly Mailing and Capitol Confidential", External: "External mailings: House File, National House File, Michigan Prospect and National Prospect" };
 // External programs (from External Mailing Program - Live, via the Hub External Export script)
 const MPX_PROGRAMS = [
@@ -1627,11 +1627,9 @@ function mpxDraw() {
   });
   rowsHtml += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(tot.a)}</td><td>${money(tot.b)}</td><td>${pc(chg(tot.a, tot.b))}</td><td>${mpCount(tot.g)}</td><td>${mpCount(tot.h)}</td><td>${tot.g ? money(tot.a / tot.g) : ""}</td></tr>`;
 
-  // This year's month-by-month income, one line per program
-  const monthLines = MPX_PROGRAMS.map(pp => { const cy = yr(prog(pp.key), year);
-    return { name: pp.name, color: pp.color, width: 2.5, values: MP_MON.map((_, i) => i >= cut ? null : num(cy ? cy.amount[i] : 0)) }; });
-
-  let html = `<div class="card"><h2>External Mailing Program</h2>
+  if (MP.extBy === "appeal") { mpxDrawAppeals(box, year); return; }
+  if (MP.extCredit === "appeal" && MP.ext.hasAppealYear) { mpxDrawAppealYear(box, year, full, cut, partial, runDate, latestLabel); return; }
+  let html = `<div class="card"><h2>External Mailing Program</h2>${mpxViewBy()}${mpxCredit()}
     <div style="margin:4px 0 10px"><span class="segbtn">${btn("complete", "Through " + MP_MON[full - 1] + " (complete months)")}${btn("latest", latestLabel)}</span></div>
     <p class="sub">Gifts by gift date to the House File, National House File, Michigan Prospect and National Prospect letters. ${partial
       ? `${year} is shown through ${runDate}${sameDay ? `. The table compares with ${year - 1} through the same day` : ""}. In the charts, ${MP_MONTH_FULL[cut - 1]} is only partly in, so its point will look low until the month ends.`
@@ -1639,10 +1637,7 @@ function mpxDraw() {
     <h3 style="margin:18px 0 8px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Year to date through ${esc(thru)}</h3>
     <div class="bs-tablewrap"><table class="bs">
       <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1}</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1}</th><th>Avg gift ${year}</th></tr></thead>
-      <tbody>${rowsHtml}</tbody></table></div>
-    <div class="mp-grid" style="margin-top:18px">
-      <div class="mp-chart chart"><h4>Income by month, ${year}</h4>${mpLineChart(monthLines, mpMoney, "External income by month by program")}${mpLegend(MPX_PROGRAMS)}</div>
-    </div>`;
+      <tbody>${rowsHtml}</tbody></table></div>`;
   MPX_PROGRAMS.forEach(pp => {
     const p = prog(pp.key); if (!p) return;
     const yrs = p.years.filter(y => y.year <= year).sort((a, b) => a.year - b.year).slice(-3);
@@ -1660,6 +1655,150 @@ function mpxDraw() {
     if (MP.extCut === b.dataset.mpxc) return;
     MP.extCut = b.dataset.mpxc; mpxDraw();
   });
+  mpxWireViewBy(box);
+}
+// "Credit gifts to": the year the appeal was written (default) or the gift date
+function mpxCredit() {
+  if (!MP.ext.hasAppealYear) return "";
+  const b = (v, t) => `<button type="button" data-mpxcr="${v}" aria-pressed="${MP.extCredit === v}">${t}</button>`;
+  return `<div style="margin:4px 0 8px"><span class="segbtn">${b("appeal", "By year appeal was written")}${b("gift", "By gift date")}</span></div>`;
+}
+// Labels for 24 months from January of the appeal year
+const MPX_24 = [...MP_MON, ...MP_MON.map(m => m + " Y2")];
+function mpxLine24(series, fmt, label) {
+  const W = 560, H = 250, L = 62, R = 14, T = 14, B = 30;
+  const all = series.flatMap(s => s.values.filter(v => v !== null));
+  const sc = mpScale(0, Math.max(1, ...all)), max = sc.top;
+  const x = i => L + (W - L - R) * i / 23, y = v => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  sc.ticks.forEach(v => { const yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text class="ax" x="${L - 8}" y="${yy + 4}" text-anchor="end">${esc(fmt(v))}</text>`; });
+  MPX_24.forEach((m, i) => { if (i % 3 === 0) g += `<text class="ax" x="${x(i)}" y="${H - 8}" text-anchor="middle">${m}</text>`; });
+  g += `<line x1="${x(11.5)}" x2="${x(11.5)}" y1="${T}" y2="${H - B}" stroke="#D5DAE2" stroke-dasharray="3 4"/>`;
+  series.forEach(s => {
+    let d = "", on = false;
+    s.values.forEach((v, i) => { if (v === null) { on = false; return; } d += (on ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); on = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}"/>`;
+    s.values.forEach((v, i) => { if (v === null) return;
+      g += `<circle cx="${x(i)}" cy="${y(v)}" r="${(s.width || 2)}" fill="${s.color}"/><circle cx="${x(i)}" cy="${y(v)}" r="9" fill="transparent" data-tip="${esc(s.name)} appeals, ${MPX_24[i]}: ${esc(fmt(v))}"/>`; });
+  });
+  return svgOpen(W, H, label) + g + "</svg>";
+}
+// By the year the appeal was written: every gift to an appeal counts toward the year the appeal went out
+function mpxDrawAppealYear(box, year, full, cut, partial, runDate, latestLabel) {
+  const d = MP.ext, ay = key => (d.byAppealYear || []).find(m => m.program === key);
+  const yr = (p, y) => p ? p.years.find(x => x.year === y) || null : null;
+  const lastSlot = y => Math.min(23, (year - y) * 12 + cut - 1);           // last month of data for year y's appeals
+  const upTo = (arr, n) => arr ? arr.slice(0, n + 1).reduce((a, v) => a + num(v), 0) : 0;
+  const chg = (a, b) => b ? (a - b) / b : null;
+  const pc = v => v === null ? "" : `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${(v * 100).toFixed(0)}%</span>`;
+  const btn = (mode, label) => `<button type="button" data-mpxc="${mode}" aria-pressed="${MP.extCut === mode}">${label}</button>`;
+  const yearColors = [{ color: "#A7AFBD", width: 2 }, { color: "#5B9BD5", width: 2 }, { color: "var(--navy-deep)", width: 3 }];
+  const thru = partial ? runDate : MP_MONTH_FULL[cut - 1];
+
+  // Table 1: this year's appeals vs. last year's appeals at the same point
+  let t = { a: 0, b: 0, g: 0, h: 0 }, rows1 = "";
+  MPX_PROGRAMS.forEach(pp => {
+    const p = ay(pp.key), c = yr(p, year), q = yr(p, year - 1);
+    const a = partial ? num(c && c.sameDay) : upTo(c && c.amount, cut - 1);
+    const b = partial ? num(q && q.sameDay) : upTo(q && q.amount, cut - 1);
+    const g = partial ? num(c && c.sameDayGifts) : upTo(c && c.gifts, cut - 1);
+    const h = partial ? num(q && q.sameDayGifts) : upTo(q && q.gifts, cut - 1);
+    t.a += a; t.b += b; t.g += g; t.h += h;
+    rows1 += `<tr><td class="txt"><i class="sw" style="background:${pp.color}"></i> ${esc(pp.name)}</td><td>${money(a)}</td><td>${money(b)}</td><td>${pc(chg(a, b))}</td><td>${mpCount(g)}</td><td>${mpCount(h)}</td><td>${g ? money(a / g) : ""}</td></tr>`;
+  });
+  rows1 += `<tr style="font-weight:700"><td class="txt">All External programs</td><td>${money(t.a)}</td><td>${money(t.b)}</td><td>${pc(chg(t.a, t.b))}</td><td>${mpCount(t.g)}</td><td>${mpCount(t.h)}</td><td>${t.g ? money(t.a / t.g) : ""}</td></tr>`;
+
+  // Table 2: raised to date, by the year the appeal was written (last six years)
+  const yrs = [];
+  for (let y = year - 5; y <= year; y++) yrs.push(y);
+  let rows2 = "";
+  yrs.slice().reverse().forEach(y => {
+    let tot = 0, gifts = 0;
+    const cells = MPX_PROGRAMS.map(pp => { const r = yr(ay(pp.key), y), v = r ? num(r.total) : 0; tot += v; gifts += r ? num(r.totalGifts) : 0; return `<td>${v ? money(v) : ""}</td>`; }).join("");
+    if (tot || y >= year - 1) rows2 += `<tr><td class="txt">${y}${y === year ? " (still coming in)" : y === year - 1 ? " (may still be coming in)" : ""}</td>${cells}<td><b>${money(tot)}</b></td><td>${mpCount(gifts)}</td></tr>`;
+  });
+
+  const ns = Array.isArray(d.noStart) ? d.noStart : [];
+  const nsTotal = ns.reduce((a, x) => a + num(x.amount), 0);
+  const flag = ns.length ? `<div class="mp-flag">Heads up: ${ns.length} appeal${ns.length === 1 ? " has" : "s have"} no Appeal Start Date in RE, so ${money(nsTotal)} isn't counted in any year: ${esc(ns.slice(0, 6).map(x => x.appeal).join("; "))}${ns.length > 6 ? "; …" : ""}. Add a start date in RE and it will land in the right year after the next weekly load.</div>` : "";
+
+  let html = `<div class="card"><h2>External Mailing Program</h2>${mpxViewBy()}${mpxCredit()}
+    <div style="margin:4px 0 10px"><span class="segbtn">${btn("complete", "Through " + MP_MON[full - 1] + " (complete months)")}${btn("latest", latestLabel)}</span></div>
+    <p class="sub">Every gift counts toward the year its appeal was written (RE Appeal Start Date), whenever the gift came in, so a January gift to a December appeal still counts for the December appeal's year. ${partial
+      ? `${year} appeals are shown through ${runDate}, compared with ${year - 1} appeals through the same day last year.`
+      : `${year} appeals are shown through ${MP_MONTH_FULL[cut - 1]}, compared with ${year - 1} appeals through ${MP_MONTH_FULL[cut - 1]} ${year - 1}.`}</p>
+    ${flag}
+    <h3 style="margin:18px 0 8px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">${year} appeals vs. ${year - 1} appeals at the same point</h3>
+    <div class="bs-tablewrap"><table class="bs">
+      <thead><tr><th class="txt">Program</th><th>${year} appeals</th><th>${year - 1} appeals</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1}</th><th>Avg gift ${year}</th></tr></thead>
+      <tbody>${rows1}</tbody></table></div>
+    <h3 style="margin:22px 0 8px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">Raised to date, by the year the appeal was written</h3>
+    <div class="bs-tablewrap"><table class="bs">
+      <thead><tr><th class="txt">Appeals written in</th>${MPX_PROGRAMS.map(pp => `<th>${esc(pp.name)}</th>`).join("")}<th>Total</th><th>Gifts</th></tr></thead>
+      <tbody>${rows2}</tbody></table></div>
+    <p class="bs-note">Older years are essentially final. Charts below run 24 months from January of the year the appeals were written ("Y2" is the following year), so each year's appeals line up month by month.</p>`;
+  MPX_PROGRAMS.forEach(pp => {
+    const p = ay(pp.key); if (!p) return;
+    const show = p.years.filter(y => y.year <= year).sort((a, b) => a.year - b.year).slice(-3);
+    const cum = (vals, stop) => { let s2 = 0; return vals.map((v, i) => { if (i > stop) return null; s2 += num(v); return s2; }); };
+    const build = key => show.map((y, i) => ({ name: String(y.year), ...yearColors[yearColors.length - show.length + i], values: cum(y[key], lastSlot(y.year)) }));
+    const inc = build("amount"), gifts = build("gifts");
+    html += `<h3 style="margin:22px 0 4px;font-family:var(--serif);font-size:18px;color:var(--navy-deep)">${esc(pp.name)}</h3>
+      <div class="mp-grid">
+        <div class="mp-chart chart"><h4>Raised by each year's appeals, running total</h4>${mpxLine24(inc, mpMoney, pp.name + " raised by appeal year")}</div>
+        <div class="mp-chart chart"><h4>Gifts to each year's appeals, running total</h4>${mpxLine24(gifts, mpCount, pp.name + " gifts by appeal year")}</div>
+      </div>${mpLegend(inc.map(s => ({ name: s.name + " appeals", color: s.color })))}`;
+  });
+  box.innerHTML = html + `<p class="bs-note">Pledges and recurring-gift records are left out; their payments count. Split gifts count only the split to each program. Mailing costs will be added later.</p></div>`;
+  box.querySelectorAll("[data-mpxc]").forEach(b => b.onclick = () => { if (MP.extCut === b.dataset.mpxc) return; MP.extCut = b.dataset.mpxc; mpxDraw(); });
+  mpxWireViewBy(box);
+}
+// "View by" dropdown: Appeal category (the four programs) or each appeal
+function mpxViewBy() {
+  const opt = (v, t) => `<option value="${v}"${MP.extBy === v ? " selected" : ""}>${t}</option>`;
+  return `<div class="bs-through" style="margin:6px 0 8px"><label for="mpx-by">View by</label>
+    <select id="mpx-by">${opt("category", "Appeal category")}${opt("appeal", "Appeal")}</select></div>`;
+}
+function mpxWireViewBy(box) {
+  const sel = box.querySelector("#mpx-by");
+  if (sel) sel.onchange = () => { MP.extBy = sel.value; mpxDraw(); };
+  box.querySelectorAll("[data-mpxcr]").forEach(b => b.onclick = () => { if (MP.extCredit === b.dataset.mpxcr) return; MP.extCredit = b.dataset.mpxcr; mpxDraw(); });
+}
+// By Appeal: one row per appeal, all gifts to date, filterable by category and by the year its first gift came in
+function mpxDrawAppeals(box, year) {
+  const list = Array.isArray(MP.ext.byAppeal) ? MP.ext.byAppeal : [];
+  const byWritten = !!MP.ext.hasAppealYear;
+  // Year filter: the year the appeal was written (RE start date); older data without it falls back to the first gift's year
+  const firstYear = a => { if (byWritten) return num(a.appealYear) || null; const t = toDate(a.first); return t ? t.getUTCFullYear() : null; };
+  const years = [...new Set(list.map(firstYear).filter(Boolean))].sort((a, b) => b - a);
+  if (MP.extYear !== "All" && MP.extYear !== "none" && !years.includes(Number(MP.extYear))) MP.extYear = "All";
+  const rows = list.filter(a => (MP.extCat === "All" || a.program === MP.extCat) && (MP.extYear === "All" || (MP.extYear === "none" ? !firstYear(a) : firstYear(a) === Number(MP.extYear))))
+    .sort((a, b) => byWritten ? (num(b.start) - num(a.start)) || (num(b.first) - num(a.first)) : num(b.first) - num(a.first));
+  const color = k => (MPX_PROGRAMS.find(p => p.key === k) || {}).color || "#8A94A6";
+  const yAmt = (a, y) => { const v = a.years && a.years[String(y)]; return v ? num(v[0]) : 0; };
+  const opt = (v, t, cur) => `<option value="${esc(String(v))}"${String(cur) === String(v) ? " selected" : ""}>${esc(t)}</option>`;
+  let t = { g: 0, a: 0, y: 0 };
+  const body = rows.map(a => {
+    t.g += num(a.gifts); t.a += num(a.amount); t.y += yAmt(a, year);
+    return `<tr><td class="txt">${esc(a.appeal)}</td><td class="txt"><i class="sw" style="background:${color(a.program)}"></i>${esc(a.program)}</td>
+      ${byWritten ? `<td>${num(a.start) ? esc(fmtDate(a.start)) : '<span style="color:var(--red)">No start date</span>'}</td>` : ""}<td>${esc(fmtDate(a.first))}</td><td>${esc(fmtDate(a.last))}</td><td>${mpCount(num(a.gifts))}</td><td>${money(num(a.amount))}</td>
+      <td>${num(a.gifts) ? money(num(a.amount) / num(a.gifts)) : ""}</td><td>${yAmt(a, year) ? money(yAmt(a, year)) : ""}</td></tr>`;
+  }).join("");
+  box.innerHTML = `<div class="card"><h2>External Mailing Program</h2>${mpxViewBy()}
+    <div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 10px">
+      <div class="bs-through"><label for="mpx-cat">Appeal category</label><select id="mpx-cat">${opt("All", "All categories", MP.extCat)}${MPX_PROGRAMS.map(p => opt(p.key, p.name, MP.extCat)).join("")}</select></div>
+      <div class="bs-through"><label for="mpx-yr">${byWritten ? "Year written" : "First gift in"}</label><select id="mpx-yr">${opt("All", "Any year", MP.extYear)}${years.map(y => opt(y, String(y), MP.extYear)).join("")}${byWritten && list.some(a => !num(a.appealYear)) ? opt("none", "No start date", MP.extYear) : ""}</select></div>
+    </div>
+    <p class="sub">Every gift to date for each appeal, wherever the gift date falls, newest appeals first${byWritten ? " (by the date the appeal was written)" : " (by the date of its first gift)"}. Data through ${esc(fmtDate(MP.ext.settings && MP.ext.settings.dataThrough))}. The last column is what each appeal has brought in during ${year}.</p>
+    ${rows.length ? `<div class="bs-tablewrap" style="max-height:560px;overflow:auto"><table class="bs">
+      <thead><tr><th class="txt">Appeal</th><th class="txt">Category</th>${byWritten ? "<th>Written</th>" : ""}<th>First gift</th><th>Last gift</th><th>Gifts</th><th>Income</th><th>Avg gift</th><th>In ${year}</th></tr></thead>
+      <tbody>${body}<tr style="font-weight:700"><td class="txt">${rows.length} appeal${rows.length === 1 ? "" : "s"}</td><td class="txt"></td>${byWritten ? "<td></td>" : ""}<td></td><td></td><td>${mpCount(t.g)}</td><td>${money(t.a)}</td><td>${t.g ? money(t.a / t.g) : ""}</td><td>${t.y ? money(t.y) : ""}</td></tr></tbody></table></div>`
+      : `<div class="notice"><p>No appeals match these filters.</p></div>`}
+    <p class="bs-note">Pledges and recurring-gift records are left out; their payments count. Mailing costs by appeal will be added later.</p></div>`;
+  mpxWireViewBy(box);
+  box.querySelector("#mpx-cat").onchange = e => { MP.extCat = e.target.value; mpxDraw(); };
+  box.querySelector("#mpx-yr").onchange = e => { MP.extYear = e.target.value; mpxDraw(); };
 }
 
 /* --- Cost & Return: what each program costs against what it brings in --- */
