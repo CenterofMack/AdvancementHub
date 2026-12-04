@@ -683,6 +683,7 @@
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
   #panel-Mailing .card > .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
+  .mpx-scroll{scrollbar-width:auto}.mpx-scroll::-webkit-scrollbar{height:12px;width:12px}.mpx-scroll::-webkit-scrollbar-thumb{background:#B8C2CF;border-radius:6px}.mpx-scroll::-webkit-scrollbar-track{background:#EEF1F5}
   .mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px}
   .mp-chart h4{margin:0 0 4px;font-size:13.5px;font-weight:600;color:var(--navy-deep)}
   .mp-pace{display:flex;flex-wrap:wrap;gap:6px 18px;margin:2px 0 14px;font-size:13px;color:var(--muted)}
@@ -1792,7 +1793,7 @@ function mpxResults(c) {
   };
   const rowHtml = (label, sub, x, type, bold) => {
     const tr = bold ? ' style="font-weight:700;background:#F3F6FA"' : "";
-    return `<tr${tr}><td class="txt">${label}</td><td class="txt">${sub}</td>
+    return `<tr${tr}><td class="txt" style="min-width:210px;max-width:260px;white-space:normal">${label}${sub ? `<div style="font-weight:400">${sub}</div>` : ""}</td>
       <td>${blankIf(x.mailed, mpCount)}</td><td>${mpCount(x.dn)}</td>
       ${cell(blankIf(x.resp, pctF), rate(type, "Response %", x.resp))}${cell(blankIf(x.avg, money), rate(type, "Avg Gift", x.avg))}
       <td>${money(x.inc)}</td><td>${x.cost === null ? '<span style="color:#B3261E;font-weight:600">Not entered</span>' : money(x.cost)}</td>
@@ -1822,12 +1823,12 @@ function mpxResults(c) {
       const rs = rowsFor(region, type); if (!rs.length) return;
       regionRows.push(...rs);
       rs.forEach(a => { if (!isNum(a.cost) || !isNum(a.mailed)) missing++;
-        part += rowHtml(`<b>${esc(a.id || mpxCode(a.appeal))}</b>`, `${esc(a.appeal)}<div style="font-size:11px;color:var(--muted)">Mailed ${esc(fmtDate(a.start))}</div>`, calc(a), type, false); });
+        part += rowHtml(`<b>${esc(a.id || mpxCode(a.appeal))}</b>`, `<span style="font-size:11.5px">${esc(a.appeal.replace(/\s*\([^()]*\)\s*$/, ""))}</span><div style="font-size:11px;color:var(--muted)">Mailed ${esc(fmtDate(a.start))}</div>`, calc(a), type, false); });
       const tx = total(rs);
-      part += rowHtml(`Total: ${esc(region === "Michigan" && type === "Prospect" ? "Michigan Prospect" : region === "National" && type === "Prospect" ? "National Prospect" : region === "Michigan" ? "House File" : "National House File")}`, tx.partial ? "cost figures use appeals with costs entered" : "", tx, type, true);
+      part += rowHtml(`Total: ${esc(region === "Michigan" && type === "Prospect" ? "Michigan Prospect" : region === "National" && type === "Prospect" ? "National Prospect" : region === "Michigan" ? "House File" : "National House File")}`, tx.partial ? '<span style="font-size:11px;color:var(--muted)">Cost figures use mailings with costs entered</span>' : "", tx, type, true);
     });
     if (!regionRows.length) return;
-    body += `<tr><td colspan="13" class="txt" style="background:var(--navy-deep);color:#fff;font-weight:700;letter-spacing:.02em">${region}</td></tr>` + part;
+    body += `<tr><td colspan="12" class="txt" style="background:var(--navy-deep);color:#fff;font-weight:700;letter-spacing:.02em">${region}</td></tr>` + part;
   });
   const legend = ["House File", "Prospect"].map(type => {
     const items = bench.filter(b => b.type === type).map(b => {
@@ -1845,9 +1846,9 @@ function mpxResults(c) {
     <p class="sub">Like the Bluebook, but from Raiser's Edge: income is every gift to the mailing to date (by year written), donors are unique constituents, and response and average gift use donors. Cost and pieces mailed come from the appeal in RE.</p>
     ${missing ? `<div class="mp-flag">Heads up: ${missing} mailing${missing === 1 ? " is" : "s are"} missing a cost or a mailed count in RE, so ${missing === 1 ? "its" : "their"} cost figures are blank. Enter them from the Bluebook and they'll fill in after the next weekly load.</div>` : ""}
     <div class="sub" style="font-size:12.5px;margin:6px 0 10px">${legend}<div style="margin-top:2px">Red is anything below the yellow line. Change the cutoffs on the External Benchmarks tab of the workbook.</div></div>
-    <div class="bs-tablewrap" style="max-height:none"><table class="bs">
-      <thead><tr><th class="txt">Mailing</th><th class="txt">Description</th><th>Mailed</th><th>Donors</th><th>Response</th><th>Avg gift</th><th>Income</th><th>Cost</th><th>Net</th><th>Income / letter</th><th>Cost / letter</th><th>Net / letter</th><th>$ per $1</th></tr></thead>
-      <tbody>${body || `<tr><td colspan="13" class="txt">No mailings for ${yrSel}.</td></tr>`}</tbody></table></div>
+    <div class="bs-tablewrap mpx-scroll" style="max-height:70vh;overflow:auto"><table class="bs" style="min-width:1100px">
+      <thead style="position:sticky;top:0;z-index:2;background:#F3F6FA"><tr><th class="txt">Mailing</th><th>Mailed</th><th>Donors</th><th>Response</th><th>Avg gift</th><th>Income</th><th>Cost</th><th>Net</th><th>Income / letter</th><th>Cost / letter</th><th>Net / letter</th><th>$ per $1</th></tr></thead>
+      <tbody>${body || `<tr><td colspan="12" class="txt">No mailings for ${yrSel}.</td></tr>`}</tbody></table></div>
   </div>`;
 }
 
