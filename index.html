@@ -354,6 +354,27 @@
   #panel-ActionHub .ah-submit{background:linear-gradient(90deg,#004B5D,#006C85);color:#fff;border:0;border-radius:9px;padding:12px 26px;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,75,93,.25)}
   #panel-ActionHub .ah-submit:hover{filter:brightness(1.08)}
   #panel-ActionHub .ah-ghost{background:#fff;color:#004B5D;border:1px solid #CBD5DF;border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer}
+  #panel-ActionHub .ah-sec{padding:12px 0;border-top:1px solid var(--line)}
+  #panel-ActionHub .ah-sec:first-child{border-top:0;padding-top:0}
+  #panel-ActionHub .ah-sec:last-child{padding-bottom:0}
+  #panel-ActionHub .ah-qh{font-size:13.5px;font-weight:700;color:#1C2533;margin:0 0 8px}
+  #panel-ActionHub .ah-mode{display:inline-flex;border:1px solid #CBD5DF;border-radius:8px;overflow:hidden;margin-bottom:10px}
+  #panel-ActionHub .ah-mode button{border:0;background:#fff;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:#004B5D;cursor:pointer}
+  #panel-ActionHub .ah-mode button + button{border-left:1px solid #CBD5DF}
+  #panel-ActionHub .ah-mode button[aria-pressed=true]{background:#006C85;color:#fff}
+  #panel-ActionHub .ah-manual p.ah-hint{margin-top:10px}
+  #panel-ActionHub .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+  #panel-ActionHub .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
+  #panel-ActionHub .ah-int .nm{flex:1}
+  #panel-ActionHub .ah-int.up{background:#EAF5EE;border-color:#2E6B47}
+  #panel-ActionHub .ah-int.down{background:#FBECEC;border-color:#B3261E}
+  #panel-ActionHub .ah-th{border:1px solid #CBD5DF;background:#fff;border-radius:7px;width:34px;height:30px;cursor:pointer;display:grid;place-items:center;padding:0;color:#7A8494}
+  #panel-ActionHub .ah-th svg{width:16px;height:16px}
+  #panel-ActionHub .ah-th.t-down svg{transform:rotate(180deg)}
+  #panel-ActionHub .ah-th.t-up:hover{color:#2E6B47;border-color:#2E6B47}
+  #panel-ActionHub .ah-th.t-down:hover{color:#B3261E;border-color:#B3261E}
+  #panel-ActionHub .ah-th.t-up[aria-pressed=true]{background:#2E6B47;border-color:#2E6B47;color:#fff}
+  #panel-ActionHub .ah-th.t-down[aria-pressed=true]{background:#B3261E;border-color:#B3261E;color:#fff}
   #panel-ActionHub .ah-email{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#FAFBFD;border:1px solid var(--line);border-radius:8px;padding:14px 16px;max-height:460px;overflow:auto}
   .bs-through select{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:#fff;min-width:170px}
   /* Projection year picker (Overview, Projections Data, Portfolio Management) */
@@ -6028,35 +6049,41 @@ if (window.BBSkyAddinClient && window.parent !== window) {
    PREVIEW: Submit builds the email that would go out and shows it; nothing is sent.
    Later: Submit posts the same object (ahCollect) to a "Hub – Submit Action" flow that checks the
    sign-in and access, then emails Reporting (plus Chris for pledges/proposals, plus the
-   gift inbox for incoming gifts), with attachments. */
+   gift inbox for incoming gifts), with attachments.
+   Every action sent is treated as completed. */
 const AH_ROUTES = {          // fill in the real addresses when the flow is built
   reporting: "Reporting inbox",
   chris: "Chris Smith",
   gifts: "Incoming gifts inbox"
 };
-const AH_SUMMARY_MAX = 255;   // RE action Summary limit
+const AH_SUMMARY_MAX = 255;   // RE action Summary limit (BLUF/Summary goes there)
 const AH_CATEGORIES = ["Meeting", "Phone Call", "Email", "Mail", "Task"];
 const AH_LOCATIONS = ["In Person", "Video Conference", "Phone"];          // RE action Location
-const AH_REASONS = ["Standard Ask", "Standard Ask - Written Proposal/Grant", "Multi-Year Committment", "Reengaged Ask",
-  "First-Time Ask", "Event Sponsorship", "Conditional Pledge", "Partner Matching Gift"];  // RE opportunity Reason (spelled as in RE)
+const AH_REASONS = ["Standard Ask", "Standard Ask - Written Proposal/Grant", "Reengaged Ask",
+  "First-Time Ask", "Event Sponsorship", "Partner Matching Gift"];        // RE opportunity Reason (spelled as in RE)
 const AH_GIFT_TYPES = ["Cash", "Gift in Kind", "Other", "Pledge", "Stock"];             // RE gift type
-const AH_INTERESTS = ["MCLF", "GO", "WFO"];                                              // Philanthropic interests (map to RE later)
-const AH_DIR = "Special directions for a special request";
-// Templates: extra questions that show as their own fields and become their own section in the email.
-const AH_TEMPLATES = [
-  { name: "Meeting recap", questions: [
-    { id: "who", label: "Who attended?", type: "text" },
-    { id: "bluf", label: "BLUF", email: "BLUF (bottom line up front)", type: "long", hint: "Please include a bottom line up front" },
-    { id: "topics", label: "What was discussed?", type: "long" },
-    { id: "interests", label: "Interests or concerns they raised", type: "long" },
-    { id: "next", label: "Next steps and who owns them", type: "long" }
-  ] },
-  { name: "None", questions: [] }
+// Philanthropic interests: thumbs up (will give) or thumbs down (won't give). Map to RE later.
+const AH_INTERESTS = ["Civil Asset Forfeiture", "Criminal Justice", "Education", "Energy", "Environment", "Fiscal Policy",
+  "Free Enterprise", "Healthcare", "Licensing & Regulation", "Workers for Opportunity", "Mackinac Center Legal Foundation",
+  "Journalism", "Transparency Efforts", "Studies", "Real Estate", "Manufacturing"];
+// Special projects: picking one fills in Campaign and Fund on the Proposal and Pledge below.
+// Fill in campaign and fund exactly as they're named in RE. A blank one is left for the fundraiser to type.
+const AH_PROJECTS = [
+  { name: "2027 Evening with the Mackinac Center", campaign: "", fund: "" },
+  { name: "Tulip Feasibility Study", campaign: "", fund: "" }
 ];
-const AH_REQ = {   // the requests you can add, in menu order
+const AH_PROPOSAL_MONTHS = 3;  // default proposal deadline: this many months after the date of action
+const AH_DIR = "Special directions for a special request";
+const AH_REQ = {   // the tracking items you can add
   proposal: "Proposal", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info"
 };
-const AH = { pick: null, req: [], tpl: AH_TEMPLATES[0].name, files: [], preview: "", frs: new Set(), fundraisers: [] };
+// Tracking Items, in sub-sections: the question, then the items it covers
+const AH_GROUPS = [
+  { q: "Was there a proposal or pledge?", keys: ["proposal", "pledge"] },
+  { q: "Do you need an invoice?", keys: ["invoice"] },
+  { q: "Is there an incoming gift or contact info to update?", keys: ["gift", "contact"] }
+];
+const AH = { mode: "search", pick: null, req: [], files: [], preview: "", frs: new Set(), fundraisers: [], ints: {}, dlAuto: true };
 
 const ahOpt = (v, cur) => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`;
 const ahF = (id, label, input) => `<div><label class="ah-l" for="${id}">${label}</label>${input}</div>`;
@@ -6064,13 +6091,23 @@ const ahText = (id, ph) => `<input type="text" id="${id}"${ph ? ` placeholder="$
 const ahMoney = id => `<input type="number" id="${id}" min="0" step="0.01" placeholder="$">`;
 const ahSel = (id, list, blank = true) => `<select id="${id}">${blank ? "<option></option>" : ""}${list.map(v => ahOpt(v, "")).join("")}</select>`;
 const ahDir = key => `<div class="ah-full"><label class="ah-l" for="ah-${key}-dir">${AH_DIR}${key === "invoice" ? " (who it goes to, what it says, when)" : ""}</label><textarea id="ah-${key}-dir" rows="2"></textarea></div>`;
+// Today in the user's own time zone, as yyyy-mm-dd
+const ahToday = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+// yyyy-mm-dd plus n months (Nov 30 + 3 months = Feb 28/29)
+const ahAddMonths = (s, n) => {
+  const [y, m, d] = String(s || "").split("-").map(Number); if (!y || !m || !d) return "";
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  const dt = new Date(Date.UTC(y, m - 1 + n, Math.min(d, last)));
+  return dt.toISOString().slice(0, 10);
+};
+const AH_THUMB = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>`;
 
-// The fields inside each request
+// The fields inside each tracking item
 function ahReqFields(key) {
   if (key === "proposal") return `<div class="ah-grid2">
       ${ahF("ah-proposal-amt", "Ask amount", ahMoney("ah-proposal-amt"))}
       ${ahF("ah-proposal-reason", "Reason", ahSel("ah-proposal-reason", AH_REASONS))}
-      ${ahF("ah-proposal-deadline", "Deadline", `<input type="date" id="ah-proposal-deadline">`)}
+      <div>${ahF("ah-proposal-deadline", "Deadline", `<input type="date" id="ah-proposal-deadline">`)}<div class="ah-hint" id="ah-proposal-dl-note">${AH_PROPOSAL_MONTHS} months after the date of action. Change it if needed.</div></div>
       ${ahF("ah-proposal-status", "Status", ahSel("ah-proposal-status", ["Open", "Declined"], false))}
       ${ahF("ah-proposal-camp", "Campaign", ahText("ah-proposal-camp"))}
       ${ahF("ah-proposal-fund", "Fund", ahText("ah-proposal-fund"))}
@@ -6102,24 +6139,38 @@ function ahDraw() {
   const rows = typeof ROWS !== "undefined" ? ROWS : [];
   AH.fundraisers = [...new Set(rows.map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   AH.frs = new Set();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ahToday();
   root.innerHTML = `
   <div class="ah-top">
     <div class="ah-card">${ahHead(1, "Constituent")}
       <div class="ah-body">
-        <div class="ah-search"><input type="text" id="ah-q" autocomplete="off" placeholder="Search by name or constituent ID"><div class="ah-results" id="ah-res" hidden></div></div>
-        <div id="ah-picked"></div>
-        <p class="ah-hint">Not seeing the constituent? They might not be properly assigned in RE. <button type="button" class="ah-link" id="ah-manual-open">Enter them manually</button></p>
-        <div class="ah-manual" id="ah-manual" hidden>
+        <div class="ah-mode" role="group" aria-label="How to find the constituent">
+          <button type="button" data-ah-mode="search" aria-pressed="true">Search Raiser's Edge</button>
+          <button type="button" data-ah-mode="manual" aria-pressed="false">Enter manually</button>
+        </div>
+        <div id="ah-mode-search">
+          <div class="ah-search"><input type="text" id="ah-q" autocomplete="off" placeholder="Search by name or constituent ID"><div class="ah-results" id="ah-res" hidden></div></div>
+          <div id="ah-picked"></div>
+          <p class="ah-hint">Not seeing the constituent? They might not be properly assigned in RE. <button type="button" class="ah-link" id="ah-manual-open">Enter them manually</button></p>
+        </div>
+        <div class="ah-manual" id="ah-mode-manual" hidden>
           <div class="ah-grid2">${ahF("ah-m-name", "Name", ahText("ah-m-name"))}${ahF("ah-m-id", "Constituent ID (if known)", ahText("ah-m-id"))}</div>
-          <div style="margin-top:10px;display:flex;gap:10px"><button type="button" class="ah-ghost" id="ah-m-use">Use this constituent</button><button type="button" class="ah-link" id="ah-m-cancel">Cancel</button></div>
+          <p class="ah-hint">Entering someone manually replaces anyone picked from the search. <button type="button" class="ah-link" id="ah-search-open">Search RE instead</button></p>
         </div>
       </div>
     </div>
-    <div class="ah-card">${ahHead(2, "Special requests", "Check any that apply")}
+    <div class="ah-card">${ahHead(2, "Tracking Items", "Answer any that apply")}
       <div class="ah-body">
-        <div class="ah-tiles">${Object.keys(AH_REQ).map(k => `<label class="ah-tile"><input type="checkbox" data-ah-req="${k}"> ${AH_REQ[k]}</label>`).join("")}</div>
-        ${Object.keys(AH_REQ).map(k => `<div class="ah-panel" data-ah-panel="${k}" hidden><h4>${AH_REQ[k]}</h4>${ahReqFields(k)}</div>`).join("")}
+        <div class="ah-sec">
+          <div class="ah-qh">Is this for a special project?</div>
+          <select id="ah-proj"><option value="">No special project</option>${AH_PROJECTS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
+          <div class="ah-hint" id="ah-proj-note" hidden></div>
+        </div>
+        ${AH_GROUPS.map(g => `<div class="ah-sec">
+          <div class="ah-qh">${esc(g.q)}</div>
+          <div class="ah-tiles">${g.keys.map(k => `<label class="ah-tile"><input type="checkbox" data-ah-req="${k}"> ${AH_REQ[k]}</label>`).join("")}</div>
+          ${g.keys.map(k => `<div class="ah-panel" data-ah-panel="${k}" hidden><h4>${AH_REQ[k]}</h4>${ahReqFields(k)}</div>`).join("")}
+        </div>`).join("")}
       </div>
     </div>
   </div>
@@ -6129,19 +6180,16 @@ function ahDraw() {
       <div class="ah-grid">
         ${ahF("ah-cat", "Action category", ahSel("ah-cat", AH_CATEGORIES))}
         <div id="ah-loc-wrap" hidden>${ahF("ah-loc", "Meeting location", ahSel("ah-loc", AH_LOCATIONS))}</div>
-        ${ahF("ah-date", "Date", `<input type="date" id="ah-date" value="${today}">`)}
-        ${ahF("ah-done", "Completed?", `<select id="ah-done"><option>Yes</option><option>No</option></select>`)}
-        ${ahF("ah-tpl", "Template", `<select id="ah-tpl">${AH_TEMPLATES.map(t => ahOpt(t.name, AH.tpl)).join("")}</select>`)}
+        ${ahF("ah-date", "Date of action", `<input type="date" id="ah-date" value="${today}">`)}
       </div>
       <div style="margin-top:12px;max-width:520px"><span class="ah-l">Fundraiser(s)</span>${AH.fundraisers.length
         ? `<div class="ah-ms" id="ah-fr"><button type="button" class="ah-ms-btn" id="ah-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ah-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div>`
         : `<input type="text" id="ah-fr-text" placeholder="Fundraiser name(s)">`}</div>
-      <div id="ah-q-wrap"></div>
-      <div style="margin-top:12px">${ahF("ah-sum", "Summary", `<input type="text" id="ah-sum" maxlength="${AH_SUMMARY_MAX}" placeholder="One line, like RE's action summary">`)}<div class="ah-count" id="ah-sum-n">0 / ${AH_SUMMARY_MAX}</div></div>
-      <div class="ah-grid2">
-        ${ahF("ah-notes", "Notes", `<textarea id="ah-notes" rows="4"></textarea>`)}
-        ${ahF("ah-extra", "Additional requests for Reporting", `<textarea id="ah-extra" rows="4" placeholder="Example: mark as no mail"></textarea>`)}
-      </div>
+      <div style="margin-top:12px">${ahF("ah-who", "Who we met with", ahText("ah-who"))}</div>
+      <div style="margin-top:12px">${ahF("ah-bluf", "BLUF/Summary", `<textarea id="ah-bluf" rows="2" maxlength="${AH_SUMMARY_MAX}" placeholder="Please include a bottom line up front"></textarea>`)}<div class="ah-count" id="ah-bluf-n">0 / ${AH_SUMMARY_MAX}</div></div>
+      <div style="margin-top:4px">${ahF("ah-notes", "Notes", `<textarea id="ah-notes" rows="5" placeholder="What was discussed during the meeting? Were any special projects or concerns raised? How did the meeting go?"></textarea>`)}</div>
+      <div style="margin-top:12px">${ahF("ah-next", "Next steps", `<textarea id="ah-next" rows="3"></textarea>`)}</div>
+      <div style="margin-top:12px">${ahF("ah-extra", "Additional requests for Reporting", `<textarea id="ah-extra" rows="2" placeholder="Example: mark as no mail"></textarea>`)}</div>
       <div style="margin-top:12px"><label class="ah-l" for="ah-files">Attachments</label><input type="file" id="ah-files" multiple><div class="ah-hint" id="ah-files-list"></div></div>
     </div>
   </div>
@@ -6149,7 +6197,10 @@ function ahDraw() {
   <div class="ah-card">${ahHead(4, "Philanthropic interests & submit")}
     <div class="ah-body">
       <span class="ah-l">Philanthropic interests</span>
-      <div class="ah-chips" id="ah-int">${AH_INTERESTS.map(x => `<label class="ah-chip"><input type="checkbox" value="${x}"> ${x}</label>`).join("")}</div>
+      <p class="ah-hint" style="margin:0 0 10px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
+      <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
+        <button type="button" class="ah-th t-up" data-v="up" aria-pressed="false" aria-label="${esc(x)}: would give" title="Would give">${AH_THUMB}</button>
+        <button type="button" class="ah-th t-down" data-v="down" aria-pressed="false" aria-label="${esc(x)}: won't give" title="Won't give">${AH_THUMB}</button></div>`).join("")}</div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
         <button type="button" class="ah-ghost" id="ah-clear">Clear form</button>
@@ -6170,20 +6221,33 @@ function ahFrRender() {
   list.querySelectorAll("[data-fr]").forEach(b => b.onclick = e => { e.stopPropagation(); const f = b.dataset.fr; AH.frs.has(f) ? AH.frs.delete(f) : AH.frs.add(f); ahFrRender(); });
 }
 
-function ahTemplateFields() {
-  const t = AH_TEMPLATES.find(x => x.name === AH.tpl) || AH_TEMPLATES[0];
-  $("ah-q-wrap").innerHTML = t.questions.length ? `<div class="ah-recap"><h4>${esc(t.name)}</h4><div class="ah-grid2">${t.questions.map(q => `<div${q.type === "long" ? ' class="ah-full"' : ""}><label class="ah-l" for="ah-tq-${q.id}">${esc(q.label)}</label>${q.type === "long" ? `<textarea id="ah-tq-${q.id}" rows="2"${q.hint ? ` placeholder="${esc(q.hint)}"` : ""}></textarea>` : `<input type="text" id="ah-tq-${q.id}"${q.hint ? ` placeholder="${esc(q.hint)}"` : ""}>`}</div>`).join("")}</div></div>` : "";
+// Philanthropic interest thumbs: click one to set it, click it again to clear
+function ahIntRender() {
+  document.querySelectorAll("[data-ah-int]").forEach(row => {
+    const v = AH.ints[AH_INTERESTS[+row.dataset.ahInt]] || "";
+    row.classList.toggle("up", v === "up"); row.classList.toggle("down", v === "down");
+    row.querySelectorAll(".ah-th").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  });
+}
+
+// Constituent: search RE, or enter manually. Only one at a time.
+function ahSetMode(mode) {
+  AH.mode = mode;
+  document.querySelectorAll("[data-ah-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ahMode === mode)));
+  $("ah-mode-search").hidden = mode !== "search";
+  $("ah-mode-manual").hidden = mode !== "manual";
+  $("ah-res").hidden = true;
 }
 
 function ahWire() {
   const q = $("ah-q"), res = $("ah-res");
   const showPick = () => {
     const p = AH.pick;
-    $("ah-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.name)}</b><div class="ah-hint" style="margin:0">ID ${esc(p.id || "—")}${p.fr ? " · " + esc(p.fr) : ""}${p.typed ? " · entered manually" : ""}</div></div>
+    $("ah-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.name)}</b><div class="ah-hint" style="margin:0">ID ${esc(p.id || "—")}${p.fr ? " · " + esc(p.fr) : ""}</div></div>
       ${p.sid ? `<a href="${esc(RECORD_URL(p.sid))}" target="_blank" rel="noopener">Open in RE</a>` : ""}<button type="button" class="ah-ghost" style="margin-left:auto;padding:4px 10px" id="ah-unpick">Change</button></div>` : "";
     const u = $("ah-unpick"); if (u) u.onclick = () => { AH.pick = null; showPick(); q.value = ""; q.focus(); };
   };
-  const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; $("ah-manual").hidden = true; showPick();
+  const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; showPick();
     if (r.fr && AH.fundraisers.includes(r.fr)) { AH.frs.add(r.fr); ahFrRender(); } };
   q.oninput = () => {
     const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
@@ -6196,14 +6260,17 @@ function ahWire() {
       choose({ name: String(r.Name), id: String(r.ID || "").trim(), sid: String(r["System Record ID"] || "").trim(), fr: String(r.Solicitor || "").trim() }); });
   };
   q.onkeydown = e => { if (e.key === "Escape") res.hidden = true; };
-  // Manual override
-  $("ah-manual-open").onclick = () => { $("ah-manual").hidden = false; $("ah-m-name").value = q.value.trim(); $("ah-m-name").focus(); };
-  $("ah-m-cancel").onclick = () => { $("ah-manual").hidden = true; };
-  $("ah-m-use").onclick = () => { const n = $("ah-m-name").value.trim(), id = $("ah-m-id").value.trim();
-    if (!n && !id) { $("ah-m-name").focus(); return; } choose({ name: n || "(ID only)", id, sid: "", fr: "", typed: true }); };
+  // Switching to manual clears whoever was picked from the search; switching back clears the manual entry
+  const toManual = () => { const typed = q.value.trim(); AH.pick = null; showPick(); q.value = ""; ahSetMode("manual");
+    if (typed && !$("ah-m-name").value) $("ah-m-name").value = typed; $("ah-m-name").focus(); };
+  const toSearch = () => { $("ah-m-name").value = ""; $("ah-m-id").value = ""; ahSetMode("search"); q.focus(); };
+  document.querySelectorAll("[data-ah-mode]").forEach(b => b.onclick = () => { if (b.dataset.ahMode === AH.mode) return; b.dataset.ahMode === "manual" ? toManual() : toSearch(); });
+  $("ah-manual-open").onclick = toManual;
+  $("ah-search-open").onclick = toSearch;
+  ahSetMode(AH.mode);
   showPick();
 
-  // Special requests: check a box, its fields open underneath
+  // Tracking items: check a box, its fields open underneath
   document.querySelectorAll("[data-ah-req]").forEach(cb => {
     cb.checked = AH.req.includes(cb.dataset.ahReq);
     document.querySelector(`[data-ah-panel="${cb.dataset.ahReq}"]`).hidden = !cb.checked;
@@ -6214,43 +6281,72 @@ function ahWire() {
   const reason = $("ah-proposal-reason");
   reason.onchange = () => { const show = !!reason.value && reason.value !== "Standard Ask"; $("ah-proposal-gw-wrap").hidden = !show; if (!show) $("ah-proposal-gw").checked = false; };
 
+  // Special project: fills Campaign and Fund on the Proposal and Pledge (they can still be changed)
+  $("ah-proj").onchange = () => {
+    const p = AH_PROJECTS[$("ah-proj").value], note = $("ah-proj-note");
+    if (!p) { note.hidden = true; return; }
+    ["proposal", "pledge"].forEach(k => {
+      if (p.campaign) $(`ah-${k}-camp`).value = p.campaign;
+      if (p.fund) $(`ah-${k}-fund`).value = p.fund;
+    });
+    const filled = [p.campaign && "Campaign", p.fund && "Fund"].filter(Boolean);
+    note.textContent = filled.length ? `${filled.join(" and ")} filled in on the Proposal and Pledge below.` : "";
+    note.hidden = !filled.length;
+  };
+
+  // Proposal deadline: 3 months after the date of action, until someone changes it by hand
+  const dl = $("ah-proposal-deadline"), dt = $("ah-date");
+  const setDeadline = () => { if (AH.dlAuto) dl.value = ahAddMonths(dt.value || ahToday(), AH_PROPOSAL_MONTHS); };
+  dl.oninput = () => { AH.dlAuto = false; $("ah-proposal-dl-note").textContent = "Changed by hand."; };
+  dt.oninput = dt.onchange = setDeadline;
+  setDeadline();
+
   // Fundraiser dropdown
   if ($("ah-fr-btn")) {
     ahFrRender();
     $("ah-fr-btn").onclick = e => { e.stopPropagation(); $("ah-fr-list").hidden = !$("ah-fr-list").hidden; };
   }
   document.addEventListener("click", e => {
-    if (!e.target.closest(".ah-search")) res.hidden = true;
+    if (!e.target.closest(".ah-search") && $("ah-res")) $("ah-res").hidden = true;
     if (!e.target.closest(".ah-ms") && $("ah-fr-list")) $("ah-fr-list").hidden = true;
   });
 
+  // Philanthropic interests
+  document.querySelectorAll("[data-ah-int] .ah-th").forEach(b => b.onclick = () => {
+    const name = AH_INTERESTS[+b.closest("[data-ah-int]").dataset.ahInt];
+    if (AH.ints[name] === b.dataset.v) delete AH.ints[name]; else AH.ints[name] = b.dataset.v;
+    ahIntRender();
+  });
+  ahIntRender();
+
   $("ah-cat").onchange = () => { $("ah-loc-wrap").hidden = $("ah-cat").value !== "Meeting"; if ($("ah-cat").value !== "Meeting") $("ah-loc").value = ""; };
-  $("ah-tpl").onchange = () => { AH.tpl = $("ah-tpl").value; ahTemplateFields(); };
-  ahTemplateFields();
-  const sum = $("ah-sum"), n = $("ah-sum-n");
-  sum.oninput = () => { n.textContent = `${sum.value.length} / ${AH_SUMMARY_MAX}`; n.className = "ah-count" + (sum.value.length >= AH_SUMMARY_MAX ? " over" : ""); };
+  const bluf = $("ah-bluf"), n = $("ah-bluf-n");
+  bluf.oninput = () => { n.textContent = `${bluf.value.length} / ${AH_SUMMARY_MAX}`; n.className = "ah-count" + (bluf.value.length >= AH_SUMMARY_MAX ? " over" : ""); };
   $("ah-files").onchange = e => { AH.files = [...e.target.files]; $("ah-files-list").textContent = AH.files.length ? AH.files.map(f => `${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)`).join(" · ") : ""; };
   $("ah-go").onclick = ahSubmit;
-  $("ah-clear").onclick = () => { AH.pick = null; AH.req = []; AH.tpl = AH_TEMPLATES[0].name; AH.files = []; ahDraw(); };
+  $("ah-clear").onclick = () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; ahDraw(); };
 }
 
 // Gather the form into one object (this is what the flow will receive later)
 function ahCollect() {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
-  const checked = id => [...document.querySelectorAll(`#${id} input[type=checkbox]:checked`)].map(x => x.value);
-  const t = AH_TEMPLATES.find(x => x.name === AH.tpl) || AH_TEMPLATES[0];
   const frs = [...(AH.frs || [])]; if (v("ah-fr-text")) frs.push(v("ah-fr-text"));
+  const manual = AH.mode === "manual" && (v("ah-m-name") || v("ah-m-id"))
+    ? { name: v("ah-m-name") || "(ID only)", id: v("ah-m-id"), sid: "", fr: "", typed: true } : null;
+  const proj = AH_PROJECTS[v("ah-proj")];
   return {
-    constituent: AH.pick, requests: AH.req.slice(),
+    constituent: AH.mode === "manual" ? manual : AH.pick, requests: AH.req.slice(),
+    specialProject: proj ? proj.name : "",
     proposal: { askAmount: v("ah-proposal-amt"), reason: v("ah-proposal-reason"), deadline: v("ah-proposal-deadline"), status: v("ah-proposal-status"),
       campaign: v("ah-proposal-camp"), fund: v("ah-proposal-fund"), grantWriter: !!($("ah-proposal-gw") && $("ah-proposal-gw").checked), directions: v("ah-proposal-dir") },
     pledge: { amount: v("ah-pledge-amt"), giftType: v("ah-pledge-type"), campaign: v("ah-pledge-camp"), fund: v("ah-pledge-fund"), directions: v("ah-pledge-dir") },
     invoice: { amount: v("ah-invoice-amt"), directions: v("ah-invoice-dir") },
     gift: { amount: v("ah-gift-amt"), giftType: v("ah-gift-type"), expected: v("ah-gift-when"), directions: v("ah-gift-dir") },
     contact: { address: v("ah-contact-addr"), email: v("ah-contact-email"), phone: v("ah-contact-phone"), directions: v("ah-contact-dir") },
-    action: { category: v("ah-cat"), location: v("ah-loc"), date: v("ah-date"), completed: v("ah-done"), fundraisers: frs,
-      interests: checked("ah-int"), summary: v("ah-sum"), notes: v("ah-notes") },
-    template: { name: t.name, answers: t.questions.map(q => ({ question: q.email || q.label, answer: v("ah-tq-" + q.id) })) },
+    action: { category: v("ah-cat"), location: v("ah-loc"), date: v("ah-date"), completed: "Yes", fundraisers: frs,
+      metWith: v("ah-who"), summary: v("ah-bluf"), notes: v("ah-notes"), nextSteps: v("ah-next") },
+    interests: {   // name → "up" (would give) or "down" (won't give)
+      up: AH_INTERESTS.filter(x => AH.ints[x] === "up"), down: AH_INTERESTS.filter(x => AH.ints[x] === "down") },
     reportingRequests: v("ah-extra"),
     attachments: AH.files.map(f => f.name)
   };
@@ -6258,10 +6354,10 @@ function ahCollect() {
 
 function ahSubmit() {
   const d = ahCollect(), err = [];
-  if (!d.constituent) err.push("Pick a constituent.");
+  if (!d.constituent) err.push(AH.mode === "manual" ? "Enter the constituent's name or ID." : "Pick a constituent.");
   if (!d.action.category) err.push("Choose an action category.");
   if (d.action.category === "Meeting" && !d.action.location) err.push("Choose the meeting location.");
-  if (!d.action.summary) err.push("Add a summary.");
+  if (!d.action.summary) err.push("Add a BLUF/Summary.");
   if (d.requests.includes("invoice") && !d.invoice.directions) err.push("Add directions for the invoice request.");
   if (d.requests.includes("contact") && !d.contact.address && !d.contact.email && !d.contact.phone) err.push("Add the new address, email or phone.");
   $("ah-err").textContent = err.join(" ");
@@ -6275,15 +6371,18 @@ function ahSubmit() {
   const c = d.constituent;
   const subject = `Action: ${c.name}${c.id ? " (" + c.id + ")" : ""} – ${d.action.category}${d.requests.length ? " + " + d.requests.map(r => AH_REQ[r]).join(", ") : ""}`;
 
-  let body = `CONSTITUENT\n${line("Name", c.name)}${line("Constituent ID", c.id)}${line("Fundraiser on record", c.fr)}${c.sid ? line("RE record", RECORD_URL(c.sid)) : ""}`;
+  let body = `CONSTITUENT\n${line("Name", c.name)}${line("Constituent ID", c.id)}${line("Fundraiser on record", c.fr)}${c.sid ? line("RE record", RECORD_URL(c.sid)) : ""}${c.typed ? "Entered manually (not picked from RE)\n" : ""}`;
+  if (d.specialProject) body += `\nSPECIAL PROJECT\n${d.specialProject}\n`;
   if (d.requests.includes("proposal")) body += `\nPROPOSAL\n${line("Ask amount", money2(d.proposal.askAmount))}${line("Reason", d.proposal.reason)}${line("Deadline", d.proposal.deadline)}${line("Status", d.proposal.status)}${line("Campaign", d.proposal.campaign)}${line("Fund", d.proposal.fund)}${d.proposal.grantWriter ? "Needs the grant writer: Yes\n" : ""}${line(AH_DIR, d.proposal.directions)}`;
   if (d.requests.includes("pledge")) body += `\nPLEDGE\n${line("Amount", money2(d.pledge.amount))}${line("Gift type", d.pledge.giftType)}${line("Campaign", d.pledge.campaign)}${line("Fund", d.pledge.fund)}${line(AH_DIR, d.pledge.directions)}`;
   if (d.requests.includes("invoice")) body += `\nINVOICE REQUEST\n${line("Amount", money2(d.invoice.amount))}${line(AH_DIR, d.invoice.directions)}`;
   if (d.requests.includes("gift")) body += `\nINCOMING GIFT\n${line("Amount", money2(d.gift.amount))}${line("Gift type", d.gift.giftType)}${line("Expected", d.gift.expected)}${line(AH_DIR, d.gift.directions)}`;
   if (d.requests.includes("contact")) body += `\nCONTACT INFO UPDATE\n${line("New address", d.contact.address)}${line("New email", d.contact.email)}${line("New phone", d.contact.phone)}${line(AH_DIR, d.contact.directions)}`;
-  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date", d.action.date)}${line("Completed", d.action.completed)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Philanthropic interests", d.action.interests.join(", "))}${line("Summary", d.action.summary)}`;
-  if (d.template.answers.some(a => a.answer)) body += `\n${d.template.name.toUpperCase()}\n` + d.template.answers.filter(a => a.answer).map(a => `${a.question}\n${a.answer}\n`).join("");
+  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}`;
+  body += `\nBLUF/SUMMARY\n${d.action.summary}\n`;
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
+  if (d.action.nextSteps) body += `\nNEXT STEPS\n${d.action.nextSteps}\n`;
+  if (d.interests.up.length || d.interests.down.length) body += `\nPHILANTHROPIC INTERESTS\n${line("Would give", d.interests.up.join(", "))}${line("Won't give", d.interests.down.join(", "))}`;
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
   AH.preview = `To: ${to.join("; ")}\nSubject: ${subject}\n\n${body}`;
@@ -6296,7 +6395,7 @@ function ahSubmit() {
 
 // Build the form the first time the tab is opened
 document.addEventListener("click", e => { const t = e.target.closest('[data-tab="ActionHub"]'); if (t && !$("ah-q")) setTimeout(ahDraw, 0); });
-document.addEventListener("hub:reset", () => { AH.pick = null; AH.req = []; AH.files = []; const r = $("ah-root"); if (r) r.innerHTML = ""; });
+document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; const r = $("ah-root"); if (r) r.innerHTML = ""; });
 </script>
 </body>
 </html>
