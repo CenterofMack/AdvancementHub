@@ -363,6 +363,21 @@
   #panel-ActionHub .ah-mode button + button{border-left:1px solid #CBD5DF}
   #panel-ActionHub .ah-mode button[aria-pressed=true]{background:#006C85;color:#fff}
   #panel-ActionHub .ah-manual p.ah-hint{margin-top:10px}
+  #panel-ActionHub .ah-opt{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);margin-left:4px}
+  #panel-ActionHub .ah-panel .ah-chips{gap:6px}
+  #panel-ActionHub .ah-panel .ah-chip{padding:7px 11px;font-size:13px}
+  #panel-ActionHub .ah-pj-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+  #panel-ActionHub .ah-pj-t{background:#fff;border:1px solid #DCE5EC;border-radius:8px;padding:8px 10px}
+  #panel-ActionHub .ah-pj-t span{display:block;font-size:11.5px;color:var(--muted)}
+  #panel-ActionHub .ah-pj-t b{font-size:15px;color:#004B5D}
+  #panel-ActionHub .ah-pj-none{font-size:13px;color:#5A6474;background:#fff;border:1px dashed #CBD5DF;border-radius:8px;padding:9px 11px;margin-bottom:10px}
+  #panel-ActionHub table.ah-pj{width:100%;border-collapse:collapse;font-size:13.5px}
+  #panel-ActionHub table.ah-pj th,#panel-ActionHub table.ah-pj td{padding:4px 6px;text-align:left;font-weight:normal}
+  #panel-ActionHub table.ah-pj thead th{font-size:11.5px;font-weight:700;color:#004B5D;text-transform:uppercase}
+  #panel-ActionHub table.ah-pj tbody th{font-weight:600;color:#1C2533;white-space:nowrap}
+  #panel-ActionHub table.ah-pj td:nth-child(2){color:#5A6474;white-space:nowrap}
+  #panel-ActionHub table.ah-pj td:last-child{width:42%}
+  #panel-ActionHub table.ah-pj tr.gap > *{border-top:1px solid #DCE5EC;padding-top:8px}
   #panel-ActionHub .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
   #panel-ActionHub .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
   #panel-ActionHub .ah-int .nm{flex:1}
@@ -6059,8 +6074,14 @@ const AH_ROUTES = {          // fill in the real addresses when the flow is buil
 const AH_SUMMARY_MAX = 255;   // RE action Summary limit (BLUF/Summary goes there)
 const AH_CATEGORIES = ["Meeting", "Phone Call", "Email", "Mail", "Task"];
 const AH_LOCATIONS = ["In Person", "Video Conference", "Phone"];          // RE action Location
-const AH_REASONS = ["Standard Ask", "Standard Ask - Written Proposal/Grant", "Reengaged Ask",
-  "First-Time Ask", "Event Sponsorship", "Partner Matching Gift"];        // RE opportunity Reason (spelled as in RE)
+const AH_REASONS = ["Standard Ask", "Standard Ask - Written Proposal/Grant",
+  "Event Sponsorship", "Partner Matching Gift"];                          // RE opportunity Reason (spelled as in RE)
+const AH_QUALIFIES = ["First-Time Ask", "Reengaged Ask"];                 // optional, pick one or neither
+// Update Projections: what's shown for the chosen constituent, and what can be changed (Projections column names)
+const AH_PJ = [
+  { k: "Q1", l: "Q1 projected" }, { k: "Q2", l: "Q2 projected" }, { k: "Q3", l: "Q3 projected" }, { k: "Q4", l: "Q4 projected" },
+  { k: "Speculative", l: "Speculative (Spec)" }, { k: "Qualified Active", l: "Qualified Active (QA)" }, { k: "Qualified Inactive", l: "Qualified Inactive (QIA)" }
+];
 const AH_GIFT_TYPES = ["Cash", "Gift in Kind", "Other", "Pledge", "Stock"];             // RE gift type
 // Philanthropic interests: thumbs up (will give) or thumbs down (won't give). Map to RE later.
 const AH_INTERESTS = ["Civil Asset Forfeiture", "Criminal Justice", "Education", "Energy", "Environment", "Fiscal Policy",
@@ -6075,13 +6096,13 @@ const AH_PROJECTS = [
 const AH_PROPOSAL_MONTHS = 3;  // default proposal deadline: this many months after the date of action
 const AH_DIR = "Special directions for a special request";
 const AH_REQ = {   // the tracking items you can add
-  proposal: "Proposal", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info"
+  proposal: "Proposal", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info", projections: "Update Projections"
 };
 // Tracking Items, in sub-sections: the question, then the items it covers
 const AH_GROUPS = [
   { q: "Was there a proposal or pledge?", keys: ["proposal", "pledge"] },
-  { q: "Do you need an invoice?", keys: ["invoice"] },
-  { q: "Is there an incoming gift or contact info to update?", keys: ["gift", "contact"] }
+  { q: "Do you need an invoice? Is there an incoming gift?", keys: ["invoice", "gift"] },
+  { q: "Is there information to update?", keys: ["contact", "projections"] }
 ];
 const AH = { mode: "search", pick: null, req: [], files: [], preview: "", frs: new Set(), fundraisers: [], ints: {}, dlAuto: true };
 
@@ -6107,6 +6128,8 @@ function ahReqFields(key) {
   if (key === "proposal") return `<div class="ah-grid2">
       ${ahF("ah-proposal-amt", "Ask amount", ahMoney("ah-proposal-amt"))}
       ${ahF("ah-proposal-reason", "Reason", ahSel("ah-proposal-reason", AH_REASONS))}
+      ${ahF("ah-proposal-type", "Type of gift requested", ahSel("ah-proposal-type", AH_GIFT_TYPES))}
+      <div><span class="ah-l">Does this qualify as a: <span class="ah-opt">optional</span></span><div class="ah-chips" id="ah-proposal-qual">${AH_QUALIFIES.map(x => `<label class="ah-chip"><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join("")}</div></div>
       <div>${ahF("ah-proposal-deadline", "Deadline", `<input type="date" id="ah-proposal-deadline">`)}<div class="ah-hint" id="ah-proposal-dl-note">${AH_PROPOSAL_MONTHS} months after the date of action. Change it if needed.</div></div>
       ${ahF("ah-proposal-status", "Status", ahSel("ah-proposal-status", ["Open", "Declined"], false))}
       ${ahF("ah-proposal-camp", "Campaign", ahText("ah-proposal-camp"))}
@@ -6130,6 +6153,12 @@ function ahReqFields(key) {
       ${ahF("ah-contact-email", "New email", `<input type="text" id="ah-contact-email">`)}
       ${ahF("ah-contact-phone", "New phone", `<input type="text" id="ah-contact-phone">`)}
       ${ahDir("contact")}</div>`;
+  if (key === "projections") return `<div id="ah-pj-ref"></div>
+      <div class="ah-pj-wrap"><table class="ah-pj"><thead><tr><th></th><th>Now</th><th>Change to</th></tr></thead><tbody>
+      ${AH_PJ.map((x, i) => `<tr${i === 4 ? ' class="gap"' : ""}><th scope="row"><label for="ah-pj-${i}">${esc(x.l)}</label></th><td id="ah-pj-cur-${i}">–</td><td>${ahMoney("ah-pj-" + i)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="ah-hint">Leave “Change to” blank for anything that stays the same. Enter 0 to remove it.</p>
+      <div style="margin-top:8px">${ahF("ah-projections-dir", "Why the change / anything else", `<textarea id="ah-projections-dir" rows="2"></textarea>`)}</div>`;
   return "";
 }
 const ahHead = (n, title, note) => `<div class="ah-head"><span class="n">${n}</span><h3>${title}</h3>${note ? `<span class="sub2">${note}</span>` : ""}</div>`;
@@ -6163,7 +6192,7 @@ function ahDraw() {
       <div class="ah-body">
         <div class="ah-sec">
           <div class="ah-qh">Is this for a special project?</div>
-          <select id="ah-proj"><option value="">No special project</option>${AH_PROJECTS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
+          <select id="ah-proj"><option value="">No special project</option>${AH_PROJECTS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("")}<option value="" disabled>More Coming</option></select>
           <div class="ah-hint" id="ah-proj-note" hidden></div>
         </div>
         ${AH_GROUPS.map(g => `<div class="ah-sec">
@@ -6194,14 +6223,18 @@ function ahDraw() {
     </div>
   </div>
 
-  <div class="ah-card">${ahHead(4, "Philanthropic interests & submit")}
+  <div class="ah-card">${ahHead(4, "Philanthropic interests", "Optional")}
     <div class="ah-body">
-      <span class="ah-l">Philanthropic interests</span>
       <p class="ah-hint" style="margin:0 0 10px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
       <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
         <button type="button" class="ah-th t-up" data-v="up" aria-pressed="false" aria-label="${esc(x)}: would give" title="Would give">${AH_THUMB}</button>
         <button type="button" class="ah-th t-down" data-v="down" aria-pressed="false" aria-label="${esc(x)}: won't give" title="Won't give">${AH_THUMB}</button></div>`).join("")}</div>
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+    </div>
+  </div>
+
+  <div class="ah-card">${ahHead(5, "Submit")}
+    <div class="ah-body">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
         <button type="button" class="ah-ghost" id="ah-clear">Clear form</button>
         <span class="ah-hint" style="margin:0">Preview only: nothing is sent yet.</span>
@@ -6230,6 +6263,35 @@ function ahIntRender() {
   });
 }
 
+// Update Projections: the chosen constituent's Projections row (manual entries match by constituent ID)
+function ahPjRow() {
+  if (AH.mode === "search") return AH.pick && AH.pick.row || null;
+  const id = String(($("ah-m-id") || {}).value || "").trim().toLowerCase();
+  const rows = typeof ROWS !== "undefined" ? ROWS : [];
+  return id ? rows.find(r => String(r.ID || "").trim().toLowerCase() === id) || null : null;
+}
+const ahPjYear = () => typeof KEYS !== "undefined" && KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
+function ahPjRender() {
+  const ref = $("ah-pj-ref"); if (!ref) return;
+  const r = ahPjRow(), yr = ahPjYear(), m = v => { const n = num(v); return n ? money(n) : "–"; };
+  AH_PJ.forEach((x, i) => { $("ah-pj-cur-" + i).textContent = r ? m(r[x.k]) : "–"; });
+  if (!r) {
+    const who = AH.mode === "manual" ? ($("ah-m-name").value.trim() || $("ah-m-id").value.trim()) : (AH.pick && AH.pick.name);
+    ref.innerHTML = `<div class="ah-pj-none">${who
+      ? `${esc(who)} isn't on the ${esc(yr || "current")} Projections${AH.mode === "manual" ? " (or the constituent ID doesn't match)" : ""}. Enter what to add below.`
+      : "Pick a constituent above to see what they've given and what they're projected for."}</div>`;
+    return;
+  }
+  const prior = typeof KEYS !== "undefined" ? KEYS.years.find(k => k !== KEYS.curYear) : "";
+  const tile = (lbl, v) => `<div class="ah-pj-t"><span>${esc(lbl)}</span><b>${v}</b></div>`;
+  ref.innerHTML = `<div class="ah-pj-tiles">
+    ${tile(`Given so far${yr ? " in " + yr : ""}`, m(KEYS.curYear && r[KEYS.curYear]))}
+    ${tile("Still projected", m(r["Outstanding Projected"]))}
+    ${tile("Money in + projected", m(KEYS.total && r[KEYS.total]))}
+    ${prior ? tile(`Gave in ${prior.replace("Money In ", "")}`, m(r[prior])) : ""}
+  </div>`;
+}
+
 // Constituent: search RE, or enter manually. Only one at a time.
 function ahSetMode(mode) {
   AH.mode = mode;
@@ -6237,6 +6299,7 @@ function ahSetMode(mode) {
   $("ah-mode-search").hidden = mode !== "search";
   $("ah-mode-manual").hidden = mode !== "manual";
   $("ah-res").hidden = true;
+  ahPjRender();
 }
 
 function ahWire() {
@@ -6246,6 +6309,7 @@ function ahWire() {
     $("ah-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.name)}</b><div class="ah-hint" style="margin:0">ID ${esc(p.id || "—")}${p.fr ? " · " + esc(p.fr) : ""}</div></div>
       ${p.sid ? `<a href="${esc(RECORD_URL(p.sid))}" target="_blank" rel="noopener">Open in RE</a>` : ""}<button type="button" class="ah-ghost" style="margin-left:auto;padding:4px 10px" id="ah-unpick">Change</button></div>` : "";
     const u = $("ah-unpick"); if (u) u.onclick = () => { AH.pick = null; showPick(); q.value = ""; q.focus(); };
+    ahPjRender();
   };
   const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; showPick();
     if (r.fr && AH.fundraisers.includes(r.fr)) { AH.frs.add(r.fr); ahFrRender(); } };
@@ -6257,7 +6321,7 @@ function ahWire() {
       : `<div class="sub" style="padding:9px 12px">No match. They might not be properly assigned in RE. Use “Enter them manually” below.</div>`;
     res.hidden = false;
     res.querySelectorAll("[data-ah-hit]").forEach(b => b.onclick = () => { const r = hits[+b.dataset.ahHit];
-      choose({ name: String(r.Name), id: String(r.ID || "").trim(), sid: String(r["System Record ID"] || "").trim(), fr: String(r.Solicitor || "").trim() }); });
+      choose({ name: String(r.Name), id: String(r.ID || "").trim(), sid: String(r["System Record ID"] || "").trim(), fr: String(r.Solicitor || "").trim(), row: r }); });
   };
   q.onkeydown = e => { if (e.key === "Escape") res.hidden = true; };
   // Switching to manual clears whoever was picked from the search; switching back clears the manual entry
@@ -6267,6 +6331,7 @@ function ahWire() {
   document.querySelectorAll("[data-ah-mode]").forEach(b => b.onclick = () => { if (b.dataset.ahMode === AH.mode) return; b.dataset.ahMode === "manual" ? toManual() : toSearch(); });
   $("ah-manual-open").onclick = toManual;
   $("ah-search-open").onclick = toSearch;
+  $("ah-m-name").oninput = $("ah-m-id").oninput = ahPjRender;
   ahSetMode(AH.mode);
   showPick();
 
@@ -6279,6 +6344,9 @@ function ahWire() {
       document.querySelector(`[data-ah-panel="${k}"]`).hidden = !cb.checked; };
   });
   const reason = $("ah-proposal-reason");
+  // "Does this qualify as a": one or the other, or neither
+  document.querySelectorAll("#ah-proposal-qual input").forEach(cb => cb.onchange = () => {
+    if (cb.checked) document.querySelectorAll("#ah-proposal-qual input").forEach(o => { if (o !== cb) o.checked = false; }); });
   reason.onchange = () => { const show = !!reason.value && reason.value !== "Standard Ask"; $("ah-proposal-gw-wrap").hidden = !show; if (!show) $("ah-proposal-gw").checked = false; };
 
   // Special project: fills Campaign and Fund on the Proposal and Pledge (they can still be changed)
@@ -6337,7 +6405,11 @@ function ahCollect() {
   return {
     constituent: AH.mode === "manual" ? manual : AH.pick, requests: AH.req.slice(),
     specialProject: proj ? proj.name : "",
-    proposal: { askAmount: v("ah-proposal-amt"), reason: v("ah-proposal-reason"), deadline: v("ah-proposal-deadline"), status: v("ah-proposal-status"),
+    projections: (() => { const r = ahPjRow();
+      return { year: ahPjYear(), onProjections: !!r, directions: v("ah-projections-dir"),
+        changes: AH_PJ.map((x, i) => ({ field: x.k, label: x.l, now: r ? num(r[x.k]) : 0, to: v("ah-pj-" + i) })).filter(c => c.to !== "") }; })(),
+    proposal: { askAmount: v("ah-proposal-amt"), reason: v("ah-proposal-reason"), giftType: v("ah-proposal-type"),
+      qualifiesAs: [...document.querySelectorAll("#ah-proposal-qual input:checked")].map(x => x.value).join(""), deadline: v("ah-proposal-deadline"), status: v("ah-proposal-status"),
       campaign: v("ah-proposal-camp"), fund: v("ah-proposal-fund"), grantWriter: !!($("ah-proposal-gw") && $("ah-proposal-gw").checked), directions: v("ah-proposal-dir") },
     pledge: { amount: v("ah-pledge-amt"), giftType: v("ah-pledge-type"), campaign: v("ah-pledge-camp"), fund: v("ah-pledge-fund"), directions: v("ah-pledge-dir") },
     invoice: { amount: v("ah-invoice-amt"), directions: v("ah-invoice-dir") },
@@ -6360,11 +6432,12 @@ function ahSubmit() {
   if (!d.action.summary) err.push("Add a BLUF/Summary.");
   if (d.requests.includes("invoice") && !d.invoice.directions) err.push("Add directions for the invoice request.");
   if (d.requests.includes("contact") && !d.contact.address && !d.contact.email && !d.contact.phone) err.push("Add the new address, email or phone.");
+  if (d.requests.includes("projections") && !d.projections.changes.length && !d.projections.directions) err.push("Add at least one Projections change, or say what should change.");
   $("ah-err").textContent = err.join(" ");
   if (err.length) { $("ah-out").innerHTML = ""; return; }
 
   const to = [AH_ROUTES.reporting];
-  if (d.requests.includes("pledge") || d.requests.includes("proposal")) to.push(AH_ROUTES.chris);
+  if (d.requests.includes("pledge") || d.requests.includes("proposal") || d.requests.includes("projections")) to.push(AH_ROUTES.chris);
   if (d.requests.includes("gift")) to.push(AH_ROUTES.gifts);
   const money2 = x => x ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
@@ -6373,11 +6446,15 @@ function ahSubmit() {
 
   let body = `CONSTITUENT\n${line("Name", c.name)}${line("Constituent ID", c.id)}${line("Fundraiser on record", c.fr)}${c.sid ? line("RE record", RECORD_URL(c.sid)) : ""}${c.typed ? "Entered manually (not picked from RE)\n" : ""}`;
   if (d.specialProject) body += `\nSPECIAL PROJECT\n${d.specialProject}\n`;
-  if (d.requests.includes("proposal")) body += `\nPROPOSAL\n${line("Ask amount", money2(d.proposal.askAmount))}${line("Reason", d.proposal.reason)}${line("Deadline", d.proposal.deadline)}${line("Status", d.proposal.status)}${line("Campaign", d.proposal.campaign)}${line("Fund", d.proposal.fund)}${d.proposal.grantWriter ? "Needs the grant writer: Yes\n" : ""}${line(AH_DIR, d.proposal.directions)}`;
+  if (d.requests.includes("proposal")) body += `\nPROPOSAL\n${line("Ask amount", money2(d.proposal.askAmount))}${line("Reason", d.proposal.reason)}${line("Type of gift requested", d.proposal.giftType)}${line("Qualifies as", d.proposal.qualifiesAs)}${line("Deadline", d.proposal.deadline)}${line("Status", d.proposal.status)}${line("Campaign", d.proposal.campaign)}${line("Fund", d.proposal.fund)}${d.proposal.grantWriter ? "Needs the grant writer: Yes\n" : ""}${line(AH_DIR, d.proposal.directions)}`;
   if (d.requests.includes("pledge")) body += `\nPLEDGE\n${line("Amount", money2(d.pledge.amount))}${line("Gift type", d.pledge.giftType)}${line("Campaign", d.pledge.campaign)}${line("Fund", d.pledge.fund)}${line(AH_DIR, d.pledge.directions)}`;
   if (d.requests.includes("invoice")) body += `\nINVOICE REQUEST\n${line("Amount", money2(d.invoice.amount))}${line(AH_DIR, d.invoice.directions)}`;
   if (d.requests.includes("gift")) body += `\nINCOMING GIFT\n${line("Amount", money2(d.gift.amount))}${line("Gift type", d.gift.giftType)}${line("Expected", d.gift.expected)}${line(AH_DIR, d.gift.directions)}`;
   if (d.requests.includes("contact")) body += `\nCONTACT INFO UPDATE\n${line("New address", d.contact.address)}${line("New email", d.contact.email)}${line("New phone", d.contact.phone)}${line(AH_DIR, d.contact.directions)}`;
+  if (d.requests.includes("projections")) { const p = d.projections;
+    body += `\nPROJECTIONS UPDATE${p.year ? " (" + p.year + ")" : ""}\n${p.onProjections ? "" : "Not on the Projections now\n"}`
+      + p.changes.map(c => `${c.label}: ${p.onProjections ? money(c.now) : "–"} → ${money(num(c.to))}\n`).join("")
+      + line("Why the change / anything else", p.directions); }
   body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}`;
   body += `\nBLUF/SUMMARY\n${d.action.summary}\n`;
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
