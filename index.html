@@ -6094,7 +6094,7 @@ const AH_PROJECTS = [
   { name: "Tulip Feasibility Study", campaign: "", fund: "" }
 ];
 const AH_PROPOSAL_MONTHS = 3;  // default proposal deadline: this many months after the date of action
-const AH_DIR = "Special directions for a special request";
+const AH_DIR = "Additional Directions";
 const AH_REQ = {   // the tracking items you can add
   proposal: "Proposal", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info", projections: "Update Projections"
 };
@@ -6311,8 +6311,8 @@ function ahWire() {
     const u = $("ah-unpick"); if (u) u.onclick = () => { AH.pick = null; showPick(); q.value = ""; q.focus(); };
     ahPjRender();
   };
-  const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; showPick();
-    if (r.fr && AH.fundraisers.includes(r.fr)) { AH.frs.add(r.fr); ahFrRender(); } };
+  // Fundraiser(s) is left for the person to fill in; picking a constituent doesn't add anyone
+  const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; showPick(); };
   q.oninput = () => {
     const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
     const rows = typeof ROWS !== "undefined" ? ROWS : [];   // Projections households, read fresh each time
