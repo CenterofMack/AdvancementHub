@@ -77,6 +77,17 @@
   .pyr .t-lvl{font-size:15px;fill:var(--ink)} .pyr .t-amt{font-size:15px;fill:var(--ink);font-variant-numeric:tabular-nums}
   .pyr .t-n{font-size:22px;fill:#fff;font-weight:600;font-variant-numeric:tabular-nums}
   .pyr .t-tot{font-size:16px;font-weight:700;fill:var(--navy-deep)}
+  /* Pipeline Report: who's on each level */
+  .pr-who{margin-top:18px}
+  .pr-whohead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+  .pr-whohead h3{margin:0 auto 0 0;font-size:16px;color:var(--navy-deep)}
+  .pr-whohead input{min-width:280px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px}
+  .pr-grp{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#fff}
+  .pr-grp > summary{cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pr-grp > summary span{color:var(--muted);font-size:13px}
+  .pr-grp > summary .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .pr-grp .bs-tablewrap{margin:0 12px 12px}
+  .pyr g.pr-lvl:hover rect{fill:#E8F0F3}
   /* Donor map */
   .td-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 14px}
   .td-controls .segbtn button:disabled{opacity:.45;cursor:default}
@@ -1013,6 +1024,7 @@
         <button type="button" role="tab" data-ppv="Donors" aria-selected="true">Donors <small>projected gifts</small></button>
         <button type="button" role="tab" data-ppv="Pipeline" aria-selected="false">Pipeline <small>no projected gifts</small></button>
         <button type="button" role="tab" data-ppv="Combined" aria-selected="false">Combined <small>both on one map</small></button>
+        <button type="button" role="tab" data-ppv="Report" aria-selected="false">Pipeline Report <small>moving toward a gift</small></button>
       </div>
       <p class="pp-intro" id="pp-intro"></p>
       <div class="ppv" data-ppv="Donors">
@@ -1023,6 +1035,8 @@
       <div class="ppv" data-ppv="Pipeline" hidden>
         <div class="card" id="pl-list"></div>
         <div class="card" id="pl-map"></div>
+      </div>
+      <div class="ppv" data-ppv="Report" hidden>
         <div class="card" id="pl-pyr"></div>
       </div>
       <div class="ppv" data-ppv="Combined" hidden>
@@ -3612,50 +3626,89 @@ function renderPipeline() {
   renderPipePyr();
 }
 
-/* ===== Pipeline Pyramid (bottom of the Pipeline view) =====
-   Every household in the portfolio (not just the Pipeline list above, whose switches don't apply here):
-   Qualified Inactive, Qualified Active and Speculative, then what's projected and not yet in, split by
-   giving society. A household's society comes from its year as projected (money in + projected); the
-   dollars are the projected amount not yet in. A household can sit on more than one level
-   (e.g. Speculative and projected), so the levels' household counts aren't added together. */
+/* ===== Pipeline Report (Projection Pipeline › Pipeline Report) =====
+   How households move toward a gift: Qualified Inactive → Qualified Active → Speculative → Projected,
+   drawn as a funnel (widest at the top), with Projected split by giving society down to Lifetime at the tip.
+   Every household in the portfolio is counted, whatever the Pipeline tab's switches say. A household's
+   society comes from its year as projected (money in + projected); the Projected dollars are only what's
+   projected and not yet in. A household can sit on more than one level (e.g. Speculative and projected),
+   so the levels' household counts aren't added together.
+   Below the funnel: who's on each level. Click a level in the funnel (or its heading) to open its list. */
+function prLevels() {
+  const out = r => num(r["Outstanding Projected"]), yr = r => num(r[KEYS.total]) || num(r[KEYS.curYear]) + out(r);
+  const soc = SOCIETIES.filter(x => x.lo);   // President's first … Lifetime last (the tip)
+  return [
+    { k: "qia", label: "Qualified Inactive", color: "#8E8366", amt: r => num(r["Qualified Inactive"]), test: () => true },
+    { k: "qa", label: "Qualified Active", color: "#A8822C", amt: r => num(r["Qualified Active"]), test: () => true },
+    { k: "spec", label: "Speculative", color: "#C59A3C", amt: r => num(r.Speculative), test: () => true },
+    { k: "under", label: "Projected: Under $1K", color: "#2A8AA2", amt: out, test: r => isUnderLine(r) || yr(r) < 1e3, proj: true },
+    ...soc.map((x, i) => ({ k: "p-" + x.k, label: "Projected: " + x.label.replace(" - ", " – "), color: ["#0B7891", "#006C85", "#006278", "#00576C", "#004B5D"][i],
+      amt: out, test: r => !isUnderLine(r) && yr(r) >= x.lo && yr(r) < x.hi, proj: true }))
+  ];
+}
 function renderPipePyr() {
   const box = $("pl-pyr"); if (!box) return;
   const pool = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
-  const lvl = (label, color, test, amt) => { const t = { label, color, n: 0, amt: 0, plus: 0 };
-    pool.forEach(r => { const a = amt(r); if (!(a > 0) || !test(r)) return; if (isUnderLine(r)) t.plus += a; else t.n++; t.amt += a; }); return t; };
-  const out = r => num(r["Outstanding Projected"]), yr = r => num(r[KEYS.total]) || num(r[KEYS.curYear]) + out(r);
-  const soc = SOCIETIES.filter(x => x.lo).slice().reverse();   // Lifetime at the top, President's at the bottom
-  const rows = [
-    lvl("Qualified Inactive", "#8E8366", () => true, r => num(r["Qualified Inactive"])),
-    lvl("Qualified Active", "#A8822C", () => true, r => num(r["Qualified Active"])),
-    lvl("Speculative", "#C59A3C", () => true, r => num(r.Speculative)),
-    ...soc.map((x, i) => lvl("Projected: " + x.label.replace(" - ", " – "), ["#004B5D", "#00576C", "#006278", "#006C85", "#0B7891"][i],
-      r => !isUnderLine(r) && yr(r) >= x.lo && yr(r) < x.hi, out)),
-    lvl("Projected: Under $1K", "#2A8AA2", r => isUnderLine(r) || yr(r) < 1e3, out)
-  ];
-  const W = 1100, rowH = 50, top = 8, N = rows.length, cx = W / 2, baseHalf = 240, H = top + rowH * N + 58;
+  const lv = prLevels().map(l => { const rows = pool.filter(r => l.amt(r) > 0 && l.test(r));
+    return { ...l, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + l.amt(r), 0) }; });
+  if (PF.prOpen && !lv.some(l => l.k === PF.prOpen)) PF.prOpen = "";
+  // Funnel: widest at the top, narrowing toward the projected gifts at the bottom
+  const W = 1100, rowH = 50, top = 8, N = lv.length, cx = W / 2, topHalf = 270, botHalf = 46, H = top + rowH * N + 58;
+  const half = i => topHalf - (topHalf - botHalf) * i / N;
   let g = "";
-  rows.forEach((t, i) => {
-    const y0 = top + rowH * i, y1 = y0 + rowH;
-    g += `<rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>`;
+  lv.forEach((t, i) => {
+    const y0 = top + rowH * i, y1 = y0 + rowH, sel = PF.prOpen === t.k;
+    g += `<g class="pr-lvl" data-prk="${t.k}" style="cursor:pointer"><rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${sel ? "#E3EEF2" : i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>`;
     if (i === 3) g += `<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#9AA6B2" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-    const w0 = baseHalf * (i / N), w1 = baseHalf * ((i + 1) / N);
     const nTxt = t.plus ? (t.n ? t.n.toLocaleString("en-US") + "+" : "many") : t.n.toLocaleString("en-US");
-    g += `<polygon points="${cx - w0},${y0 + 1} ${cx + w0},${y0 + 1} ${cx + w1},${y1 - 1} ${cx - w1},${y1 - 1}" fill="${t.color}"
-      data-tip="${esc(t.label)}: ${nTxt} household${t.n === 1 && !t.plus ? "" : "s"}, ${esc(money(t.amt))}"/>`;
-    g += `<text class="t-n" x="${cx}" y="${y0 + rowH / 2 + (i === 0 ? 12 : 7)}" text-anchor="middle" style="font-size:${i < 2 ? 15 : 19}px">${nTxt}</text>`;
-    g += `<text class="t-lvl" x="24" y="${y0 + rowH / 2 + 5}" style="font-size:14px${i < 3 ? ";font-weight:600" : ""}">${esc(t.label)}</text>`;
-    g += `<text class="t-amt" x="${W - 24}" y="${y0 + rowH / 2 + 5}" text-anchor="end">${esc(ovMoney(t.amt))}</text>`;
+    g += `<polygon points="${cx - half(i)},${y0 + 1} ${cx + half(i)},${y0 + 1} ${cx + half(i + 1)},${y1 - 1} ${cx - half(i + 1)},${y1 - 1}" fill="${t.color}"
+      data-tip="${esc(t.label)}: ${nTxt} household${t.n === 1 && !t.plus ? "" : "s"}, ${esc(money(t.total))}. Click to list them."/>`;
+    g += `<text class="t-n" x="${cx}" y="${y0 + rowH / 2 + 7}" text-anchor="middle" style="font-size:19px;pointer-events:none">${nTxt}</text>`;
+    g += `<text class="t-lvl" x="24" y="${y0 + rowH / 2 + 5}" style="font-size:14px${i < 3 ? ";font-weight:600" : ""}${sel ? ";text-decoration:underline" : ""}">${esc(t.label)}</text>`;
+    g += `<text class="t-amt" x="${W - 24}" y="${y0 + rowH / 2 + 5}" text-anchor="end">${esc(ovMoney(t.total))}</text></g>`;
   });
-  const pipe = rows.slice(0, 3).reduce((a, t) => a + t.amt, 0), proj = rows.slice(3).reduce((a, t) => a + t.amt, 0);
+  const pipe = lv.slice(0, 3).reduce((a, t) => a + t.total, 0), proj = lv.slice(3).reduce((a, t) => a + t.total, 0);
   const ty = top + rowH * N + 34;
   g += `<text class="t-tot" x="24" y="${ty}">Pipeline (QIA + QA + Spec) ${esc(ovMoney(pipe))}</text>
     <text class="t-tot" x="${W - 24}" y="${ty}" text-anchor="end">Projected, not yet in ${esc(ovMoney(proj))}</text>`;
-  const anyPlus = rows.some(t => t.plus);
-  box.innerHTML = `<div class="card-head"><div><h2>Pipeline Pyramid${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
-      <div class="sub">Every household${PF.fr ? " in this portfolio" : ""}: Qualified Inactive, Qualified Active and Speculative, then what's projected and not yet in, by giving society. Number of households in the middle, dollars on the right. Hover a level for exact figures.</div></div></div>
-    <div class="pyr chart">${svgOpen(W, H, "Pipeline pyramid")}${g}</svg></div>
-    <p class="bs-note">This covers all households${PF.fr ? " in the portfolio" : ""}, not just the Pipeline list above, so its switches don't apply here. Projected levels use each household's year as projected (money in + projected) to place it in a giving society; the dollars are only what's projected and not yet in. A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together.${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
+
+  // Who's on each level
+  const q = String(PF.prQ || "").trim().toLowerCase();
+  const POOL = [];
+  const lvlList = t => {
+    const rows = t.rows.filter(r => !q || [r.Name, r.Solicitor, r["Prospect Status"], r["Prospect Classification"]].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => t.amt(b) - t.amt(a) || String(a.Name).localeCompare(String(b.Name)));
+    const cols = [["Qualified Inactive", r => num(r["Qualified Inactive"])], ["Qualified Active", r => num(r["Qualified Active"])], ["Speculative", r => num(r.Speculative)],
+      ["Projected, not yet in", r => num(r["Outstanding Projected"])], [`${cy} money in`, r => num(r[KEYS.curYear])]];
+    const open = PF.prOpen === t.k || (q && rows.length);
+    return `<details class="pr-grp" data-prg="${t.k}"${open ? " open" : ""}><summary><i class="sw" style="background:${t.color}"></i><b>${esc(t.label)}</b>
+        <span>${t.plus && !t.n ? "Gifts Under $1k line" : t.n.toLocaleString("en-US") + (t.plus ? "+" : "") + " household" + (t.n === 1 && !t.plus ? "" : "s")} · ${esc(ovMoney(t.total))}${q ? ` · ${rows.length} match${rows.length === 1 ? "" : "es"}` : ""}</span></summary>
+      ${rows.length ? `<div class="bs-tablewrap"><table class="bs"><thead><tr><th class="txt">Household</th><th class="txt">Fundraiser</th><th class="txt">Prospect status</th><th>Last action</th>${cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>
+        ${rows.map(r => { POOL.push(r); return `<tr><td class="txt name"><button type="button" data-pri="${POOL.length - 1}">${esc(r.Name)}</button>${decTag(r)}</td>
+          <td class="txt">${esc(r.Solicitor || "–")}</td><td class="txt">${esc(r["Prospect Status"] || "–")}</td><td>${esc(fmtDate(r["Last Action Date"]) || "–")}</td>
+          ${cols.map(c => { const v = c[1](r); return `<td class="${v ? "" : "dim"}">${v ? short(v) : "–"}</td>`; }).join("")}</tr>`; }).join("")}
+      </tbody></table></div>` : `<p class="bs-note" style="margin:6px 0 10px">${q ? "No matches on this level." : "No households on this level."}</p>`}</details>`;
+  };
+  const anyPlus = lv.some(t => t.plus);
+  box.innerHTML = `<div class="card-head"><div><h2>Pipeline Report${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
+      <div class="sub">How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). Number of households in the middle, dollars on the right. Click a level to see who's on it.</div></div></div>
+    <div class="pyr chart">${svgOpen(W, H, "Pipeline report funnel")}${g}</svg></div>
+    <div class="pr-who">
+      <div class="pr-whohead"><h3>Who's on each level</h3>
+        <input type="search" id="pr-q" placeholder="Search households, fundraisers, prospect status…" value="${esc(PF.prQ || "")}">
+        <button type="button" class="btn ghost" id="pr-all">${lv.every(t => PF.prOpen === "all") ? "Close all" : "Open all"}</button></div>
+      ${lv.map(lvlList).join("")}
+    </div>
+    <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here. Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together.${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
+  if (PF.prOpen === "all") box.querySelectorAll("details.pr-grp").forEach(d => d.open = true);
+  box.querySelectorAll("g.pr-lvl").forEach(el => el.onclick = () => {
+    PF.prOpen = PF.prOpen === el.dataset.prk ? "" : el.dataset.prk; renderPipePyr();
+    const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  box.querySelectorAll("details.pr-grp").forEach(d => d.addEventListener("toggle", () => { if (d.open && PF.prOpen !== "all" && !String(PF.prQ || "").trim()) PF.prOpen = d.dataset.prg; }));
+  $("pr-all").onclick = () => { PF.prOpen = PF.prOpen === "all" ? "" : "all"; renderPipePyr(); };
+  const qi = $("pr-q"); qi.oninput = () => { PF.prQ = qi.value; const pos = qi.selectionStart; renderPipePyr(); const n = $("pr-q"); n.focus(); n.setSelectionRange(pos, pos); };
+  box.querySelectorAll("button[data-pri]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.pri]));
 }
 
 // A household's amount on the Donors map (see "Who's on the Donors map" in renderDonorMap)
@@ -5382,7 +5435,8 @@ function ppIntro() {
     Donors: `<b>Projected gifts:</b> households with money in or projected for ${esc(cy)}, the ones on the projections.` +
       (PF.tdKey && PF.tdKey !== KEYS.total ? `<span class="warn">Now showing ${esc(yrLbl)} instead, so this includes households with nothing projected for ${esc(cy)}; some of them are also in the Pipeline. Pick “${esc(cy)} projected” to go back.</span>` : ` The year buttons below let you look back at earlier years.`),
     Pipeline: `<b>No projected gifts:</b> assigned households with nothing given or projected for ${esc(cy)}, the ones to get onto the projections. <b>Prospects</b> haven't given in the years the Hub has; <b>lapsed donors</b> gave in an earlier year but not yet in ${esc(cy)}.`,
-    Combined: `<b>Both on one map:</b> households with projected gifts (Donors) and with no projected gifts (Pipeline), each tagged. No household is in both.`
+    Combined: `<b>Both on one map:</b> households with projected gifts (Donors) and with no projected gifts (Pipeline), each tagged. No household is in both.`,
+    Report: `<b>Pipeline Report:</b> every household by where it stands, moving from Qualified Inactive to Qualified Active to Speculative to Projected for ${esc(cy)}.`
   };
   el.innerHTML = txt[PF.ppView] || "";
 }
