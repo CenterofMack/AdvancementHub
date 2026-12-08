@@ -6279,7 +6279,8 @@ function ahDraw() {
 
   <div class="ah-card">${ahHead(5, "Philanthropic interests", "Optional")}
     <div class="ah-body">
-      <p class="ah-hint" style="margin:0 0 10px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
+      <p class="ah-hint" style="margin:0 0 4px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
+      <p class="ah-hint" style="margin:0 0 10px;font-weight:600;color:#004B5D">This section is not monitored by Reporting, and feeds directly into Raiser's Edge.</p>
       <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
         <button type="button" class="ah-th t-up" data-v="up" aria-pressed="false" aria-label="${esc(x)}: would give" title="Would give">${AH_THUMB}</button>
         <button type="button" class="ah-th t-down" data-v="down" aria-pressed="false" aria-label="${esc(x)}: won't give" title="Won't give">${AH_THUMB}</button></div>`).join("")}</div>
