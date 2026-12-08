@@ -1023,6 +1023,7 @@
       <div class="ppv" data-ppv="Pipeline" hidden>
         <div class="card" id="pl-list"></div>
         <div class="card" id="pl-map"></div>
+        <div class="card" id="pl-pyr"></div>
       </div>
       <div class="ppv" data-ppv="Combined" hidden>
         <div class="card" id="cb-map"></div>
@@ -3608,6 +3609,53 @@ function renderPipeline() {
   box.querySelectorAll("button[data-pli]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.pli]));
   renderDonorMap(true);
   renderDonorMap("cb");
+  renderPipePyr();
+}
+
+/* ===== Pipeline Pyramid (bottom of the Pipeline view) =====
+   Every household in the portfolio (not just the Pipeline list above, whose switches don't apply here):
+   Qualified Inactive, Qualified Active and Speculative, then what's projected and not yet in, split by
+   giving society. A household's society comes from its year as projected (money in + projected); the
+   dollars are the projected amount not yet in. A household can sit on more than one level
+   (e.g. Speculative and projected), so the levels' household counts aren't added together. */
+function renderPipePyr() {
+  const box = $("pl-pyr"); if (!box) return;
+  const pool = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
+  const lvl = (label, color, test, amt) => { const t = { label, color, n: 0, amt: 0, plus: 0 };
+    pool.forEach(r => { const a = amt(r); if (!(a > 0) || !test(r)) return; if (isUnderLine(r)) t.plus += a; else t.n++; t.amt += a; }); return t; };
+  const out = r => num(r["Outstanding Projected"]), yr = r => num(r[KEYS.total]) || num(r[KEYS.curYear]) + out(r);
+  const soc = SOCIETIES.filter(x => x.lo).slice().reverse();   // Lifetime at the top, President's at the bottom
+  const rows = [
+    lvl("Qualified Inactive", "#8E8366", () => true, r => num(r["Qualified Inactive"])),
+    lvl("Qualified Active", "#A8822C", () => true, r => num(r["Qualified Active"])),
+    lvl("Speculative", "#C59A3C", () => true, r => num(r.Speculative)),
+    ...soc.map((x, i) => lvl("Projected: " + x.label.replace(" - ", " – "), ["#004B5D", "#00576C", "#006278", "#006C85", "#0B7891"][i],
+      r => !isUnderLine(r) && yr(r) >= x.lo && yr(r) < x.hi, out)),
+    lvl("Projected: Under $1K", "#2A8AA2", r => isUnderLine(r) || yr(r) < 1e3, out)
+  ];
+  const W = 1100, rowH = 50, top = 8, N = rows.length, cx = W / 2, baseHalf = 240, H = top + rowH * N + 58;
+  let g = "";
+  rows.forEach((t, i) => {
+    const y0 = top + rowH * i, y1 = y0 + rowH;
+    g += `<rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>`;
+    if (i === 3) g += `<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#9AA6B2" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    const w0 = baseHalf * (i / N), w1 = baseHalf * ((i + 1) / N);
+    const nTxt = t.plus ? (t.n ? t.n.toLocaleString("en-US") + "+" : "many") : t.n.toLocaleString("en-US");
+    g += `<polygon points="${cx - w0},${y0 + 1} ${cx + w0},${y0 + 1} ${cx + w1},${y1 - 1} ${cx - w1},${y1 - 1}" fill="${t.color}"
+      data-tip="${esc(t.label)}: ${nTxt} household${t.n === 1 && !t.plus ? "" : "s"}, ${esc(money(t.amt))}"/>`;
+    g += `<text class="t-n" x="${cx}" y="${y0 + rowH / 2 + (i === 0 ? 12 : 7)}" text-anchor="middle" style="font-size:${i < 2 ? 15 : 19}px">${nTxt}</text>`;
+    g += `<text class="t-lvl" x="24" y="${y0 + rowH / 2 + 5}" style="font-size:14px${i < 3 ? ";font-weight:600" : ""}">${esc(t.label)}</text>`;
+    g += `<text class="t-amt" x="${W - 24}" y="${y0 + rowH / 2 + 5}" text-anchor="end">${esc(ovMoney(t.amt))}</text>`;
+  });
+  const pipe = rows.slice(0, 3).reduce((a, t) => a + t.amt, 0), proj = rows.slice(3).reduce((a, t) => a + t.amt, 0);
+  const ty = top + rowH * N + 34;
+  g += `<text class="t-tot" x="24" y="${ty}">Pipeline (QIA + QA + Spec) ${esc(ovMoney(pipe))}</text>
+    <text class="t-tot" x="${W - 24}" y="${ty}" text-anchor="end">Projected, not yet in ${esc(ovMoney(proj))}</text>`;
+  const anyPlus = rows.some(t => t.plus);
+  box.innerHTML = `<div class="card-head"><div><h2>Pipeline Pyramid${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
+      <div class="sub">Every household${PF.fr ? " in this portfolio" : ""}: Qualified Inactive, Qualified Active and Speculative, then what's projected and not yet in, by giving society. Number of households in the middle, dollars on the right. Hover a level for exact figures.</div></div></div>
+    <div class="pyr chart">${svgOpen(W, H, "Pipeline pyramid")}${g}</svg></div>
+    <p class="bs-note">This covers all households${PF.fr ? " in the portfolio" : ""}, not just the Pipeline list above, so its switches don't apply here. Projected levels use each household's year as projected (money in + projected) to place it in a giving society; the dollars are only what's projected and not yet in. A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together.${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
 }
 
 // A household's amount on the Donors map (see "Who's on the Donors map" in renderDonorMap)
