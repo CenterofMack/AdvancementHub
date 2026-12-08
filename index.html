@@ -144,8 +144,6 @@
   .seg{position:absolute;top:0;bottom:0}
   .seg.in{background:var(--navy);border-radius:5px 0 0 5px}
   .seg.proj{background:repeating-linear-gradient(135deg,var(--sky) 0 7px,#A7C3E7 7px 14px)}
-  .seg.spec{background:repeating-linear-gradient(135deg,#DCC787 0 7px,#EDE1BA 7px 14px);border-radius:0 5px 5px 0;display:flex;align-items:center;justify-content:flex-end;overflow:hidden}
-  .seg.spec .lbl{font-size:12px;font-weight:700;color:#6B5418;padding:0 10px;white-space:nowrap}
   .goal{position:absolute;top:-8px;bottom:-8px;width:3px;background:var(--gold);border-radius:2px}
   .goal span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;color:#8A6D1E;white-space:nowrap}
   .legend{display:flex;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}
@@ -2986,10 +2984,6 @@ function showNotice(title, text, isErr, retry) {
 
 /* ===== Data load ===== */
 let client = null, OV = [], HEADER = { label: "Projections — Overview", value: "" };
-// Speculative, all households: the same total as Portfolio Management's "plus all speculative" (null if the column isn't there)
-let OV_SPEC = null;
-const ovSpecTotal = rows => rows.some(r => "Speculative" in r)
-  ? rows.filter(r => String(r.Name ?? "").trim() !== "").reduce((t, r) => t + num(r.Speculative), 0) : null;
 /* ===== Projection year =====
    The Hub – Data flow reads the Projections Settings table (ProjectionYears) and sends back the year it used
    ("year") and the years that can be viewed ("years": Main and Option rows). With no year asked for, it sends
@@ -3047,7 +3041,6 @@ function load(year) {
       PY.year = String(data.year ?? "").trim();
       PY.years = Array.isArray(data.years) ? data.years : [];
       PY.busy = false; yrFill();
-      OV_SPEC = ovSpecTotal(data.projections || []);
       renderOverview(data.overview || []);
       buildTable(normYearCols(data.projections || [], PY.year));
       initPortfolios();
@@ -3167,11 +3160,7 @@ function renderOverview(rows) {
   // Meat Spectacular target by projection year (add next year's line here; a year not listed uses the newest one)
   const MEAT_GOALS = { "2026": 14e6, "2027": 14.5e6 };
   const MEAT_GOAL = MEAT_GOALS[PY.year] || MEAT_GOALS[Object.keys(MEAT_GOALS).sort().pop()], meatWon = moneyIn >= MEAT_GOAL;
-  // Speculative sits after the projections. It can be large, so the bar stretches for it only up to
-  // 1.5 times the biggest of goal / year-end / Meat Spectacular; past that, it runs to the end of the bar with an arrow.
-  const spec = OV_SPEC > 0 ? OV_SPEC : 0, base = Math.max(goal, ye, MEAT_GOAL);
-  const specEnd = moneyIn + projected + spec, specCut = spec > 0 && specEnd > base * 1.5;
-  const scale = Math.max(base, spec ? Math.min(specEnd, base * 1.5) : 0) * 1.08 || 1;
+  const scale = Math.max(goal, ye, MEAT_GOAL) * 1.08 || 1;
   // Notch spacing: the smallest step that keeps it to about 16 notches; amounts on every notch or every other one
   const step = [100e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6, 25e6].find(s => scale / s <= 16) || 50e6;
   const nN = Math.floor(scale / step), every = nN > 8 ? 2 : 1;
@@ -3186,14 +3175,11 @@ function renderOverview(rows) {
       <div><div class="hero-kicker">${(() => { const d = dataThrough().replace(/^(data )?through\s*/i, "").trim(); return d ? "In the door through " + esc(d) : "In the door"; })()}</div><div class="hero-figure">${ovMoney(moneyIn)}</div>
         <div class="hero-sub">${goal ? pct(moneyIn / goal) + " of the " + ovMoney(goal) + " goal" : ""} · money received so far</div></div>
       <div class="hero-pct"><div class="hero-kicker">Projected by year end</div><div class="big ${pctGoal < 1 ? "under" : ""}">${ovMoney(ye)}</div>
-        <div class="hero-sub">${pct(pctGoal)} of goal · ${vsGoal >= 0 ? ovMoney(vsGoal) + " over" : ovMoney(-vsGoal) + " short"} if every projection comes in</div>
-        ${spec ? `<div class="hero-sub" style="margin-top:2px">${ovMoney(ye + spec)} with all speculative</div>` : ""}</div>
+        <div class="hero-sub">${pct(pctGoal)} of goal · ${vsGoal >= 0 ? ovMoney(vsGoal) + " over" : ovMoney(-vsGoal) + " short"} if every projection comes in</div></div>
     </div>
-    <div class="track" role="img" aria-label="${short(moneyIn)} in, ${short(projected)} projected${spec ? ", " + short(spec) + " speculative" : ""}, goal ${short(goal)}, Meat Spectacular ${short(MEAT_GOAL)}">
+    <div class="track" role="img" aria-label="${short(moneyIn)} in, ${short(projected)} projected, goal ${short(goal)}, Meat Spectacular ${short(MEAT_GOAL)}">
       <div class="seg in" style="left:0;width:${moneyIn/scale*100}%">${moneyIn / scale > 0.18 ? `<span class="lbl">In the door ${ovMoney(moneyIn)}</span>` : ""}</div>
       <div class="seg proj" style="left:${moneyIn/scale*100}%;width:${projected/scale*100}%"></div>
-      ${spec ? (() => { const w = specCut ? 100 - (moneyIn + projected) / scale * 100 : spec / scale * 100;
-        return `<div class="seg spec" style="left:${(moneyIn + projected)/scale*100}%;width:${w}%" title="Speculative ${short(spec)}">${w > 14 ? `<span class="lbl">Speculative ${ovMoney(spec)}${specCut ? " →" : ""}</span>` : ""}</div>`; })() : ""}
       ${notches}
       <div class="goal" style="left:calc(${goal/scale*100}% - 1px)"><span>Goal</span></div>
       <div class="goal meat${meatWon ? " won" : ""}" style="left:calc(${MEAT_GOAL/scale*100}% - 1px)"><span>🍖 Meat Spectacular</span></div>
@@ -3202,7 +3188,6 @@ function renderOverview(rows) {
     <div class="legend">
       <span><i class="sw" style="background:var(--navy)"></i>Money in <b>${ovMoney(moneyIn)}</b></span>
       <span><i class="sw" style="background:var(--sky)"></i>Projected, not yet in <b>${ovMoney(projected)}</b></span>
-      ${spec ? `<span><i class="sw" style="background:#DCC787"></i>Speculative <b>${ovMoney(spec)}</b>${specCut ? " (runs past the end of the bar)" : ""}</span>` : ""}
       <span><i class="sw" style="background:var(--gold)"></i>Fundraising goal <b>${ovMoney(goal)}</b></span>
       <span>Original projection <b>${ovMoney(v(0))}</b></span>
     </div>
