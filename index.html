@@ -88,6 +88,35 @@
   .pr-grp > summary .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
   .pr-grp .bs-tablewrap{margin:0 12px 12px}
   .pyr g.pr-lvl:hover rect{fill:#E8F0F3}
+  /* Rating definitions (Strategic Plan and Pipeline Report) */
+  .pipe-defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:8px 0 0}
+  .pipe-defs > div{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fff}
+  .pipe-defs dt{font-weight:700;color:var(--navy-deep);margin-bottom:4px}
+  .pipe-defs dd{margin:0 0 4px;font-size:13.5px;color:var(--ink);line-height:1.45}
+  .pr-defsbox{margin:0 0 14px}
+  .pr-defsbox > summary{cursor:pointer;font-size:13.5px;font-weight:600;color:#004B5D}
+  /* Pipeline Report: Stage line */
+  .prl{margin:4px 0 8px}
+  .prl-track{position:relative;display:flex;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 4px 26px}
+  .prl-track::after{content:"";position:absolute;left:4px;right:14px;bottom:10px;height:4px;border-radius:2px;background:linear-gradient(90deg,#8E8366,#A8822C,#C59A3C,#006C85,#004B5D)}
+  .prl-track::before{content:"";position:absolute;right:2px;bottom:4px;border-left:14px solid #004B5D;border-top:8px solid transparent;border-bottom:8px solid transparent}
+  .prl-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .prl-col{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-width:0}
+  .prl-col:hover{border-color:#9FB6C2;background:#F8FBFC}
+  .prl-col.sel{border-color:#006C85;box-shadow:0 0 0 2px #CFE3EA inset}
+  .prl-dot{width:14px;height:14px;border-radius:50%}
+  .prl-name{font-weight:700;color:var(--navy-deep);font-size:14px}
+  .prl-amt{font-family:var(--serif);font-size:26px;font-weight:700;color:var(--ink);line-height:1.15}
+  .prl-hh{font-size:13px;color:var(--muted)}
+  .prl-add{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);width:100%}
+  .prl-addh{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6B5418}
+  .prl-x{font-size:14px;font-weight:600;color:#6B5418}
+  .prl-x small{font-weight:500;color:var(--muted);font-size:12.5px}
+  .prl-none{font-size:13px;color:var(--muted)}
+  .prl-tot{margin-top:6px;font-size:13px;font-weight:700;color:var(--navy-deep)}
+  .prl-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;color:var(--navy-deep);font-size:14.5px}
+  .prl-foot span{font-weight:700}
+  @media (max-width:900px){.prl-cols{grid-template-columns:1fr 1fr}}
   .pr-could{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:4px 0 16px;background:#fff}
   .pr-could-top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
   .pr-could .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -3658,6 +3687,45 @@ function prLevels() {
       amt: out, test: r => !isUnderLine(r) && yr(r) >= x.lo && yr(r) < x.hi, proj: true }))
   ];
 }
+// Rating definitions, shared by the Strategic Plan tab and the Pipeline Report. Edit them here only.
+const PIPE_DEFS = [
+  { t: "Projected", d: ["You are 80% confident this gift is coming in, this year."] },
+  { t: "Speculative", d: ["This is additional money that might come in this year, but you’re not comfortable projecting."] },
+  { t: "Qualified Active", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
+    "This rating is for those who are responding to us.", "It’s either this, or Qualified Inactive. A donor should never have both."] },
+  { t: "Qualified Inactive", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
+    "However, this is for donors who are not yet responding to us.", "It’s either this, or Qualified Active. A donor should never have both."] }
+];
+const pipeDefsHtml = () => `<dl class="pipe-defs">${PIPE_DEFS.map(x => `<div><dt>${esc(x.t)}</dt>${x.d.map(l => `<dd>${esc(l)}</dd>`).join("")}</div>`).join("")}</dl>`;
+
+// "Stage line": the same households as "Where they are now" (each counted once, at its furthest stage),
+// laid out left to right from Qualified Inactive to In the door. Under each stage: the other ratings
+// those same households carry ("additional opportunities").
+function prLineHtml(lvNow, pool) {
+  const full = { in: "in the door", projected: "projected", spec: "speculative", QA: "Qualified Active", QIA: "Qualified Inactive" };
+  const st = lvNow.slice().reverse();   // QIA on the left … In the door on the right
+  const both = pool.filter(r => num(r["Qualified Active"]) > 0 && num(r["Qualified Inactive"]) > 0 && !isUnderLine(r));
+  const cols = st.map(t => {
+    const extra = t.extras.reduce((a, e) => a + e.v, 0), sel = PF.prOpen === t.k;
+    return `<button type="button" class="prl-col${sel ? " sel" : ""}" data-prl="${t.k}">
+        <span class="prl-dot" style="background:${t.color}"></span>
+        <span class="prl-name">${esc(t.label)}</span>
+        <span class="prl-amt">${esc(ovMoney(t.total))}</span>
+        <span class="prl-hh">${t.n ? t.n.toLocaleString("en-US") + " household" + (t.n === 1 ? "" : "s") : ""}${t.plus ? (t.n ? " + the Under $1k line" : "Gifts Under $1k line") : ""}${!t.n && !t.plus ? "0 households" : ""}</span>
+        <span class="prl-add"><span class="prl-addh">Additional opportunities</span>
+          ${t.extras.length ? t.extras.map(e => `<span class="prl-x">+ ${esc(ovMoney(e.v))} <small>${esc(full[e.t] || e.t)}</small></span>`).join("") : `<span class="prl-none">None</span>`}
+          ${extra ? `<span class="prl-tot">Could be ${esc(ovMoney(t.total + extra))}</span>` : ""}</span>
+      </button>`;
+  }).join("");
+  const all = st.reduce((a, t) => a + t.total + t.extras.reduce((b, e) => b + e.v, 0), 0);
+  return `<div class="prl">
+      <div class="prl-track"><span>Further from a gift</span><span>Closer to a gift</span></div>
+      <div class="prl-cols">${cols}</div>
+      <div class="prl-foot"><b>Everything combined ${esc(ovMoney(all))}</b><span>${st.reduce((a, t) => a + t.n, 0).toLocaleString("en-US")} households, each counted once</span></div>
+      ${both.length ? `<div class="mp-flag" style="margin-top:12px">${both.length.toLocaleString("en-US")} household${both.length === 1 ? " has" : "s have"} both Qualified Active and Qualified Inactive, which shouldn't happen: ${both.slice(0, 8).map(r => esc(r.Name)).join(", ")}${both.length > 8 ? ", …" : ""}.</div>` : ""}
+    </div>`;
+}
+
 // "Where they are now": each household counted once, at the furthest stage it has reached
 // (In the door > Projected > Speculative > Qualified Active > Qualified Inactive), drawn as a pyramid with
 // In the door at the top. Each line's main amount is that stage; the "+" amounts are what the same households
@@ -3699,7 +3767,7 @@ function prNow(pool) {
 // "dollars" = dollars in the funnel, households on the right, plus the "could be" panel
 function renderPipePyr() {
   const box = $("pl-pyr"); if (!box) return;
-  const dv = (PF.prView || (PF.prView = "dollars")) === "dollars", nowV = PF.prView === "now";
+  const dv = (PF.prView || (PF.prView = "dollars")) === "dollars", lineV = PF.prView === "line", nowV = PF.prView === "now" || lineV;
   const pool = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
   let lv = prLevels().map(l => { const rows = pool.filter(r => l.amt(r) > 0 && l.test(r));
     return { ...l, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + l.amt(r), 0) }; });
@@ -3761,27 +3829,32 @@ function renderPipePyr() {
           : `<label class="pr-inc${x.on ? " on" : ""}"><input type="checkbox" data-princ="${x.k}"${x.on ? " checked" : ""}><i style="background:${x.bg}"></i>${x.k === "proj" ? "Projected" : x.k === "spec" ? "Include Speculative" : "Include QA / QIA"} <b>${esc(ovMoney(x.v))}</b></label>`).join("")}</div></div>
       <div class="pr-bar" role="img" aria-label="${esc(cy)} could be ${esc(ovMoney(could))}">${segs}</div>
     </div>`;
-  if (nowV) lv = nowRes.lv;   // the lists below follow the version shown
+  if (nowV) lv = lineV ? nowRes.lv.slice().reverse() : nowRes.lv;   // the lists below follow the version shown
   const anyPlus = lv.some(t => t.plus);
   box.innerHTML = `<div class="card-head"><div><h2>Pipeline Report${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
-      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
+      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each household counted once, at the furthest stage it has reached; under each stage are the other ratings those same households carry." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Pipeline Report version">
-        <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${nowV}">Where they are now</button></div></div></div>
+        <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${PF.prView === "now"}">Where they are now</button><button type="button" data-prv="line" aria-pressed="${lineV}">Stage line</button></div></div></div>
     ${dv ? couldHtml : ""}
-    <div class="pyr chart">${nowV ? nowRes.svg : svgOpen(W, H, "Pipeline report funnel") + g + "</svg>"}</div>
+    <details class="pr-defsbox"><summary>Definitions: Projected, Speculative, Qualified Active, Qualified Inactive</summary>${pipeDefsHtml()}</details>
+    ${lineV ? prLineHtml(nowRes.lv, pool) : `<div class="pyr chart">${nowV ? nowRes.svg : svgOpen(W, H, "Pipeline report funnel") + g + "</svg>"}</div>`}
     <div class="pr-who">
       <div class="pr-whohead"><h3>Who's on each level</h3>
         <input type="search" id="pr-q" placeholder="Search households, fundraisers, prospect status…" value="${esc(PF.prQ || "")}">
         <button type="button" class="btn ghost" id="pr-all">${lv.every(t => PF.prOpen === "all") ? "Close all" : "Open all"}</button></div>
       ${lv.map(lvlList).join("")}
     </div>
-    <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here.${nowV ? " In “Where they are now” no household is counted twice: a household with money in shows on In the door only, and its projected, speculative, QA and QIA amounts show as “+” on that line instead of on their own lines." : ""}${dv ? ` “In the door” is ${esc(cy)} money received so far; Speculative and QA / QIA are pipeline amounts, not projected gifts, so they're only added when switched on.` : ""}${nowV ? " " : " Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. "}${nowV ? "" : "A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together."}${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
+    <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here.${nowV ? " In “Where they are now” and “Stage line” no household is counted twice: a household with money in shows on In the door only, and its projected, speculative, QA and QIA amounts show as “+” on that line instead of on their own lines." : ""}${dv ? ` “In the door” is ${esc(cy)} money received so far; Speculative and QA / QIA are pipeline amounts, not projected gifts, so they're only added when switched on.` : ""}${nowV ? " " : " Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. "}${nowV ? "" : "A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together."}${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
   if (PF.prOpen === "all") box.querySelectorAll("details.pr-grp").forEach(d => d.open = true);
   box.querySelectorAll("g.pr-lvl").forEach(el => el.onclick = () => {
     PF.prOpen = PF.prOpen === el.dataset.prk ? "" : el.dataset.prk; renderPipePyr();
     const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   box.querySelectorAll("details.pr-grp").forEach(d => d.addEventListener("toggle", () => { if (d.open && PF.prOpen !== "all" && !String(PF.prQ || "").trim()) PF.prOpen = d.dataset.prg; }));
+  box.querySelectorAll("[data-prl]").forEach(b => b.onclick = () => {
+    PF.prOpen = PF.prOpen === b.dataset.prl ? "" : b.dataset.prl; renderPipePyr();
+    const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   box.querySelectorAll("[data-prv]").forEach(b => b.onclick = () => { PF.prView = b.dataset.prv; renderPipePyr(); });
   box.querySelectorAll("[data-princ]").forEach(c => c.onchange = () => { PF.prInc[c.dataset.princ] = c.checked; renderPipePyr(); });
   $("pr-all").onclick = () => { PF.prOpen = PF.prOpen === "all" ? "" : "all"; renderPipePyr(); };
@@ -5072,7 +5145,8 @@ function spRender() {
     ${secLive && sec.n === "2" ? `<p class="op-note">Goal 2 numbers match Portfolio Management › Opportunities for the whole team. 2A counts every ask under $10M, MCA asks included, leaving out Reason "C4 Gift"; 2A-1, 2A-2 and 2B count C3 proposals; 2D counts C4 / MCA asks.</p>` : ""}
     ${secLive && sec.n === "1" ? `<p class="op-note">1A and 1B use money received so far, all entities (the Overview’s “In the door” figure). 1A-1 uses C4 revenue received so far (the Overview’s C4 Operations “Money In” line).</p>` : ""}</div>`; }).join("")
     + (anyLive ? `<p class="op-note">Sections 3 and 4 aren't shown here, since they aren't automated. They're tracked in the plan workbook.</p>`
-      : `<p class="op-note">These are the plan workbook's own figures. Progress stays at the workbook's numbers until goals are linked to live data.</p>`);
+      : `<p class="op-note">These are the plan workbook's own figures. Progress stays at the workbook's numbers until goals are linked to live data.</p>`)
+    + `<div class="card sp-sec"><h2>Definitions</h2>${pipeDefsHtml()}</div>`;
 }
 $("sp-year").addEventListener("change", e => { SP.year = e.target.value; spRender(); });
 
