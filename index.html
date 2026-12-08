@@ -102,9 +102,20 @@
   .pr-defsbox > summary{cursor:pointer;font-size:13.5px;font-weight:600;color:#004B5D}
   /* Pipeline Report: Stage line */
   .prl{margin:4px 0 8px}
-  .prl-track{position:relative;display:flex;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 4px 26px}
-  .prl-track::after{content:"";position:absolute;left:4px;right:14px;bottom:10px;height:4px;border-radius:2px;background:linear-gradient(90deg,#8E8366,#A8822C,#C59A3C,#006C85,#004B5D)}
-  .prl-track::before{content:"";position:absolute;right:2px;bottom:4px;border-left:14px solid #004B5D;border-top:8px solid transparent;border-bottom:8px solid transparent}
+  .prl-track{display:flex;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:0 4px 6px}
+  .prl-bar{display:flex;height:30px;border-radius:6px;overflow:hidden;background:#EEF2F5;margin:0 0 14px}
+  .prl-seg{display:flex;align-items:center;justify-content:center;min-width:0;border-right:2px solid #fff}
+  .prl-seg:last-child{border-right:0}
+  .prl-seg span{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+  .prl-cum{display:flex;flex-direction:column;font-size:13px;color:var(--navy-deep);margin:2px 0 2px}
+  .prl-cum b{font-size:15px}
+  .prl-cum small{font-size:11.5px;color:var(--muted)}
+  .pr-cats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .pr-cats button{font:inherit;font-size:13px;font-weight:600;color:#004B5D;background:#fff;border:1px solid #CBD5DF;border-radius:999px;padding:6px 12px;cursor:pointer}
+  .pr-cats button small{font-weight:500;color:var(--muted);margin-left:3px}
+  .pr-cats button[aria-pressed=true]{background:#006C85;border-color:#006C85;color:#fff}
+  .pr-cats button[aria-pressed=true] small{color:#D6EAF0}
+  .pr-catnote{font-size:13px;color:var(--muted);margin:0 0 12px}
   .prl-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
   .prl-col{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;min-width:0}
   .prl-col:hover{border-color:#9FB6C2;background:#F8FBFC}
@@ -3703,6 +3714,33 @@ const PIPE_DEFS = [   // in stage order: Qualified Inactive → Qualified Active
 ];
 const pipeDefsHtml = () => `<dl class="pipe-defs">${PIPE_DEFS.map(x => `<div><dt>${esc(x.t)}</dt>${x.d.map(l => `<dd>${esc(l)}</dd>`).join("")}</div>`).join("")}</dl>`;
 
+// Donor type, from the giving years the Hub has (this year Y and the two before it, Y-1 and Y-2).
+// Every household falls in exactly one; the Gifts Under $1k line belongs to none (shown only under "All").
+//   Never given / prospects: no money in Y, Y-1 or Y-2
+//   Long-term donors: gave in both Y-2 and Y-1
+//   Reengaged: gave in Y-2, skipped Y-1 (whether or not they've given yet in Y)
+//   New donors: nothing in Y-2, first gift in Y-1 or Y
+function prYears() {
+  const cur = KEYS.curYear, prior = KEYS.years.filter(k => k !== cur).sort().reverse();
+  return { cur, p1: prior[0], p2: prior[1], y: k => (k || "").replace("Money In ", "") };
+}
+function prCat(r) {
+  const { cur, p1, p2 } = prYears(), g = k => !!k && num(r[k]) > 0;
+  if (!g(cur) && !g(p1) && !g(p2)) return "prospect";
+  if (g(p1) && (g(p2) || !p2)) return "long";
+  if (!g(p2)) return "new";
+  return "reengaged";
+}
+function prCats() {
+  const { cur, p1, p2, y } = prYears();
+  return [
+    { k: "all", t: "All households" },
+    { k: "prospect", t: "Never given / prospects", d: `No gifts in ${[y(p2), y(p1), y(cur)].filter(Boolean).join(", ")}` },
+    { k: "reengaged", t: "Reengaged", d: `Gave in ${y(p2)}, skipped ${y(p1)}` },
+    { k: "new", t: "New donors", d: `First gift in ${y(p1)} or ${y(cur)}` },
+    { k: "long", t: "Long-term donors", d: `Gave in both ${y(p2)} and ${y(p1)}` }];
+}
+
 // "Stage line": the same households as "Where they are now" (each counted once, at its furthest stage),
 // laid out left to right from Qualified Inactive to In the door. Under each stage: the other ratings
 // those same households carry ("additional opportunities").
@@ -3710,12 +3748,14 @@ function prLineHtml(lvNow, pool) {
   const full = { in: "in the door", projected: "projected", spec: "speculative", QA: "Qualified Active", QIA: "Qualified Inactive" };
   const st = lvNow.slice().reverse();   // QIA on the left … In the door on the right
   const both = pool.filter(r => num(r["Qualified Active"]) > 0 && num(r["Qualified Inactive"]) > 0 && !isUnderLine(r));
-  const cols = st.map(t => {
+  const cum = st.map((t, i) => st.slice(i).reduce((a, x) => a + x.total, 0));
+  const cols = st.map((t, ci) => {
     const extra = t.extras.reduce((a, e) => a + e.v, 0), sel = PF.prOpen === t.k;
     return `<button type="button" class="prl-col${sel ? " sel" : ""}" data-prl="${t.k}">
         <span class="prl-dot" style="background:${t.color}"></span>
         <span class="prl-name">${esc(t.label)}</span>
         <span class="prl-amt">${esc(ovMoney(t.total))}</span>
+        <span class="prl-cum">Running total <b>${esc(ovMoney(cum[ci]))}</b><small>${ci === st.length - 1 ? "in the door" : "this stage + everything to its right"}</small></span>
         <span class="prl-hh">${t.n ? t.n.toLocaleString("en-US") + " household" + (t.n === 1 ? "" : "s") : ""}${t.plus ? (t.n ? " + the Under $1k line" : "Gifts Under $1k line") : ""}${!t.n && !t.plus ? "0 households" : ""}</span>
         <span class="prl-add"><span class="prl-addh">Additional opportunities</span>
           ${t.extras.length ? t.extras.map(e => `<span class="prl-x">+ ${esc(ovMoney(e.v))} <small>${esc(full[e.t] || e.t)}</small></span>`).join("") : `<span class="prl-none">None</span>`}
@@ -3723,10 +3763,15 @@ function prLineHtml(lvNow, pool) {
       </button>`;
   }).join("");
   const all = st.reduce((a, t) => a + t.total + t.extras.reduce((b, e) => b + e.v, 0), 0);
+  // Cumulative: the bar spans all five stages, each stage's dollars as its own segment
+  const mains = st.reduce((a, t) => a + t.total, 0) || 1;
+  const bar = st.map(t => { const w = t.total / mains * 100;
+    return w > 0 ? `<div class="prl-seg" style="width:${w}%;background:${t.color}" title="${esc(t.label)}: ${esc(money(t.total))}">${w > 9 ? `<span>${esc(ovMoney(t.total))}</span>` : ""}</div>` : ""; }).join("");
   return `<div class="prl">
       <div class="prl-track"><span>Further from a gift</span><span>Closer to a gift</span></div>
+      <div class="prl-bar">${bar}</div>
       <div class="prl-cols">${cols}</div>
-      <div class="prl-foot"><b>Everything combined ${esc(ovMoney(all))}</b><span>${st.reduce((a, t) => a + t.n, 0).toLocaleString("en-US")} households, each counted once</span></div>
+      <div class="prl-foot"><b>Running total ${esc(ovMoney(cum[0] || 0))} · with the additional opportunities, everything combined ${esc(ovMoney(all))}</b><span>${st.reduce((a, t) => a + t.n, 0).toLocaleString("en-US")} households, each counted once</span></div>
       ${both.length ? `<div class="mp-flag" style="margin-top:12px">${both.length.toLocaleString("en-US")} household${both.length === 1 ? " has" : "s have"} both Qualified Active and Qualified Inactive, which shouldn't happen: ${both.slice(0, 8).map(r => esc(r.Name)).join(", ")}${both.length > 8 ? ", …" : ""}.</div>` : ""}
     </div>`;
 }
@@ -3773,7 +3818,13 @@ function prNow(pool) {
 function renderPipePyr() {
   const box = $("pl-pyr"); if (!box) return;
   const dv = (PF.prView || (PF.prView = "dollars")) === "dollars", lineV = PF.prView === "line", nowV = PF.prView === "now" || lineV;
-  const pool = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
+  const poolAll = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
+  if (!PF.prCat || !prCats().some(c => c.k === PF.prCat)) PF.prCat = "all";
+  const pool = PF.prCat === "all" ? poolAll : poolAll.filter(r => !isUnderLine(r) && prCat(r) === PF.prCat);
+  const catCounts = {}; poolAll.forEach(r => { if (!isUnderLine(r)) { const c = prCat(r); catCounts[c] = (catCounts[c] || 0) + 1; } });
+  const catBar = `<div class="pr-cats" role="group" aria-label="Donor type">${prCats().map(c =>
+    `<button type="button" data-prcat="${c.k}" aria-pressed="${PF.prCat === c.k}"${c.d ? ` title="${esc(c.d)}"` : ""}>${esc(c.t)} <small>${(c.k === "all" ? poolAll.filter(r => !isUnderLine(r)).length : catCounts[c.k] || 0).toLocaleString("en-US")}</small></button>`).join("")}</div>
+    ${PF.prCat !== "all" ? `<p class="pr-catnote"><b>${esc(prCats().find(c => c.k === PF.prCat).t)}:</b> ${esc(prCats().find(c => c.k === PF.prCat).d)}. Everything below shows these households only.</p>` : ""}`;
   let lv = prLevels().map(l => { const rows = pool.filter(r => l.amt(r) > 0 && l.test(r));
     return { ...l, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + l.amt(r), 0) }; });
   const nowRes = nowV ? prNow(pool) : null;
@@ -3858,6 +3909,7 @@ function renderPipePyr() {
       <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each household counted once, at the furthest stage it has reached; under each stage are the other ratings those same households carry." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Pipeline Report version">
         <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${PF.prView === "now"}">Where they are now</button><button type="button" data-prv="line" aria-pressed="${lineV}">Stage line</button></div></div></div>
+    ${catBar}
     ${dv ? couldHtml : ""}
     <details class="pr-defsbox"><summary>Definitions: Qualified Inactive, Qualified Active, Speculative, Projected</summary>${pipeDefsHtml()}</details>
     ${lineV ? prLineHtml(nowRes.lv, pool) : `<div class="pyr chart">${nowV ? nowRes.svg : svgOpen(W, H, "Pipeline report funnel") + g + "</svg>"}</div>`}
@@ -3887,6 +3939,7 @@ function renderPipePyr() {
     open.forEach(k2 => { const d = box.querySelector(`details[data-prg="${k2}"]`); if (d) d.open = true; });
     window.scrollTo(0, y);
   });
+  box.querySelectorAll("[data-prcat]").forEach(b => b.onclick = () => { PF.prCat = b.dataset.prcat; PF.prOpen = ""; renderPipePyr(); });
   box.querySelectorAll("[data-prv]").forEach(b => b.onclick = () => { PF.prView = b.dataset.prv; renderPipePyr(); });
   box.querySelectorAll("[data-princ]").forEach(c => c.onchange = () => { PF.prInc[c.dataset.princ] = c.checked; renderPipePyr(); });
   $("pr-all").onclick = () => { PF.prOpen = PF.prOpen === "all" ? "" : "all"; renderPipePyr(); };
