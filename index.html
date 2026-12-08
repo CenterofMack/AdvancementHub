@@ -3688,13 +3688,13 @@ function prLevels() {
   ];
 }
 // Rating definitions, shared by the Strategic Plan tab and the Pipeline Report. Edit them here only.
-const PIPE_DEFS = [
-  { t: "Projected", d: ["You are 80% confident this gift is coming in, this year."] },
-  { t: "Speculative", d: ["This is additional money that might come in this year, but you’re not comfortable projecting."] },
+const PIPE_DEFS = [   // in stage order: Qualified Inactive → Qualified Active → Speculative → Projected
+  { t: "Qualified Inactive", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
+    "However, this is for donors who are not yet responding to us.", "It’s either this, or Qualified Active. A donor should never have both."] },
   { t: "Qualified Active", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
     "This rating is for those who are responding to us.", "It’s either this, or Qualified Inactive. A donor should never have both."] },
-  { t: "Qualified Inactive", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
-    "However, this is for donors who are not yet responding to us.", "It’s either this, or Qualified Active. A donor should never have both."] }
+  { t: "Speculative", d: ["This is additional money that might come in this year, but you’re not comfortable projecting."] },
+  { t: "Projected", d: ["You are 80% confident this gift is coming in, this year."] }
 ];
 const pipeDefsHtml = () => `<dl class="pipe-defs">${PIPE_DEFS.map(x => `<div><dt>${esc(x.t)}</dt>${x.d.map(l => `<dd>${esc(l)}</dd>`).join("")}</div>`).join("")}</dl>`;
 
@@ -3836,7 +3836,7 @@ function renderPipePyr() {
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Pipeline Report version">
         <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${PF.prView === "now"}">Where they are now</button><button type="button" data-prv="line" aria-pressed="${lineV}">Stage line</button></div></div></div>
     ${dv ? couldHtml : ""}
-    <details class="pr-defsbox"><summary>Definitions: Projected, Speculative, Qualified Active, Qualified Inactive</summary>${pipeDefsHtml()}</details>
+    <details class="pr-defsbox"><summary>Definitions: Qualified Inactive, Qualified Active, Speculative, Projected</summary>${pipeDefsHtml()}</details>
     ${lineV ? prLineHtml(nowRes.lv, pool) : `<div class="pyr chart">${nowV ? nowRes.svg : svgOpen(W, H, "Pipeline report funnel") + g + "</svg>"}</div>`}
     <div class="pr-who">
       <div class="pr-whohead"><h3>Who's on each level</h3>
