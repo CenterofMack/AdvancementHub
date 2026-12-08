@@ -87,6 +87,11 @@
   .pr-grp > summary span{color:var(--muted);font-size:13px}
   .pr-grp > summary .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
   .pr-grp .bs-tablewrap{margin:0 12px 12px}
+  .pr-sort{all:unset;cursor:pointer;display:inline-flex;align-items:flex-end;gap:5px;font:inherit;color:inherit}
+  .pr-sort .ar{font-size:10px;opacity:.45}
+  th.sorted .pr-sort .ar{opacity:1;color:#006C85}
+  .pr-sort:hover{text-decoration:underline}
+  .pr-sort:focus-visible{outline:2px solid #006C85;outline-offset:2px;border-radius:3px}
   .pyr g.pr-lvl:hover rect{fill:#E8F0F3}
   /* Rating definitions (Strategic Plan and Pipeline Report) */
   .pipe-defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:8px 0 0}
@@ -3796,15 +3801,33 @@ function renderPipePyr() {
   // Who's on each level
   const q = String(PF.prQ || "").trim().toLowerCase();
   const POOL = [];
+  // Columns of the level lists. Click a heading to sort every list by it (click again to flip the order).
+  // Until one is clicked, each list is sorted by its own level's amount, largest first.
+  const cols = [["Qualified Inactive", r => num(r["Qualified Inactive"])], ["Qualified Active", r => num(r["Qualified Active"])], ["Speculative", r => num(r.Speculative)],
+    ["Projected, not yet in", r => num(r["Outstanding Projected"])], [`${cy} money in`, r => num(r[KEYS.curYear])]];
+  const SORTS = {
+    name: { t: "Household", txt: true, v: r => String(r.Name || "").toLowerCase() },
+    fr: { t: "Fundraiser", txt: true, v: r => String(r.Solicitor || "").toLowerCase() },
+    ps: { t: "Prospect status", txt: true, v: r => String(r["Prospect Status"] || "").toLowerCase() },
+    la: { t: "Last action", v: r => { const d = toDate(r["Last Action Date"]); return d ? d.getTime() : null; } },
+    ...Object.fromEntries(cols.map((c, i) => ["c" + i, { t: c[0], v: r => c[1](r) || null }]))
+  };
+  const srt = PF.prSort && SORTS[PF.prSort.k] ? PF.prSort : null;
+  const sortRows = (rows, t) => rows.sort((a, b) => {
+    if (!srt) return t.amt(b) - t.amt(a) || String(a.Name).localeCompare(String(b.Name));
+    const f = SORTS[srt.k].v, x = f(a), y = f(b);
+    if ((x === null || x === "") !== (y === null || y === "")) return (x === null || x === "") ? 1 : -1;   // blanks always last
+    const c = SORTS[srt.k].txt ? String(x).localeCompare(String(y)) : x - y;
+    return (srt.dir === "asc" ? c : -c) || String(a.Name).localeCompare(String(b.Name));
+  });
+  const th = (k, cls) => { const on = srt && srt.k === k;
+    return `<th class="${cls || ""}${on ? " sorted" : ""}" aria-sort="${on ? (srt.dir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="pr-sort" data-prsort="${k}">${esc(SORTS[k].t)}<span class="ar">${on ? (srt.dir === "asc" ? "▲" : "▼") : "↕"}</span></button></th>`; };
   const lvlList = t => {
-    const rows = t.rows.filter(r => !q || [r.Name, r.Solicitor, r["Prospect Status"], r["Prospect Classification"]].join(" ").toLowerCase().includes(q))
-      .sort((a, b) => t.amt(b) - t.amt(a) || String(a.Name).localeCompare(String(b.Name)));
-    const cols = [["Qualified Inactive", r => num(r["Qualified Inactive"])], ["Qualified Active", r => num(r["Qualified Active"])], ["Speculative", r => num(r.Speculative)],
-      ["Projected, not yet in", r => num(r["Outstanding Projected"])], [`${cy} money in`, r => num(r[KEYS.curYear])]];
+    const rows = sortRows(t.rows.filter(r => !q || [r.Name, r.Solicitor, r["Prospect Status"], r["Prospect Classification"]].join(" ").toLowerCase().includes(q)), t);
     const open = PF.prOpen === t.k || (q && rows.length);
     return `<details class="pr-grp" data-prg="${t.k}"${open ? " open" : ""}><summary><i class="sw" style="background:${t.color}"></i><b>${esc(t.label)}</b>
         <span>${t.plus && !t.n ? "Gifts Under $1k line" : t.n.toLocaleString("en-US") + (t.plus ? "+" : "") + " household" + (t.n === 1 && !t.plus ? "" : "s")} · ${esc(ovMoney(t.total))}${q ? ` · ${rows.length} match${rows.length === 1 ? "" : "es"}` : ""}</span></summary>
-      ${rows.length ? `<div class="bs-tablewrap"><table class="bs"><thead><tr><th class="txt">Household</th><th class="txt">Fundraiser</th><th class="txt">Prospect status</th><th>Last action</th>${cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>
+      ${rows.length ? `<div class="bs-tablewrap"><table class="bs"><thead><tr>${th("name", "txt")}${th("fr", "txt")}${th("ps", "txt")}${th("la")}${cols.map((c, i) => th("c" + i)).join("")}</tr></thead><tbody>
         ${rows.map(r => { POOL.push(r); return `<tr><td class="txt name"><button type="button" data-pri="${POOL.length - 1}">${esc(r.Name)}</button>${decTag(r)}</td>
           <td class="txt">${esc(r.Solicitor || "–")}</td><td class="txt">${esc(r["Prospect Status"] || "–")}</td><td>${esc(fmtDate(r["Last Action Date"]) || "–")}</td>
           ${cols.map(c => { const v = c[1](r); return `<td class="${v ? "" : "dim"}">${v ? short(v) : "–"}</td>`; }).join("")}</tr>`; }).join("")}
@@ -3854,6 +3877,15 @@ function renderPipePyr() {
   box.querySelectorAll("[data-prl]").forEach(b => b.onclick = () => {
     PF.prOpen = PF.prOpen === b.dataset.prl ? "" : b.dataset.prl; renderPipePyr();
     const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  box.querySelectorAll("[data-prsort]").forEach(b => b.onclick = e => {
+    e.preventDefault(); const k = b.dataset.prsort, txt = SORTS[k].txt;
+    const cur = PF.prSort && PF.prSort.k === k ? PF.prSort.dir : null;
+    PF.prSort = cur ? { k, dir: cur === "asc" ? "desc" : "asc" } : { k, dir: txt ? "asc" : "desc" };   // names A→Z first, amounts largest first
+    const open = [...box.querySelectorAll("details.pr-grp[open]")].map(d => d.dataset.prg), y = window.scrollY;
+    renderPipePyr();
+    open.forEach(k2 => { const d = box.querySelector(`details[data-prg="${k2}"]`); if (d) d.open = true; });
+    window.scrollTo(0, y);
   });
   box.querySelectorAll("[data-prv]").forEach(b => b.onclick = () => { PF.prView = b.dataset.prv; renderPipePyr(); });
   box.querySelectorAll("[data-princ]").forEach(c => c.onchange = () => { PF.prInc[c.dataset.princ] = c.checked; renderPipePyr(); });
