@@ -1282,7 +1282,7 @@
     <div class="head"><div><h1 id="sp-title">Advancement: 2026 Strategic Plan</h1><div class="asof" id="sp-asof"></div></div>
       <div class="actions"><label class="bs-through" for="sp-year">Plan <select id="sp-year">
         <option value="2026" selected>2026</option>
-        <option value="2027" disabled>2027 - Not Yet Available</option>
+        <option value="2027">2027</option>
       </select></label></div></div>
     <div id="sp-body"></div>
   </section>
@@ -4792,6 +4792,33 @@ const SP_PLAN = {
       { id: "2A-2", pri: "B", who: "Posthumus / Irrer", live: "op:2A-2", text: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above", plan: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above. YTD - 1", prog: 0.1 },
       { id: "2B", pri: "A", who: "Posthumus/Fundraisers", live: "op:2B", text: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years", plan: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years. YTD - 50", prog: 0.63 },
       { id: "2D", pri: "A", who: "Cobb", live: "op:2D", text: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities", plan: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities. YTD - $800K", prog: 0.27 }] }
+  ] },
+  // 2027: figures from the plan workbook only (2027 Strategic Plan - Draft 1, Dec 7, 2026). Nothing is linked to live data yet.
+  // target + kind ("money" or "count") fill the Target column; leave target off where the plan hasn't set a number.
+  "2027": { updated: "2026-12-07", due: "2027-12-31", draft: "Draft 1", sections: [
+    { n: "1", title: "Fully Fund the 2027 Budget", goals: [
+      { id: "1A", pri: "A", who: "Walker", target: 13.9e6, kind: "money", plan: "Raise $13.9M to meet the 2027 MCPP budget - Raised YTD $0", prog: 0 },
+      { id: "1B", pri: "A", who: "Cobb", target: 1e6, kind: "money", plan: "$1.0M, of the $13.9M, raise in unrestricted funds for Mackinac Center Action - Raised YTD $0", prog: 0 },
+      { id: "1C", pri: "A", who: "Rickel", target: 5e6, kind: "money", plan: "Of the 2027 budget, raise $5M through recaptured or new donors (not proposals/grants)", prog: 0 },
+      { id: "1D", pri: "A", who: "Irrer", target: 1e6, kind: "money", plan: "Of the 2027 budget, raise $1M through increased gifts from donors giving $99,999 or less (2027 vs. 2026 - at least a $5K increase) - Raised YTD $0", prog: 0 },
+      { id: "1E", pri: "A", who: "Caruso", target: 350e3, kind: "money", plan: "Raise $350k from the Tri-Counties (Bay, Saginaw, Midland)", prog: 0 },
+      { id: "1F", pri: "B", who: "Walker", target: 20e6, kind: "money", plan: "Raise $20M to meet the 2027 vision (stretch goal) - Raised YTD $0", prog: 0 }] },
+    { n: "2", title: "Increase Major Gift Opportunities", goals: [
+      { id: "2A", pri: "A", who: "Team", target: 150, kind: "count", plan: "Make 150 direct asks for grants or proposals - YTD 0", prog: 0 },
+      { id: "2B", pri: "A", who: "Team", target: 40e6, kind: "money", plan: "Ask for a total of $40M+ in grants or proposals - Asked YTD $0", prog: 0 },
+      { id: "2C-1", pri: "B", who: "Posthumus", plan: "Ask ## proposals for generating operating support that help us reach new audiences and carry out our message more broadly (e.g., CapCon on college campuses) - YTD 0", prog: 0, note: "Number of proposals not set yet." },
+      { id: "2C-2", pri: "B", who: "Posthumus", plan: "Of those proposals, ask for a total of $###", prog: 0, note: "Amount not set yet." },
+      { id: "2D", pri: "A", who: "Irrer", target: 1e6, kind: "money", plan: "Ask for $1M in proposals for non-cash gifts - Asked YTD $0", prog: 0 },
+      { id: "2E", pri: "A", who: "Fundraisers", plan: "Create a donor action plan for every $100K+ donor from 2025 and 2026 by end of Q1 2027 - YTD 0 completed", prog: 0 }] },
+    { n: "3", title: "Deepen Cultivation & Stewardship", goals: [
+      { id: "3A", pri: "A", who: "Irrer", target: 550, kind: "count", plan: "Conduct 550 visits - YTD 0", prog: 0 },
+      { id: "3B", pri: "A", who: "Irrer / Rickel", target: 132, kind: "count", plan: "Make 24% of total visits (132) first-time visits - YTD 0", prog: 0 },
+      { id: "3C", pri: "A", who: "Vitaly", target: 5, kind: "count", plan: "Host 5 donor events (salon dinners) - YTD 0", prog: 0 },
+      { id: "3D", pri: "B", who: "Vitaly / Rickel", target: 5, kind: "count", plan: "Of those 5 donor events, get 5 new or newed donors", prog: 0 },
+      { id: "3E", pri: "", who: "Smith", target: 15, kind: "count", plan: "Personally steward 15 donors in the 1851 Society and above through unique gestures - YTD 0", prog: 0 }] },
+    { n: "4", title: "Additional Team Goals (Conversation Starters)", goals: [
+      { id: "4A", pri: "C", who: "Team", plan: "Increase donor acquisition and retention numbers year over year, producing cumulative growth", prog: 0 },
+      { id: "4B", pri: "", who: "Rickel", plan: "Conduct a summer study - what topics or tactics would be helpful (current, lapsed, donors who have given 10+ years, foundations who haven't donated)", prog: 0 }] }
   ] }
 };
 const SP = { year: "2026" };
@@ -4823,7 +4850,11 @@ function spRender() {
   $("sp-year").value = gy;
   if (!plan) { body.innerHTML = `<div class="notice"><h2>The ${esc(gy)} plan isn't available yet</h2><p>It will appear here once the plan is set.</p></div>`; return; }
   const upd = opDate(plan.updated), due = opDate(plan.due);
-  $("sp-asof").innerHTML = `<span class="sp-src live">Live</span> from Raiser's Edge data, with each section's date below · all goals due ${esc(due)}`;
+  // A plan with no live goals (2027 for now) shows the plan workbook's figures only
+  const anyLive = plan.sections.some(s => s.goals.some(g => g.live));
+  $("sp-asof").innerHTML = anyLive
+    ? `<span class="sp-src live">Live</span> from Raiser's Edge data, with each section's date below · all goals due ${esc(due)}`
+    : `<span class="sp-src plan">Plan ${esc(upd)}</span> From the plan workbook${plan.draft ? " (" + esc(plan.draft) + ")" : ""}, not linked to live data yet · all goals due ${esc(due)}`;
   // Each section's own live-through date: section 1 from the Projections data, section 2 from the Opportunities data
   const moneyThru = OV.length && spMoneyIn() !== null ? dataThrough().replace(/^(data )?through\s*/i, "") : "";
   const oppThru = OP.loaded && OP.updated ? longDate(OP.updated.slice(0, 10)) : "";   // long form, to match the money date
@@ -4833,7 +4864,7 @@ function spRender() {
     return d ? `<div class="bs-live">Live through ${esc(d)} · ${esc(src)}</div>` : "";
   };
   const bar = p => `<div style="display:flex;align-items:center;gap:8px"><div class="op-bar"><i style="width:${Math.min(100, Math.max(0, p) * 100).toFixed(0)}%"></i></div>${Math.round(p * 100)}%</div>`;
-  body.innerHTML = plan.sections.map(sec => `<div class="card sp-sec"><h2>${esc(sec.n)}) ${esc(sec.title)}</h2>${secThru(sec.n)}
+  body.innerHTML = plan.sections.map(sec => { const secLive = sec.goals.some(g => g.live); return `<div class="card sp-sec"><h2>${esc(sec.n)}) ${esc(sec.title)}</h2>${secLive ? secThru(sec.n) : ""}
     <div class="bs-tablewrap"><table class="bs op-goal sp-goals"><thead><tr><th class="txt">Goal</th><th>Priority</th><th>So far</th><th>Target</th><th class="txt">Progress</th><th class="txt">Persons</th></tr></thead><tbody>
     ${sec.goals.map(gl => {
       let v = null, t = gl.target, kind = "money";
@@ -4846,15 +4877,19 @@ function spRender() {
       const loading = !live && /^op:/.test(gl.live || "") && !OP.err;
       if (loading) return `<tr><td class="txt"><b>${esc(gl.id)})</b> ${esc(gl.text)}${gl.note ? `<span class="sp-note2">${esc(gl.note)}</span>` : ""}</td>
         <td class="c">${esc(gl.pri)}</td><td class="sp-wait">Loading…</td><td class="sp-wait">–</td><td class="txt sp-wait">Loading…</td><td class="txt">${esc(gl.who)}</td></tr>`;
-      const chip = live ? `<span class="sp-src live">Live</span>` : `<span class="sp-src plan">Plan ${esc(upd)}</span>`;
+      // Per-row chip only on a plan that mixes live and workbook figures; an all-workbook plan says so once at the top
+      const chip = live ? `<span class="sp-src live">Live</span>` : anyLive ? `<span class="sp-src plan">Plan ${esc(upd)}</span>` : "";
       const why = !live && gl.live ? (gl.live === "in" || gl.live === "c4" ? "Live figure needs Projections access." : "Live figure didn't load: " + OP.err + ".") : gl.why || "";
+      // Goals with no live link show the plan's own target
+      const tgt = live && t ? f(t) : !gl.live && gl.target ? (gl.kind === "count" ? gl.target.toLocaleString("en-US") : short(gl.target)) : "–";
       return `<tr><td class="txt"><b>${esc(gl.id)})</b> ${esc(live ? gl.text : gl.plan)}${chip}${gl.note ? `<span class="sp-note2">${esc(gl.note)}</span>` : ""}${why ? `<span class="sp-note2">${esc(why)}</span>` : ""}</td>
-        <td class="c">${esc(gl.pri)}</td><td>${live ? f(v) : "–"}</td><td>${live && t ? f(t) : "–"}</td><td class="txt">${bar(live && t ? v / t : gl.prog)}</td><td class="txt">${esc(gl.who)}</td></tr>`;
+        <td class="c">${esc(gl.pri || "–")}</td><td>${live ? f(v) : "–"}</td><td>${tgt}</td><td class="txt">${bar(live && t ? v / t : gl.prog)}</td><td class="txt">${esc(gl.who)}</td></tr>`;
     }).join("")}
     </tbody></table></div>
-    ${sec.n === "2" ? `<p class="op-note">Goal 2 numbers match Portfolio Management › Opportunities for the whole team. 2A counts every ask under $10M, MCA asks included, leaving out Reason "C4 Gift"; 2A-1, 2A-2 and 2B count C3 proposals; 2D counts C4 / MCA asks.</p>` : ""}
-    ${sec.n === "1" ? `<p class="op-note">1A and 1B use money received so far, all entities (the Overview’s “In the door” figure). 1A-1 uses C4 revenue received so far (the Overview’s C4 Operations “Money In” line).</p>` : ""}</div>`).join("")
-    + `<p class="op-note">Sections 3 and 4 aren't shown here, since they aren't automated. They're tracked in the plan workbook.</p>`;
+    ${secLive && sec.n === "2" ? `<p class="op-note">Goal 2 numbers match Portfolio Management › Opportunities for the whole team. 2A counts every ask under $10M, MCA asks included, leaving out Reason "C4 Gift"; 2A-1, 2A-2 and 2B count C3 proposals; 2D counts C4 / MCA asks.</p>` : ""}
+    ${secLive && sec.n === "1" ? `<p class="op-note">1A and 1B use money received so far, all entities (the Overview’s “In the door” figure). 1A-1 uses C4 revenue received so far (the Overview’s C4 Operations “Money In” line).</p>` : ""}</div>`; }).join("")
+    + (anyLive ? `<p class="op-note">Sections 3 and 4 aren't shown here, since they aren't automated. They're tracked in the plan workbook.</p>`
+      : `<p class="op-note">These are the plan workbook's own figures. Progress stays at the workbook's numbers until goals are linked to live data.</p>`);
 }
 $("sp-year").addEventListener("change", e => { SP.year = e.target.value; spRender(); });
 
