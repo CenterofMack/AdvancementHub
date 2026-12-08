@@ -3741,37 +3741,47 @@ function prCats() {
     { k: "long", t: "Long-term donors", d: `Gave in both ${y(p2)} and ${y(p1)}` }];
 }
 
-// "Stage line": the same households as "Where they are now" (each counted once, at its furthest stage),
-// laid out left to right from Qualified Inactive to In the door. Under each stage: the other ratings
-// those same households carry ("additional opportunities").
-function prLineHtml(lvNow, pool) {
-  const full = { in: "in the door", projected: "projected", spec: "speculative", QA: "Qualified Active", QIA: "Qualified Inactive" };
-  const st = lvNow.slice().reverse();   // QIA on the left … In the door on the right
-  const both = pool.filter(r => num(r["Qualified Active"]) > 0 && num(r["Qualified Inactive"]) > 0 && !isUnderLine(r));
+// "Stage line": QIA on the left to In the door on the right. Each stage holds ALL of its rating
+// (every speculative dollar in Speculative, every QA dollar in QA, all money in in In the door), so a
+// household shows in every stage where it has an amount. The running total adds each stage and
+// everything to its right. Under each stage: how many of its households are already further along.
+function prFull(pool) {
+  const st = [
+    { k: "f-qia", label: "Qualified Inactive", color: "#8E8366", amt: r => num(r["Qualified Inactive"]) },
+    { k: "f-qa", label: "Qualified Active", color: "#A8822C", amt: r => num(r["Qualified Active"]) },
+    { k: "f-spec", label: "Speculative", color: "#C59A3C", amt: r => num(r.Speculative) },
+    { k: "f-proj", label: "Projected, not yet in", color: "#006C85", amt: r => num(r["Outstanding Projected"]) },
+    { k: "f-in", label: "In the door", color: "#004B5D", amt: r => Math.max(0, num(r[KEYS.curYear])) }];
+  return st.map(x => { const rows = pool.filter(r => x.amt(r) > 0);
+    return { ...x, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + x.amt(r), 0) }; });
+}
+function prLineHtml(st, pool) {
+  const mains = st.reduce((a, t) => a + t.total, 0) || 1;
+  const bar = st.map(t => { const w = t.total / mains * 100;
+    return w > 0 ? `<div class="prl-seg" style="width:${w}%;background:${t.color}" title="${esc(t.label)}: ${esc(money(t.total))}">${w > 9 ? `<span>${esc(ovMoney(t.total))}</span>` : ""}</div>` : ""; }).join("");
   const cum = st.map((t, i) => st.slice(i).reduce((a, x) => a + x.total, 0));
+  const near = { "f-proj": "projected", "f-in": "in the door" };
+  const both = pool.filter(r => num(r["Qualified Active"]) > 0 && num(r["Qualified Inactive"]) > 0 && !isUnderLine(r));
   const cols = st.map((t, ci) => {
-    const extra = t.extras.reduce((a, e) => a + e.v, 0), sel = PF.prOpen === t.k;
+    const sel = PF.prOpen === t.k;
+    // of this stage's households, how many also sit in the projected / in-the-door stages to its right
+    const further = st.slice(ci + 1).filter(x => near[x.k]).map(x => ({ t: near[x.k], n: t.rows.filter(r => !isUnderLine(r) && x.amt(r) > 0).length })).filter(x => x.n);
     return `<button type="button" class="prl-col${sel ? " sel" : ""}" data-prl="${t.k}">
         <span class="prl-dot" style="background:${t.color}"></span>
         <span class="prl-name">${esc(t.label)}</span>
         <span class="prl-amt">${esc(ovMoney(t.total))}</span>
         <span class="prl-cum">Running total <b>${esc(ovMoney(cum[ci]))}</b><small>${ci === st.length - 1 ? "in the door" : "this stage + everything to its right"}</small></span>
         <span class="prl-hh">${t.n ? t.n.toLocaleString("en-US") + " household" + (t.n === 1 ? "" : "s") : ""}${t.plus ? (t.n ? " + the Under $1k line" : "Gifts Under $1k line") : ""}${!t.n && !t.plus ? "0 households" : ""}</span>
-        <span class="prl-add"><span class="prl-addh">Additional opportunities</span>
-          ${t.extras.length ? t.extras.map(e => `<span class="prl-x">+ ${esc(ovMoney(e.v))} <small>${esc(full[e.t] || e.t)}</small></span>`).join("") : `<span class="prl-none">None</span>`}
-          ${extra ? `<span class="prl-tot">Could be ${esc(ovMoney(t.total + extra))}</span>` : ""}</span>
+        ${ci < st.length - 1 ? `<span class="prl-add"><span class="prl-addh">Already further along</span>
+          ${further.length ? further.map(x => `<span class="prl-x">${x.n.toLocaleString("en-US")} <small>also ${esc(x.t)}</small></span>`).join("") : `<span class="prl-none">None</span>`}</span>` : ""}
       </button>`;
   }).join("");
-  const all = st.reduce((a, t) => a + t.total + t.extras.reduce((b, e) => b + e.v, 0), 0);
-  // Cumulative: the bar spans all five stages, each stage's dollars as its own segment
-  const mains = st.reduce((a, t) => a + t.total, 0) || 1;
-  const bar = st.map(t => { const w = t.total / mains * 100;
-    return w > 0 ? `<div class="prl-seg" style="width:${w}%;background:${t.color}" title="${esc(t.label)}: ${esc(money(t.total))}">${w > 9 ? `<span>${esc(ovMoney(t.total))}</span>` : ""}</div>` : ""; }).join("");
+  const hh = pool.filter(r => !isUnderLine(r) && st.some(x => x.amt(r) > 0)).length;
   return `<div class="prl">
       <div class="prl-track"><span>Further from a gift</span><span>Closer to a gift</span></div>
       <div class="prl-bar">${bar}</div>
       <div class="prl-cols">${cols}</div>
-      <div class="prl-foot"><b>Running total ${esc(ovMoney(cum[0] || 0))} · with the additional opportunities, everything combined ${esc(ovMoney(all))}</b><span>${st.reduce((a, t) => a + t.n, 0).toLocaleString("en-US")} households, each counted once</span></div>
+      <div class="prl-foot"><b>Everything combined ${esc(ovMoney(cum[0] || 0))}</b><span>${hh.toLocaleString("en-US")} households with at least one rating or gift</span></div>
       ${both.length ? `<div class="mp-flag" style="margin-top:12px">${both.length.toLocaleString("en-US")} household${both.length === 1 ? " has" : "s have"} both Qualified Active and Qualified Inactive, which shouldn't happen: ${both.slice(0, 8).map(r => esc(r.Name)).join(", ")}${both.length > 8 ? ", …" : ""}.</div>` : ""}
     </div>`;
 }
@@ -3827,7 +3837,7 @@ function renderPipePyr() {
     ${PF.prCat !== "all" ? `<p class="pr-catnote"><b>${esc(prCats().find(c => c.k === PF.prCat).t)}:</b> ${esc(prCats().find(c => c.k === PF.prCat).d)}. Everything below shows these households only.</p>` : ""}`;
   let lv = prLevels().map(l => { const rows = pool.filter(r => l.amt(r) > 0 && l.test(r));
     return { ...l, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + l.amt(r), 0) }; });
-  const nowRes = nowV ? prNow(pool) : null;
+  const nowRes = lineV ? { lv: prFull(pool) } : nowV ? prNow(pool) : null;
   if (PF.prOpen && PF.prOpen !== "all" && !(nowV ? nowRes.lv : lv).some(l => l.k === PF.prOpen)) PF.prOpen = "";
   // Funnel: widest at the top, narrowing toward the projected gifts at the bottom
   const W = 1100, rowH = 50, top = 8, N = lv.length, cx = W / 2, topHalf = 270, botHalf = 46, H = top + rowH * N + 58;
@@ -3903,10 +3913,10 @@ function renderPipePyr() {
           : `<label class="pr-inc${x.on ? " on" : ""}"><input type="checkbox" data-princ="${x.k}"${x.on ? " checked" : ""}><i style="background:${x.bg}"></i>${x.k === "proj" ? "Projected" : x.k === "spec" ? "Include Speculative" : "Include QA / QIA"} <b>${esc(ovMoney(x.v))}</b></label>`).join("")}</div></div>
       <div class="pr-bar" role="img" aria-label="${esc(cy)} could be ${esc(ovMoney(could))}">${segs}</div>
     </div>`;
-  if (nowV) lv = lineV ? nowRes.lv.slice().reverse() : nowRes.lv;   // the lists below follow the version shown
+  if (nowV) lv = nowRes.lv;   // Stage line is already in QIA → In the door order   // the lists below follow the version shown
   const anyPlus = lv.some(t => t.plus);
   box.innerHTML = `<div class="card-head"><div><h2>Pipeline Report${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
-      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each household counted once, at the furthest stage it has reached; under each stage are the other ratings those same households carry." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
+      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating, so a household shows in every stage where it has an amount; under each stage is how many of its households are already projected or in the door." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Pipeline Report version">
         <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${PF.prView === "now"}">Where they are now</button><button type="button" data-prv="line" aria-pressed="${lineV}">Stage line</button></div></div></div>
     ${catBar}
@@ -3919,7 +3929,7 @@ function renderPipePyr() {
         <button type="button" class="btn ghost" id="pr-all">${lv.every(t => PF.prOpen === "all") ? "Close all" : "Open all"}</button></div>
       ${lv.map(lvlList).join("")}
     </div>
-    <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here.${nowV ? " In “Where they are now” and “Stage line” no household is counted twice: a household with money in shows on In the door only, and its projected, speculative, QA and QIA amounts show as “+” on that line instead of on their own lines." : ""}${dv ? ` “In the door” is ${esc(cy)} money received so far; Speculative and QA / QIA are pipeline amounts, not projected gifts, so they're only added when switched on.` : ""}${nowV ? " " : " Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. "}${nowV ? "" : "A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together."}${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
+    <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here.${lineV ? " In “Stage line” each stage holds all of its own rating, so a household with, say, QA and money in shows in both." : nowV ? " In “Where they are now” no household is counted twice: a household with money in shows on In the door only, and its projected, speculative, QA and QIA amounts show as “+” on that line instead of on their own lines." : ""}${dv ? ` “In the door” is ${esc(cy)} money received so far; Speculative and QA / QIA are pipeline amounts, not projected gifts, so they're only added when switched on.` : ""}${nowV ? " " : " Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. "}${nowV && !lineV ? "" : "A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together."}${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
   if (PF.prOpen === "all") box.querySelectorAll("details.pr-grp").forEach(d => d.open = true);
   box.querySelectorAll("g.pr-lvl").forEach(el => el.onclick = () => {
     PF.prOpen = PF.prOpen === el.dataset.prk ? "" : el.dataset.prk; renderPipePyr();
