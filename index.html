@@ -378,6 +378,9 @@
   #panel-ActionHub table.ah-pj td:nth-child(2){color:#5A6474;white-space:nowrap}
   #panel-ActionHub table.ah-pj td:last-child{width:42%}
   #panel-ActionHub table.ah-pj tr.gap > *{border-top:1px solid #DCE5EC;padding-top:8px}
+  #panel-ActionHub .ah-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;align-items:start}
+  #panel-ActionHub .ah-trk .ah-tile{width:100%;box-sizing:border-box}
+  #panel-ActionHub .ah-trk-more{margin-top:8px;padding:10px 12px;border-left:3px solid #006C85;background:#F4F8FA;border-radius:0 8px 8px 0}
   #panel-ActionHub .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
   #panel-ActionHub .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
   #panel-ActionHub .ah-int .nm{flex:1}
@@ -4722,6 +4725,7 @@ function opLoad() {
       $("oo-msg").innerHTML = ""; $("oo-body").hidden = false;
       OP.err = "";
       opRender(); spRender(); raRender(); opAddAskCols();
+      if (typeof ahOppRender === "function") ahOppRender();   // Action Hub › open proposal dropdown
       if (!CHK.loaded) chkLoad();
     })
     .catch(() => opMessage("Opportunities didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
@@ -6258,7 +6262,22 @@ function ahDraw() {
     </div>
   </div>
 
-  <div class="ah-card">${ahHead(4, "Philanthropic interests", "Optional")}
+  <div class="ah-card">${ahHead(4, "Additional Tracking", "Optional: check any that apply")}
+    <div class="ah-body">
+      <div class="ah-trk">
+        <label class="ah-tile"><input type="checkbox" id="ah-t-stew"> Does this qualify as unique stewardship?</label>
+        <div><label class="ah-tile"><input type="checkbox" id="ah-t-a2a" data-ah-reveal="ah-t-a2a-box"> Does this qualify as an ask to ask?</label>
+          <div class="ah-trk-more" id="ah-t-a2a-box" hidden>${ahF("ah-t-a2a-amt", "Amount", ahMoney("ah-t-a2a-amt"))}</div></div>
+        <div><label class="ah-tile"><input type="checkbox" id="ah-t-np" data-ah-reveal="ah-t-np-box"> Does this qualify as a meeting from a natural partner / lead?</label>
+          <div class="ah-trk-more" id="ah-t-np-box" hidden>${ahF("ah-t-np-name", "Natural partner / lead name", ahText("ah-t-np-name"))}</div></div>
+        <label class="ah-tile"><input type="checkbox" id="ah-t-salon"> Did this come from a salon dinner?</label>
+        <div><label class="ah-tile"><input type="checkbox" id="ah-t-opp" data-ah-reveal="ah-t-opp-box"> Is this related to an open proposal?</label>
+          <div class="ah-trk-more" id="ah-t-opp-box" hidden><label class="ah-l" for="ah-t-opp-sel">Open proposal</label><select id="ah-t-opp-sel"></select><div class="ah-hint" id="ah-t-opp-note"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ah-card">${ahHead(5, "Philanthropic interests", "Optional")}
     <div class="ah-body">
       <p class="ah-hint" style="margin:0 0 10px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
       <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
@@ -6267,7 +6286,7 @@ function ahDraw() {
     </div>
   </div>
 
-  <div class="ah-card">${ahHead(5, "Submit")}
+  <div class="ah-card">${ahHead(6, "Submit")}
     <div class="ah-body">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
@@ -6307,6 +6326,7 @@ function ahPjRow() {
 }
 const ahPjYear = () => typeof KEYS !== "undefined" && KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
 function ahPjRender() {
+  ahOppRender();
   const ref = $("ah-pj-ref"); if (!ref) return;
   const r = ahPjRow(), yr = ahPjYear(), m = v => { const n = num(v); return n ? money(n) : "–"; };
   AH_PJ.forEach((x, i) => { $("ah-pj-cur-" + i).textContent = r ? m(r[x.k]) : "–"; });
@@ -6325,6 +6345,36 @@ function ahPjRender() {
     ${tile("Money in + projected", m(KEYS.total && r[KEYS.total]))}
     ${prior ? tile(`Gave in ${prior.replace("Money In ", "")}`, m(r[prior])) : ""}
   </div>`;
+}
+
+// Additional Tracking › open proposal: the chosen constituent's open opportunities (asked and waiting, or not asked yet)
+// from the Hub's Opportunities data. Matched on the household's RE record, or the household name if there's no record.
+function ahOppList() {
+  if (typeof OP === "undefined" || !OP.loaded) return null;
+  const sid = AH.mode === "search" && AH.pick ? AH.pick.sid : "";
+  const nm = (AH.mode === "search" ? (AH.pick && AH.pick.name) : (($("ah-m-name") || {}).value)) || "";
+  const n = nm.trim().toLowerCase();
+  if (!sid && !n) return [];
+  return OP.rows.filter(o => (o.group === "Open" || o.group === "Identification") &&
+    (sid ? String(o.constituentSys || "") === sid : [o.householdName, o.name].some(x => String(x || "").trim().toLowerCase() === n)));
+}
+function ahOppRender() {
+  const sel = $("ah-t-opp-sel"), note = $("ah-t-opp-note"); if (!sel) return;
+  const keep = sel.value, list = ahOppList();
+  if (list === null) {
+    sel.innerHTML = `<option value="">Loading open proposals…</option>`; sel.disabled = true;
+    note.textContent = typeof OP !== "undefined" && OP.err ? "Open proposals didn't load. Name it in Additional requests for Reporting instead." : "";
+    if (typeof OP !== "undefined" && !OP.loaded && !OP.loading && typeof opLoad === "function" && typeof client !== "undefined" && client) opLoad();
+    return;
+  }
+  sel.disabled = false;
+  const lbl = o => [o.name || "(no name)", o.ask > 1 ? money(o.ask) : "", o.group === "Identification" ? "not asked yet" : "asked " + (o.askDate ? opDate(o.askDate.slice(0, 10)) : ""), o.status].filter(Boolean).join(" · ");
+  sel.innerHTML = `<option value="">${list.length ? "Choose the proposal…" : "No open proposals found"}</option>`
+    + list.map(o => `<option value="${esc(opId(o))}">${esc(lbl(o))}</option>`).join("")
+    + `<option value="other">Not listed</option>`;
+  if ([...sel.options].some(x => x.value === keep)) sel.value = keep;
+  note.textContent = !list.length ? (AH.pick || AH.mode === "manual" ? "None for this constituent. Choose “Not listed” and name it in Additional requests for Reporting." : "Pick a constituent above first.")
+    : sel.value === "other" ? "Name it in Additional requests for Reporting." : "";
 }
 
 // Constituent: search RE, or enter manually. Only one at a time.
@@ -6414,6 +6464,11 @@ function ahWire() {
     if (!e.target.closest(".ah-ms") && $("ah-fr-list")) $("ah-fr-list").hidden = true;
   });
 
+  // Additional Tracking: a checked question opens its follow-up field
+  document.querySelectorAll("[data-ah-reveal]").forEach(cb => cb.onchange = () => { $(cb.dataset.ahReveal).hidden = !cb.checked; if (cb.id === "ah-t-opp") ahOppRender(); });
+  $("ah-t-opp-sel").onchange = ahOppRender;
+  ahOppRender();
+
   // Philanthropic interests
   document.querySelectorAll("[data-ah-int] .ah-th").forEach(b => b.onclick = () => {
     const name = AH_INTERESTS[+b.closest("[data-ah-int]").dataset.ahInt];
@@ -6454,6 +6509,11 @@ function ahCollect() {
       metWith: v("ah-who"), summary: v("ah-bluf"), notes: v("ah-notes"), nextSteps: v("ah-next") },
     interests: {   // name → "up" (would give) or "down" (won't give)
       up: AH_INTERESTS.filter(x => AH.ints[x] === "up"), down: AH_INTERESTS.filter(x => AH.ints[x] === "down") },
+    tracking: (() => { const on = id => !!($(id) && $(id).checked), sel = $("ah-t-opp-sel");
+      return { uniqueStewardship: on("ah-t-stew"), salonDinner: on("ah-t-salon"),
+        askToAsk: on("ah-t-a2a") ? { amount: v("ah-t-a2a-amt") } : null,
+        naturalPartner: on("ah-t-np") ? { name: v("ah-t-np-name") } : null,
+        openProposal: on("ah-t-opp") ? { id: sel.value, label: sel.value ? sel.options[sel.selectedIndex].text : "" } : null }; })(),
     reportingRequests: v("ah-extra"),
     attachments: AH.files.map(f => f.name)
   };
@@ -6467,6 +6527,8 @@ function ahSubmit() {
   if (!d.action.summary) err.push("Add a BLUF/Summary.");
   if (d.requests.includes("invoice") && !d.invoice.directions) err.push("Add directions for the invoice request.");
   if (d.requests.includes("contact") && !d.contact.address && !d.contact.email && !d.contact.phone) err.push("Add the new address, email or phone.");
+  if (d.tracking.naturalPartner && !d.tracking.naturalPartner.name) err.push("Add the natural partner / lead's name.");
+  if (d.tracking.openProposal && !d.tracking.openProposal.id) err.push("Choose the open proposal (or “Not listed”).");
   if (d.requests.includes("projections") && !d.projections.changes.length && !d.projections.directions) err.push("Add at least one Projections change, or say what should change.");
   $("ah-err").textContent = err.join(" ");
   if (err.length) { $("ah-out").innerHTML = ""; return; }
@@ -6494,6 +6556,13 @@ function ahSubmit() {
   body += `\nBLUF/SUMMARY\n${d.action.summary}\n`;
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
   if (d.action.nextSteps) body += `\nNEXT STEPS\n${d.action.nextSteps}\n`;
+  { const t = d.tracking, out = [];
+    if (t.uniqueStewardship) out.push("Unique stewardship: Yes");
+    if (t.askToAsk) out.push("Ask to ask: Yes" + (t.askToAsk.amount ? " · " + money2(t.askToAsk.amount) : ""));
+    if (t.naturalPartner) out.push("Meeting from a natural partner / lead: " + t.naturalPartner.name);
+    if (t.salonDinner) out.push("Came from a salon dinner: Yes");
+    if (t.openProposal) out.push("Related to open proposal: " + (t.openProposal.id === "other" ? "Not listed (see Additional requests for Reporting)" : t.openProposal.label));
+    if (out.length) body += `\nADDITIONAL TRACKING\n${out.join("\n")}\n`; }
   if (d.interests.up.length || d.interests.down.length) body += `\nPHILANTHROPIC INTERESTS\n${line("Would give", d.interests.up.join(", "))}${line("Won't give", d.interests.down.join(", "))}`;
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
