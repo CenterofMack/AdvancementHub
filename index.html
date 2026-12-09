@@ -366,102 +366,102 @@
   /* ===== Board Slides ===== */
   .bs-through{display:flex;gap:8px;align-items:center;color:var(--muted)}
   /* Action Hub (Mackinac teal #006C85, deep #004B5D, gold #C9A33F) */
-  :is(#panel-ActionHub,#pi-body) .ah-wrap{max-width:1180px}
-  :is(#panel-ActionHub,#pi-body) .ah-card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:visible;box-shadow:0 1px 2px rgba(0,75,93,.05)}
-  :is(#panel-ActionHub,#pi-body) .ah-head{display:flex;align-items:center;gap:10px;padding:11px 18px;background:linear-gradient(90deg,#004B5D,#006C85);color:#fff;border-radius:12px 12px 0 0}
-  :is(#panel-ActionHub,#pi-body) .ah-head .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1C2533;font-weight:800;font-size:13px}
-  :is(#panel-ActionHub,#pi-body) .ah-head h3{margin:0;font-family:var(--serif);font-size:17px;font-weight:600;color:#fff}
-  :is(#panel-ActionHub,#pi-body) .ah-head .sub2{margin-left:auto;font-size:12px;opacity:.85}
-  :is(#panel-ActionHub,#pi-body) .ah-body{padding:16px 18px 18px}
-  :is(#panel-ActionHub,#pi-body) .ah-top{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-  @media (max-width:900px){ :is(#panel-ActionHub,#pi-body) .ah-top{grid-template-columns:1fr} }
-  :is(#panel-ActionHub,#pi-body) .ah-top > .ah-card{margin-bottom:0}
-  :is(#panel-ActionHub,#pi-body) .ah-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 14px}
-  :is(#panel-ActionHub,#pi-body) .ah-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
-  :is(#panel-ActionHub,#pi-body) .ah-full{grid-column:1 / -1}
-  :is(#panel-ActionHub,#pi-body) label.ah-l,:is(#panel-ActionHub,#pi-body) span.ah-l{display:block;font-size:12px;font-weight:700;letter-spacing:.02em;color:#004B5D;margin:0 0 5px;text-transform:uppercase}
-  :is(#panel-ActionHub,#pi-body) input[type=text],:is(#panel-ActionHub,#pi-body) input[type=number],:is(#panel-ActionHub,#pi-body) input[type=date],:is(#panel-ActionHub,#pi-body) select,:is(#panel-ActionHub,#pi-body) textarea{width:100%;box-sizing:border-box;border:1px solid #CBD5DF;border-radius:7px;padding:8px 10px;font:inherit;background:#fff;transition:border-color .15s,box-shadow .15s}
-  :is(#panel-ActionHub,#pi-body) input:focus,:is(#panel-ActionHub,#pi-body) select:focus,:is(#panel-ActionHub,#pi-body) textarea:focus{outline:none;border-color:#006C85;box-shadow:0 0 0 3px rgba(0,108,133,.15)}
-  :is(#panel-ActionHub,#pi-body) textarea{resize:vertical}
-  :is(#panel-ActionHub,#pi-body) textarea::placeholder,:is(#panel-ActionHub,#pi-body) input::placeholder{color:#A7AFBD}
-  :is(#panel-ActionHub,#pi-body) .ah-hint{font-size:12px;color:var(--muted);margin:6px 0 0}
-  :is(#panel-ActionHub,#pi-body) .ah-search{position:relative}
-  :is(#panel-ActionHub,#pi-body) .ah-search input{font-size:15px;padding:11px 12px 11px 36px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23006C85' stroke-width='2'><circle cx='7' cy='7' r='5'/><path d='M11 11l4 4'/></svg>") no-repeat 12px center}
-  :is(#panel-ActionHub,#pi-body) .ah-results{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;background:#fff;border:1px solid #CBD5DF;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.10);max-height:280px;overflow:auto}
-  :is(#panel-ActionHub,#pi-body) .ah-results button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;cursor:pointer;font:inherit}
-  :is(#panel-ActionHub,#pi-body) .ah-results button:hover,:is(#panel-ActionHub,#pi-body) .ah-results button:focus{background:#E6F2F5}
-  :is(#panel-ActionHub,#pi-body) .ah-pick{display:flex;align-items:center;gap:12px;background:#E6F2F5;border:1px solid #B7D6E0;border-radius:9px;padding:10px 12px;margin-top:10px}
-  :is(#panel-ActionHub,#pi-body) .ah-pick .av{width:34px;height:34px;border-radius:50%;background:#006C85;color:#fff;display:grid;place-items:center;font-weight:700}
-  :is(#panel-ActionHub,#pi-body) .ah-link{background:none;border:0;padding:0;color:#006C85;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
-  :is(#panel-ActionHub,#pi-body) .ah-manual{margin-top:10px;padding:12px;border:1px dashed #B7D6E0;border-radius:9px;background:#F7FBFC}
-  :is(#panel-ActionHub,#pi-body) .ah-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  :is(#panel-ActionHub,#pi-body) .ah-tile{display:flex;align-items:center;gap:9px;border:1px solid #CBD5DF;border-radius:9px;padding:9px 11px;cursor:pointer;font-weight:600;color:#1C2533;background:#fff;transition:all .15s}
-  :is(#panel-ActionHub,#pi-body) .ah-tile input{accent-color:#006C85;width:16px;height:16px;margin:0}
-  :is(#panel-ActionHub,#pi-body) .ah-tile:hover{border-color:#006C85}
-  :is(#panel-ActionHub,#pi-body) .ah-tile:has(input:checked){background:#E6F2F5;border-color:#006C85;color:#004B5D}
-  :is(#panel-ActionHub,#pi-body) .ah-panel{margin-top:10px;border:1px solid #B7D6E0;border-left:4px solid #006C85;border-radius:9px;background:#FAFCFD;padding:10px 12px 12px}
-  :is(#panel-ActionHub,#pi-body) .ah-panel h4{margin:0 0 8px;font-size:13.5px;color:#004B5D}
-  :is(#panel-ActionHub,#pi-body) .ah-ms{position:relative}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-btn{width:100%;text-align:left;border:1px solid #CBD5DF;border-radius:7px;padding:8px 30px 8px 10px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='%23004B5D'><path d='M1 1l5 5 5-5'/></svg>") no-repeat right 10px center;font:inherit;cursor:pointer;min-height:38px}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-btn .ph{color:#A7AFBD}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-btn .tag{display:inline-block;background:#E6F2F5;color:#004B5D;border-radius:999px;padding:1px 9px;margin:1px 4px 1px 0;font-size:12.5px;font-weight:600}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-list{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;background:#fff;border:1px solid #CBD5DF;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.10);max-height:240px;overflow:auto;padding:4px 0}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-list button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:#fff;padding:7px 12px;cursor:pointer;font:inherit;text-align:left}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-list button:hover{background:#E6F2F5}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-list .ck{width:16px;color:#006C85;font-weight:800}
-  :is(#panel-ActionHub,#pi-body) .ah-ms-list button[aria-checked=true]{font-weight:600;color:#004B5D}
-  :is(#panel-ActionHub,#pi-body) .ah-chips{display:flex;flex-wrap:wrap;gap:8px}
-  :is(#panel-ActionHub,#pi-body) .ah-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid #CBD5DF;border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:600;cursor:pointer;background:#fff}
-  :is(#panel-ActionHub,#pi-body) .ah-chip input{accent-color:#006C85;margin:0}
-  :is(#panel-ActionHub,#pi-body) .ah-chip:has(input:checked){background:#E6F2F5;border-color:#006C85;color:#004B5D}
-  :is(#panel-ActionHub,#pi-body) .ah-recap{margin-top:14px;border-radius:9px;background:#FBF7EA;border:1px solid #EAD9A6;padding:12px 14px}
-  :is(#panel-ActionHub,#pi-body) .ah-recap h4{margin:0 0 10px;color:#7A5C14;font-size:13.5px}
-  :is(#panel-ActionHub,#pi-body) .ah-count{font-size:11.5px;color:var(--muted);text-align:right;margin-top:3px}
-  :is(#panel-ActionHub,#pi-body) .ah-count.over{color:var(--red);font-weight:700}
-  :is(#panel-ActionHub,#pi-body) .ah-err{color:var(--red);font-size:13px;font-weight:600;margin-top:10px}
-  :is(#panel-ActionHub,#pi-body) .ah-submit{background:linear-gradient(90deg,#004B5D,#006C85);color:#fff;border:0;border-radius:9px;padding:12px 26px;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,75,93,.25)}
-  :is(#panel-ActionHub,#pi-body) .ah-submit:hover{filter:brightness(1.08)}
-  :is(#panel-ActionHub,#pi-body) .ah-ghost{background:#fff;color:#004B5D;border:1px solid #CBD5DF;border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer}
-  :is(#panel-ActionHub,#pi-body) .ah-sec{padding:12px 0;border-top:1px solid var(--line)}
-  :is(#panel-ActionHub,#pi-body) .ah-sec:first-child{border-top:0;padding-top:0}
-  :is(#panel-ActionHub,#pi-body) .ah-sec:last-child{padding-bottom:0}
-  :is(#panel-ActionHub,#pi-body) .ah-qh{font-size:13.5px;font-weight:700;color:#1C2533;margin:0 0 8px}
-  :is(#panel-ActionHub,#pi-body) .ah-mode{display:inline-flex;border:1px solid #CBD5DF;border-radius:8px;overflow:hidden;margin-bottom:10px}
-  :is(#panel-ActionHub,#pi-body) .ah-mode button{border:0;background:#fff;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:#004B5D;cursor:pointer}
-  :is(#panel-ActionHub,#pi-body) .ah-mode button + button{border-left:1px solid #CBD5DF}
-  :is(#panel-ActionHub,#pi-body) .ah-mode button[aria-pressed=true]{background:#006C85;color:#fff}
-  :is(#panel-ActionHub,#pi-body) .ah-manual p.ah-hint{margin-top:10px}
-  :is(#panel-ActionHub,#pi-body) .ah-opt{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);margin-left:4px}
-  :is(#panel-ActionHub,#pi-body) .ah-panel .ah-chips{gap:6px}
-  :is(#panel-ActionHub,#pi-body) .ah-panel .ah-chip{padding:7px 11px;font-size:13px}
-  :is(#panel-ActionHub,#pi-body) .ah-pj-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
-  :is(#panel-ActionHub,#pi-body) .ah-pj-t{background:#fff;border:1px solid #DCE5EC;border-radius:8px;padding:8px 10px}
-  :is(#panel-ActionHub,#pi-body) .ah-pj-t span{display:block;font-size:11.5px;color:var(--muted)}
-  :is(#panel-ActionHub,#pi-body) .ah-pj-t b{font-size:15px;color:#004B5D}
-  :is(#panel-ActionHub,#pi-body) .ah-pj-none{font-size:13px;color:#5A6474;background:#fff;border:1px dashed #CBD5DF;border-radius:8px;padding:9px 11px;margin-bottom:10px}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj{width:100%;border-collapse:collapse;font-size:13.5px}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj th,:is(#panel-ActionHub,#pi-body) table.ah-pj td{padding:4px 6px;text-align:left;font-weight:normal}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj thead th{font-size:11.5px;font-weight:700;color:#004B5D;text-transform:uppercase}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj tbody th{font-weight:600;color:#1C2533;white-space:nowrap}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj td:nth-child(2){color:#5A6474;white-space:nowrap}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj td:last-child{width:42%}
-  :is(#panel-ActionHub,#pi-body) table.ah-pj tr.gap > *{border-top:1px solid #DCE5EC;padding-top:8px}
-  :is(#panel-ActionHub,#pi-body) .ah-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;align-items:start}
-  :is(#panel-ActionHub,#pi-body) .ah-trk .ah-tile{width:100%;box-sizing:border-box}
-  :is(#panel-ActionHub,#pi-body) .ah-trk-more{margin-top:8px;padding:10px 12px;border-left:3px solid #006C85;background:#F4F8FA;border-radius:0 8px 8px 0}
-  :is(#panel-ActionHub,#pi-body) .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
-  :is(#panel-ActionHub,#pi-body) .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
-  :is(#panel-ActionHub,#pi-body) .ah-int .nm{flex:1}
-  :is(#panel-ActionHub,#pi-body) .ah-int.up{background:#EAF5EE;border-color:#2E6B47}
-  :is(#panel-ActionHub,#pi-body) .ah-int.down{background:#FBECEC;border-color:#B3261E}
-  :is(#panel-ActionHub,#pi-body) .ah-th{border:1px solid #CBD5DF;background:#fff;border-radius:7px;width:34px;height:30px;cursor:pointer;display:grid;place-items:center;padding:0;color:#7A8494}
-  :is(#panel-ActionHub,#pi-body) .ah-th svg{width:16px;height:16px}
-  :is(#panel-ActionHub,#pi-body) .ah-th.t-down svg{transform:rotate(180deg)}
-  :is(#panel-ActionHub,#pi-body) .ah-th.t-up:hover{color:#2E6B47;border-color:#2E6B47}
-  :is(#panel-ActionHub,#pi-body) .ah-th.t-down:hover{color:#B3261E;border-color:#B3261E}
-  :is(#panel-ActionHub,#pi-body) .ah-th.t-up[aria-pressed=true]{background:#2E6B47;border-color:#2E6B47;color:#fff}
-  :is(#panel-ActionHub,#pi-body) .ah-th.t-down[aria-pressed=true]{background:#B3261E;border-color:#B3261E;color:#fff}
-  :is(#panel-ActionHub,#pi-body) .ah-email{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#FAFBFD;border:1px solid var(--line);border-radius:8px;padding:14px 16px;max-height:460px;overflow:auto}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-wrap{max-width:1180px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:visible;box-shadow:0 1px 2px rgba(0,75,93,.05)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-head{display:flex;align-items:center;gap:10px;padding:11px 18px;background:linear-gradient(90deg,#004B5D,#006C85);color:#fff;border-radius:12px 12px 0 0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-head .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1C2533;font-weight:800;font-size:13px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-head h3{margin:0;font-family:var(--serif);font-size:17px;font-weight:600;color:#fff}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-head .sub2{margin-left:auto;font-size:12px;opacity:.85}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-body{padding:16px 18px 18px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-top{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media (max-width:900px){ :is(#panel-ActionHub,#pi-body,#rq-body) .ah-top{grid-template-columns:1fr} }
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-top > .ah-card{margin-bottom:0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 14px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-full{grid-column:1 / -1}
+  :is(#panel-ActionHub,#pi-body,#rq-body) label.ah-l,:is(#panel-ActionHub,#pi-body,#rq-body) span.ah-l{display:block;font-size:12px;font-weight:700;letter-spacing:.02em;color:#004B5D;margin:0 0 5px;text-transform:uppercase}
+  :is(#panel-ActionHub,#pi-body,#rq-body) input[type=text],:is(#panel-ActionHub,#pi-body,#rq-body) input[type=number],:is(#panel-ActionHub,#pi-body,#rq-body) input[type=date],:is(#panel-ActionHub,#pi-body,#rq-body) select,:is(#panel-ActionHub,#pi-body,#rq-body) textarea{width:100%;box-sizing:border-box;border:1px solid #CBD5DF;border-radius:7px;padding:8px 10px;font:inherit;background:#fff;transition:border-color .15s,box-shadow .15s}
+  :is(#panel-ActionHub,#pi-body,#rq-body) input:focus,:is(#panel-ActionHub,#pi-body,#rq-body) select:focus,:is(#panel-ActionHub,#pi-body,#rq-body) textarea:focus{outline:none;border-color:#006C85;box-shadow:0 0 0 3px rgba(0,108,133,.15)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) textarea{resize:vertical}
+  :is(#panel-ActionHub,#pi-body,#rq-body) textarea::placeholder,:is(#panel-ActionHub,#pi-body,#rq-body) input::placeholder{color:#A7AFBD}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-search{position:relative}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-search input{font-size:15px;padding:11px 12px 11px 36px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23006C85' stroke-width='2'><circle cx='7' cy='7' r='5'/><path d='M11 11l4 4'/></svg>") no-repeat 12px center}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-results{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;background:#fff;border:1px solid #CBD5DF;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.10);max-height:280px;overflow:auto}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-results button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;cursor:pointer;font:inherit}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-results button:hover,:is(#panel-ActionHub,#pi-body,#rq-body) .ah-results button:focus{background:#E6F2F5}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pick{display:flex;align-items:center;gap:12px;background:#E6F2F5;border:1px solid #B7D6E0;border-radius:9px;padding:10px 12px;margin-top:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pick .av{width:34px;height:34px;border-radius:50%;background:#006C85;color:#fff;display:grid;place-items:center;font-weight:700}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-link{background:none;border:0;padding:0;color:#006C85;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-manual{margin-top:10px;padding:12px;border:1px dashed #B7D6E0;border-radius:9px;background:#F7FBFC}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-tile{display:flex;align-items:center;gap:9px;border:1px solid #CBD5DF;border-radius:9px;padding:9px 11px;cursor:pointer;font-weight:600;color:#1C2533;background:#fff;transition:all .15s}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-tile input{accent-color:#006C85;width:16px;height:16px;margin:0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-tile:hover{border-color:#006C85}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-tile:has(input:checked){background:#E6F2F5;border-color:#006C85;color:#004B5D}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-panel{margin-top:10px;border:1px solid #B7D6E0;border-left:4px solid #006C85;border-radius:9px;background:#FAFCFD;padding:10px 12px 12px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-panel h4{margin:0 0 8px;font-size:13.5px;color:#004B5D}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms{position:relative}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-btn{width:100%;text-align:left;border:1px solid #CBD5DF;border-radius:7px;padding:8px 30px 8px 10px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='%23004B5D'><path d='M1 1l5 5 5-5'/></svg>") no-repeat right 10px center;font:inherit;cursor:pointer;min-height:38px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-btn .ph{color:#A7AFBD}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-btn .tag{display:inline-block;background:#E6F2F5;color:#004B5D;border-radius:999px;padding:1px 9px;margin:1px 4px 1px 0;font-size:12.5px;font-weight:600}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-list{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;background:#fff;border:1px solid #CBD5DF;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.10);max-height:240px;overflow:auto;padding:4px 0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-list button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:#fff;padding:7px 12px;cursor:pointer;font:inherit;text-align:left}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-list button:hover{background:#E6F2F5}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-list .ck{width:16px;color:#006C85;font-weight:800}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ms-list button[aria-checked=true]{font-weight:600;color:#004B5D}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-chips{display:flex;flex-wrap:wrap;gap:8px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid #CBD5DF;border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:600;cursor:pointer;background:#fff}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-chip input{accent-color:#006C85;margin:0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-chip:has(input:checked){background:#E6F2F5;border-color:#006C85;color:#004B5D}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-recap{margin-top:14px;border-radius:9px;background:#FBF7EA;border:1px solid #EAD9A6;padding:12px 14px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-recap h4{margin:0 0 10px;color:#7A5C14;font-size:13.5px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-count{font-size:11.5px;color:var(--muted);text-align:right;margin-top:3px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-count.over{color:var(--red);font-weight:700}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-err{color:var(--red);font-size:13px;font-weight:600;margin-top:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-submit{background:linear-gradient(90deg,#004B5D,#006C85);color:#fff;border:0;border-radius:9px;padding:12px 26px;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,75,93,.25)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-submit:hover{filter:brightness(1.08)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ghost{background:#fff;color:#004B5D;border:1px solid #CBD5DF;border-radius:9px;padding:10px 16px;font-weight:600;cursor:pointer}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-sec{padding:12px 0;border-top:1px solid var(--line)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-sec:first-child{border-top:0;padding-top:0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-sec:last-child{padding-bottom:0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-qh{font-size:13.5px;font-weight:700;color:#1C2533;margin:0 0 8px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-mode{display:inline-flex;border:1px solid #CBD5DF;border-radius:8px;overflow:hidden;margin-bottom:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-mode button{border:0;background:#fff;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:#004B5D;cursor:pointer}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-mode button + button{border-left:1px solid #CBD5DF}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-mode button[aria-pressed=true]{background:#006C85;color:#fff}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-manual p.ah-hint{margin-top:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-opt{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);margin-left:4px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-panel .ah-chips{gap:6px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-panel .ah-chip{padding:7px 11px;font-size:13px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pj-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pj-t{background:#fff;border:1px solid #DCE5EC;border-radius:8px;padding:8px 10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pj-t span{display:block;font-size:11.5px;color:var(--muted)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pj-t b{font-size:15px;color:#004B5D}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-pj-none{font-size:13px;color:#5A6474;background:#fff;border:1px dashed #CBD5DF;border-radius:8px;padding:9px 11px;margin-bottom:10px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj{width:100%;border-collapse:collapse;font-size:13.5px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj th,:is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj td{padding:4px 6px;text-align:left;font-weight:normal}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj thead th{font-size:11.5px;font-weight:700;color:#004B5D;text-transform:uppercase}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj tbody th{font-weight:600;color:#1C2533;white-space:nowrap}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj td:nth-child(2){color:#5A6474;white-space:nowrap}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj td:last-child{width:42%}
+  :is(#panel-ActionHub,#pi-body,#rq-body) table.ah-pj tr.gap > *{border-top:1px solid #DCE5EC;padding-top:8px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;align-items:start}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-trk .ah-tile{width:100%;box-sizing:border-box}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-trk-more{margin-top:8px;padding:10px 12px;border-left:3px solid #006C85;background:#F4F8FA;border-radius:0 8px 8px 0}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int .nm{flex:1}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int.up{background:#EAF5EE;border-color:#2E6B47}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int.down{background:#FBECEC;border-color:#B3261E}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th{border:1px solid #CBD5DF;background:#fff;border-radius:7px;width:34px;height:30px;cursor:pointer;display:grid;place-items:center;padding:0;color:#7A8494}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th svg{width:16px;height:16px}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th.t-down svg{transform:rotate(180deg)}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th.t-up:hover{color:#2E6B47;border-color:#2E6B47}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th.t-down:hover{color:#B3261E;border-color:#B3261E}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th.t-up[aria-pressed=true]{background:#2E6B47;border-color:#2E6B47;color:#fff}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th.t-down[aria-pressed=true]{background:#B3261E;border-color:#B3261E;color:#fff}
+  :is(#panel-ActionHub,#pi-body,#rq-body) .ah-email{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#FAFBFD;border:1px solid var(--line);border-radius:8px;padding:14px 16px;max-height:460px;overflow:auto}
   .bs-through select{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:#fff;min-width:170px}
   /* Projection year picker (Overview, Projections Data, Portfolio Management) */
   .yr-pick select{min-width:0;font-weight:600;color:var(--navy-deep)}
@@ -977,6 +977,13 @@
   table.hm-plan th:nth-child(1){width:20%} table.hm-plan th:nth-child(2){width:38%} table.hm-plan th:nth-child(3){width:30%} table.hm-plan th:nth-child(4){width:12%}
   .ah-submit:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
   @media (max-width:900px){ .hm-grid{grid-template-columns:1fr} }
+  .hm-btn2{display:block;width:100%;margin:0 0 8px;text-align:left}
+  .hm-worth .prl-col{cursor:default}
+  .hm-worth .prl-col:hover{border-color:var(--line);background:#fff}
+  .ah-coming{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .ah-coming select{max-width:420px;opacity:.7}
+  .rq-tip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#E6F2F5;border:1px solid #B7D6E0;border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
+  .rq-levels{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 </head>
 <body>
@@ -985,8 +992,8 @@
   <nav class="tabs" role="tablist" aria-label="Reports">
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="*" aria-selected="true" hidden>Home</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Overview" data-access="Projections" aria-selected="false" hidden>Overview</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Activity" data-access="Projections" aria-selected="false" hidden>Recent Activity</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Households" data-access="Projections" aria-selected="false" hidden>Projections Data</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Activity" data-access="Projections" aria-selected="false" hidden>Recent Activity</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides" aria-selected="false" hidden>Advancement Reports</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
@@ -1428,6 +1435,11 @@
     <div class="hm-modalhead"><div><h2 id="ah-modal-t">Submit an action</h2><div class="asof">Log an action and send requests to Reporting. <b>Preview mode:</b> Submit shows the email that would be sent; nothing is sent yet.</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="panel-ActionHub"><div id="ah-root" class="ah-wrap"></div></div>
+  </div>
+  <div class="hm-modal hm-modal-sm" id="rq-modal" role="dialog" aria-modal="true" aria-labelledby="rq-modal-t" hidden>
+    <div class="hm-modalhead"><div><h2 id="rq-modal-t">Request</h2><div class="asof">Preview · nothing is sent yet</div></div>
+      <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
+    <div class="hm-modalbody" id="rq-body"></div>
   </div>
   <div class="hm-modal hm-modal-sm" id="pi-modal" role="dialog" aria-modal="true" aria-labelledby="pi-modal-t" hidden>
     <div class="hm-modalhead"><div><h2 id="pi-modal-t">Update Philanthropic Interests</h2><div class="asof">Preview · not built yet</div></div>
@@ -3824,7 +3836,8 @@ function prFull(pool) {
   return st.map(x => { const rows = pool.filter(r => x.amt(r) > 0);
     return { ...x, rows, n: rows.filter(r => !isUnderLine(r)).length, plus: rows.some(isUnderLine), total: rows.reduce((t, r) => t + x.amt(r), 0) }; });
 }
-function prLineHtml(st, pool) {
+function prLineHtml(st, pool, selKey) {
+  const selK = selKey === undefined ? PF.prOpen : selKey;
   const mains = st.reduce((a, t) => a + t.total, 0) || 1;
   const bar = st.map(t => { const w = t.total / mains * 100;
     return w > 0 ? `<div class="prl-seg" style="width:${w}%;background:${t.color}" title="${esc(t.label)}: ${esc(money(t.total))}">${w > 9 ? `<span>${esc(ovMoney(t.total))}</span>` : ""}</div>` : ""; }).join("");
@@ -3832,7 +3845,7 @@ function prLineHtml(st, pool) {
   const near = { "f-proj": "projected", "f-in": "in the door" };
   const both = pool.filter(r => num(r["Qualified Active"]) > 0 && num(r["Qualified Inactive"]) > 0 && !isUnderLine(r));
   const cols = st.map((t, ci) => {
-    const sel = PF.prOpen === t.k;
+    const sel = selK === t.k;
     // of this stage's households, how many also sit in the projected / in-the-door stages to its right
     const further = st.slice(ci + 1).filter(x => near[x.k]).map(x => ({ t: near[x.k], n: t.rows.filter(r => !isUnderLine(r) && x.amt(r) > 0).length })).filter(x => x.n);
     return `<button type="button" class="prl-col${sel ? " sel" : ""}" data-prl="${t.k}">
@@ -3896,7 +3909,9 @@ function prNow(pool) {
 // "dollars" = dollars in the funnel, households on the right, plus the "could be" panel
 function renderPipePyr() {
   const box = $("pl-pyr"); if (!box) return;
-  const dv = (PF.prView || (PF.prView = "dollars")) === "dollars", lineV = PF.prView === "line", nowV = PF.prView === "now" || lineV;
+  // Only the Stage line is offered now (the Households / Dollars / Where they are now versions were retired Dec 2026)
+  PF.prView = "line";
+  const dv = false, lineV = true, nowV = true;
   const poolAll = tdPool(), cy = KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
   if (!PF.prCat || !prCats().some(c => c.k === PF.prCat)) PF.prCat = "all";
   const pool = PF.prCat === "all" ? poolAll : poolAll.filter(r => !isUnderLine(r) && prCat(r) === PF.prCat);
@@ -3985,9 +4000,7 @@ function renderPipePyr() {
   if (nowV) lv = nowRes.lv;   // Stage line is already in QIA → In the door order   // the lists below follow the version shown
   const anyPlus = lv.some(t => t.plus);
   box.innerHTML = `<div class="card-head"><div><h2>Pipeline Report${cy ? ", " + esc(cy) : ""}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
-      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating, so a household shows in every stage where it has an amount; under each stage is how many of its households are already projected or in the door." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div>
-      <div class="card-tools"><div class="segbtn" role="group" aria-label="Pipeline Report version">
-        <button type="button" data-prv="hh" aria-pressed="${PF.prView === "hh"}">Households</button><button type="button" data-prv="dollars" aria-pressed="${dv}">Dollars</button><button type="button" data-prv="now" aria-pressed="${PF.prView === "now"}">Where they are now</button><button type="button" data-prv="line" aria-pressed="${lineV}">Stage line</button></div></div></div>
+      <div class="sub">${nowV ? "" : "How households move toward a gift: Qualified Inactive, then Qualified Active, then Speculative, then Projected (by giving society). "}${lineV ? "From Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating, so a household shows in every stage where it has an amount; under each stage is how many of its households are already projected or in the door." : nowV ? "Where households are now. Each household counted once, at the furthest stage it has reached: in the door, then projected, then speculative, then QA, then QIA. The “+” amounts are what those same households also have at the stages below." : dv ? "Dollars in the middle, number of households on the right." : "Number of households in the middle, dollars on the right."} Click a level to see who's on it.</div></div></div>
     ${catBar}
     ${dv ? couldHtml : ""}
     <details class="pr-defsbox"><summary>Definitions: Qualified Inactive, Qualified Active, Speculative, Projected</summary>${pipeDefsHtml()}</details>
@@ -3995,34 +4008,37 @@ function renderPipePyr() {
     <div class="pr-who">
       <div class="pr-whohead"><h3>Who's on each level</h3>
         <input type="search" id="pr-q" placeholder="Search households, fundraisers, prospect status…" value="${esc(PF.prQ || "")}">
-        <button type="button" class="btn ghost" id="pr-all">${lv.every(t => PF.prOpen === "all") ? "Close all" : "Open all"}</button></div>
+        <button type="button" class="btn ghost" id="pr-all">${PF.prOpen === "all" ? "Close all" : "Open all"}</button></div>
       ${lv.map(lvlList).join("")}
     </div>
     <p class="bs-note">This covers every household${PF.fr ? " in the portfolio" : ""}; the Pipeline tab's switches don't apply here.${lineV ? " In “Stage line” each stage holds all of its own rating, so a household with, say, QA and money in shows in both." : nowV ? " In “Where they are now” no household is counted twice: a household with money in shows on In the door only, and its projected, speculative, QA and QIA amounts show as “+” on that line instead of on their own lines." : ""}${dv ? ` “In the door” is ${esc(cy)} money received so far; Speculative and QA / QIA are pipeline amounts, not projected gifts, so they're only added when switched on.` : ""}${nowV ? " " : " Projected levels place a household in a giving society by its year as projected (money in + projected); the dollars are only what's projected and not yet in. "}${nowV && !lineV ? "" : "A household can be on more than one level (for example Speculative and projected), so the household counts aren't added together."}${anyPlus ? " The Gifts Under $1k line counts toward its level's dollars but not its household count, hence the “+”." : ""}</p>`;
   if (PF.prOpen === "all") box.querySelectorAll("details.pr-grp").forEach(d => d.open = true);
-  box.querySelectorAll("g.pr-lvl").forEach(el => el.onclick = () => {
-    PF.prOpen = PF.prOpen === el.dataset.prk ? "" : el.dataset.prk; renderPipePyr();
-    const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  // Rebuild the report without moving the page: hold its height, keep open lists open, put the scroll back
+  const prRerender = () => {
+    const y = window.scrollY, open = [...box.querySelectorAll("details.pr-grp[open]")].map(d => d.dataset.prg);
+    box.style.minHeight = box.offsetHeight + "px";
+    renderPipePyr();
+    open.forEach(k2 => { const d = box.querySelector(`details[data-prg="${k2}"]`); if (d) d.open = true; });
+    window.scrollTo(0, y);
+    requestAnimationFrame(() => { box.style.minHeight = ""; window.scrollTo(0, y); });
+  };
   box.querySelectorAll("details.pr-grp").forEach(d => d.addEventListener("toggle", () => { if (d.open && PF.prOpen !== "all" && !String(PF.prQ || "").trim()) PF.prOpen = d.dataset.prg; }));
+  // Click a stage: open (or close) its list right where it is. Nothing is rebuilt and the page doesn't scroll.
   box.querySelectorAll("[data-prl]").forEach(b => b.onclick = () => {
-    PF.prOpen = PF.prOpen === b.dataset.prl ? "" : b.dataset.prl; renderPipePyr();
-    const d = box.querySelector(`details[data-prg="${PF.prOpen}"]`); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" });
+    const k = b.dataset.prl, d = box.querySelector(`details[data-prg="${k}"]`);
+    PF.prOpen = PF.prOpen === k ? "" : k;
+    box.querySelectorAll("[data-prl]").forEach(x => x.classList.toggle("sel", x.dataset.prl === PF.prOpen));
+    if (d) d.open = PF.prOpen === k;
   });
   box.querySelectorAll("[data-prsort]").forEach(b => b.onclick = e => {
     e.preventDefault(); const k = b.dataset.prsort, txt = SORTS[k].txt;
     const cur = PF.prSort && PF.prSort.k === k ? PF.prSort.dir : null;
     PF.prSort = cur ? { k, dir: cur === "asc" ? "desc" : "asc" } : { k, dir: txt ? "asc" : "desc" };   // names A→Z first, amounts largest first
-    const open = [...box.querySelectorAll("details.pr-grp[open]")].map(d => d.dataset.prg), y = window.scrollY;
-    renderPipePyr();
-    open.forEach(k2 => { const d = box.querySelector(`details[data-prg="${k2}"]`); if (d) d.open = true; });
-    window.scrollTo(0, y);
+    prRerender();
   });
-  box.querySelectorAll("[data-prcat]").forEach(b => b.onclick = () => { PF.prCat = b.dataset.prcat; PF.prOpen = ""; renderPipePyr(); });
-  box.querySelectorAll("[data-prv]").forEach(b => b.onclick = () => { PF.prView = b.dataset.prv; renderPipePyr(); });
-  box.querySelectorAll("[data-princ]").forEach(c => c.onchange = () => { PF.prInc[c.dataset.princ] = c.checked; renderPipePyr(); });
-  $("pr-all").onclick = () => { PF.prOpen = PF.prOpen === "all" ? "" : "all"; renderPipePyr(); };
-  const qi = $("pr-q"); qi.oninput = () => { PF.prQ = qi.value; const pos = qi.selectionStart; renderPipePyr(); const n = $("pr-q"); n.focus(); n.setSelectionRange(pos, pos); };
+  box.querySelectorAll("[data-prcat]").forEach(b => b.onclick = () => { PF.prCat = b.dataset.prcat; PF.prOpen = ""; prRerender(); });
+  $("pr-all").onclick = () => { const all = PF.prOpen !== "all"; PF.prOpen = all ? "all" : ""; box.querySelectorAll("details.pr-grp").forEach(d => d.open = all); $("pr-all").textContent = all ? "Close all" : "Open all"; };
+  const qi = $("pr-q"); qi.oninput = () => { PF.prQ = qi.value; const pos = qi.selectionStart; prRerender(); const n = $("pr-q"); n.focus({ preventScroll: true }); n.setSelectionRange(pos, pos); };
   box.querySelectorAll("button[data-pri]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.pri]));
 }
 
@@ -6668,6 +6684,9 @@ function ahDraw() {
         <div id="ah-loc-wrap" hidden>${ahF("ah-loc", "Meeting location", ahSel("ah-loc", AH_LOCATIONS))}</div>
         ${ahF("ah-date", "Date of action", `<input type="date" id="ah-date" value="${today}">`)}
       </div>
+      <div class="ah-coming" style="margin-top:12px"><label class="ah-chip"><input type="checkbox" id="ah-closes"> Does this complete an open action?</label>
+        <select id="ah-closes-sel" disabled aria-label="Open action this completes"><option>Coming later: will list the open actions on this constituent's RE record</option></select>
+        <span class="ah-hint" style="margin:0">Coming later. For now, check it and Reporting will find the open action.</span></div>
       <div style="margin-top:12px;max-width:520px"><span class="ah-l">Fundraiser(s)</span>${AH.fundraisers.length
         ? `<div class="ah-ms" id="ah-fr"><button type="button" class="ah-ms-btn" id="ah-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ah-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div>`
         : `<input type="text" id="ah-fr-text" placeholder="Fundraiser name(s)">`}</div>
@@ -6925,6 +6944,7 @@ function ahCollect() {
     gift: { amount: v("ah-gift-amt"), giftType: v("ah-gift-type"), expected: v("ah-gift-when"), directions: v("ah-gift-dir") },
     contact: { address: v("ah-contact-addr"), email: v("ah-contact-email"), phone: v("ah-contact-phone"), directions: v("ah-contact-dir") },
     action: { category: v("ah-cat"), location: v("ah-loc"), date: v("ah-date"), completed: "Yes", fundraisers: frs,
+      completesOpenAction: !!($("ah-closes") && $("ah-closes").checked),   // later: the chosen open action's id
       metWith: v("ah-who"), summary: v("ah-bluf"), notes: v("ah-notes"), nextSteps: v("ah-next") },
     interests: {   // name → "up" (would give) or "down" (won't give)
       up: AH_INTERESTS.filter(x => AH.ints[x] === "up"), down: AH_INTERESTS.filter(x => AH.ints[x] === "down") },
@@ -6971,7 +6991,7 @@ function ahSubmit() {
     body += `\nPROJECTIONS UPDATE${p.year ? " (" + p.year + ")" : ""}\n${p.onProjections ? "" : "Not on the Projections now\n"}`
       + p.changes.map(c => `${c.label}: ${p.onProjections ? money(c.now) : "–"} → ${money(num(c.to))}\n`).join("")
       + line("Why the change / anything else", p.directions); }
-  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}`;
+  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}${d.action.completesOpenAction ? "Completes an open action: Yes (find it on the constituent's record)\n" : ""}`;
   body += `\nBLUF/SUMMARY\n${d.action.summary}\n`;
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
   if (d.action.nextSteps) body += `\nNEXT STEPS\n${d.action.nextSteps}\n`;
@@ -7018,6 +7038,9 @@ const HOME_PLAN = [
   { t: "Open pledges / proposals", d: "My open opportunities and pledges, with the quick flags (e.g. gift came in, proposal still open).", src: "Opportunities data (in the Hub); open pledges need their own source", st: "Partly ready" },
   { t: "My portfolio snapshot", d: "Money in, projected, speculative and QA / QIA for my households, with the Pipeline Report's stage line.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Submit an action", d: "The Action Hub form: log the action, send tracking items to Reporting.", src: "Preview now; a “Hub – Submit Action” flow will send it", st: "Preview" },
+  { t: "Request Invoice / Location List / Donor Profile", d: "Quick request forms that go to Reporting (Donor Profile with a level: L1, L2 or L3; Location List points to the donor map first).", src: "Preview now; will send through the same flow as Submit an action", st: "Preview" },
+  { t: "Does this complete an open action?", d: "In Submit an action: pick which open action on the constituent's record this one completes.", src: "RE actions: needs the same new flow as Upcoming actions", st: "Needs data" },
+  { t: "What is my portfolio worth?", d: "The Pipeline Report's stage line for my own households.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Update Philanthropic Interests", d: "Search a constituent and mark what they would or wouldn't give to, written straight to RE.", src: "Needs a flow that writes interests to RE", st: "Needs data" },
   { t: "Defaults to me", d: "Opens on my own portfolio from my sign-in, with a picker to look at someone else's.", src: "RE sign-in + Fundraiser list (works now as a guess)", st: "Preview" }
 ];
@@ -7051,8 +7074,11 @@ function homeRender() {
       </div>
       <div class="card hm-quick">
         <h2>Quick actions</h2>
-        <button type="button" class="hm-btn" id="hm-pi">Update Philanthropic Interests</button>
-        <p class="hm-muted">Search for a constituent and mark what they would or wouldn't give to. A future project: nothing saves yet.</p>
+        <button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>
+        <button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>
+        <button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>
+        <button type="button" class="hm-btn hm-btn2" id="hm-pi">Update Philanthropic Interests</button>
+        <p class="hm-muted">Previews: these show what each request will send. Nothing is sent or saved yet.</p>
       </div>
     </div>
     <div class="hm-coming">
@@ -7060,6 +7086,10 @@ function homeRender() {
         return `<div class="card hm-soon"><div class="hm-soonhead"><h2>${esc(p.t)}</h2><span class="hm-st hm-st-${p.st.replace(/\s+/g, "").toLowerCase()}">${esc(p.st)}</span></div>
           <p>${esc(p.d)}</p>${t === "Upcoming actions" ? `<div class="hm-sortdemo" aria-hidden="true">Sort by <span>Constituent</span><span>Priority</span><span class="on">Date</span></div>` : ""}
           <div class="hm-ph" aria-hidden="true"><i></i><i></i><i></i></div><p class="hm-src">Coming from: ${esc(p.src)}</p></div>`; }).join("")}
+    </div>
+    <div class="card hm-worth">
+      <div class="card-head"><div><h2>What is my portfolio worth?</h2><div class="sub">${HM.fr ? esc(HM.fr) + "'s households" : "All fundraisers' households"}, from Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating; the running total adds each stage and everything to its right.</div></div></div>
+      ${homeWorth(HM.fr)}
     </div>
     <div class="card">
       <div class="card-head"><div><h2>The plan for Home</h2><div class="sub">What each part will do and where its data comes from.</div></div></div>
@@ -7069,13 +7099,21 @@ function homeRender() {
     </div>`;
   $("hm-fr").onchange = e => { HM.fr = e.target.value; homeRender(); };
   $("hm-pi").onclick = piOpen;
+  box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => rqOpen(b.dataset.rq));
+}
+// Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
+function homeWorth(fr) {
+  const pool = (typeof ROWS !== "undefined" ? ROWS : []).filter(r => String(r.Name ?? "").trim() !== "" && (!fr || String(r.Solicitor || "").trim() === fr));
+  if (!pool.length || typeof KEYS === "undefined" || !KEYS.curYear || typeof prFull !== "function") return `<p class="hm-muted">Shows once the Projections data loads.</p>`;
+  // On Home the stages are plain boxes (nothing to open), so swap the buttons for divs
+  return prLineHtml(prFull(pool), pool, "").replace(/<button type="button" class="prl-col( sel)?" data-prl="[^"]*">/g, '<div class="prl-col">').replace(/<\/button>/g, "</div>");
 }
 
 // Pop-ups (Action Hub, Philanthropic Interests)
 let hmLastFocus = null;
 function hmModalOpen(id) { hmLastFocus = document.activeElement; const m = $(id); m.hidden = false; $("hm-scrim").hidden = false; document.body.classList.add("hm-noscroll"); const f = m.querySelector("input,button,select,textarea"); if (f) f.focus(); }
 function hmModalClose() {
-  ["ah-modal", "pi-modal"].forEach(id => { const m = $(id); if (m) m.hidden = true; });
+  ["ah-modal", "pi-modal", "rq-modal"].forEach(id => { const m = $(id); if (m) m.hidden = true; });
   $("hm-scrim").hidden = true; document.body.classList.remove("hm-noscroll");
   if (hmLastFocus && hmLastFocus.focus) hmLastFocus.focus();
 }
@@ -7222,6 +7260,89 @@ const HUB_SOURCES = {
     panel.appendChild(d);
   });
 })();
+</script>
+
+<script>
+/* ===== Quick requests from Home (preview) =====
+   Request Invoice, Request Location List, Request Donor Profile. Each shows the email it would send to
+   Reporting; nothing is sent yet. Later they go through the same flow as Submit an action. */
+const RQ_TYPES = {
+  invoice: { t: "Request Invoice", needsWho: true },
+  location: { t: "Request Location List", needsWho: false },
+  profile: { t: "Request Donor Profile", needsWho: true }
+};
+const RQ_LEVELS = ["L1", "L2", "L3"];   // donor profile depth
+const RQ = { type: "", pick: null };
+function rqOpen(type) {
+  RQ.type = type; RQ.pick = null;
+  $("rq-modal-t").textContent = RQ_TYPES[type].t;
+  rqDraw(); hmModalOpen("rq-modal"); $("rq-body").scrollTop = 0;
+}
+// Constituent search (same look as the Action Hub)
+function rqSearchHtml() {
+  return `<div class="ah-search"><label class="ah-l" for="rq-q">Constituent</label><input type="text" id="rq-q" autocomplete="off" placeholder="Search by name or constituent ID"><div class="ah-results" id="rq-res" hidden></div></div><div id="rq-picked"></div>`;
+}
+function rqWireSearch() {
+  const q = $("rq-q"), res = $("rq-res");
+  const show = () => { const p = RQ.pick;
+    $("rq-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc(String(p.Name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.Name)}</b><div class="ah-hint" style="margin:0">ID ${esc(String(p.ID || "—"))}${p.Solicitor ? " · " + esc(p.Solicitor) : ""}</div></div><button type="button" class="ah-ghost" style="margin-left:auto;padding:4px 10px" id="rq-unpick">Change</button></div>` : "";
+    const u = $("rq-unpick"); if (u) u.onclick = () => { RQ.pick = null; show(); q.focus(); }; };
+  q.oninput = () => {
+    const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
+    const hits = (typeof ROWS !== "undefined" ? ROWS : []).filter(r => String(r.Name || "").toLowerCase().includes(t) || String(r.ID || "").trim().toLowerCase().startsWith(t)).slice(0, 12);
+    res.innerHTML = hits.length ? hits.map((r, i) => `<button type="button" data-rqh="${i}"><b>${esc(r.Name)}</b> <span class="sub">· ID ${esc(r.ID)}${r.Solicitor ? " · " + esc(r.Solicitor) : ""}</span></button>`).join("")
+      : `<div class="sub" style="padding:9px 12px">No match on the Projections. Name them in Additional Directions.</div>`;
+    res.hidden = false;
+    res.querySelectorAll("[data-rqh]").forEach(b => b.onclick = () => { RQ.pick = hits[+b.dataset.rqh]; res.hidden = true; q.value = ""; show(); });
+  };
+  show();
+}
+function rqDraw() {
+  const t = RQ.type, dir = (lbl, rows) => `<div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">${lbl}</label><textarea id="rq-dir" rows="${rows || 3}"></textarea></div>`;
+  let form = "";
+  if (t === "invoice") form = `${rqSearchHtml()}
+    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-amt", "Amount", ahMoney("rq-amt"))}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
+    ${dir("Additional Directions (who it goes to, what it says, when)")}`;
+  if (t === "location") form = `<div class="rq-tip"><span><b>Did you try looking at this area first?</b> The donor map shows households by state and county, with filters for fundraiser and giving.</span>
+      <button type="button" class="ah-ghost" id="rq-map">Look at donors on the map</button></div>
+    <div class="ah-grid2">${ahF("rq-area", "Area (city, county, ZIP or region)", ahText("rq-area", "e.g. Grand Rapids, or Kent and Ottawa counties"))}${ahF("rq-state", "State", ahText("rq-state", "e.g. MI"))}</div>
+    <div style="margin-top:12px"><span class="ah-l">Include</span><div class="ah-chips" id="rq-inc">${["Current donors", "Lapsed donors", "Prospects (never given)"].map((x, i) => `<label class="ah-chip"><input type="checkbox" value="${esc(x)}"${i < 2 ? " checked" : ""}> ${esc(x)}</label>`).join("")}</div></div>
+    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-min", "Minimum giving (optional)", ahMoney("rq-min"))}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
+    ${dir("What it's for / Additional Directions (trip dates, event, who's going)")}`;
+  if (t === "profile") form = `${rqSearchHtml()}
+    <div style="margin-top:12px"><span class="ah-l">Profile level</span><div class="rq-levels" role="radiogroup" aria-label="Profile level">${RQ_LEVELS.map(l => `<label class="ah-chip"><input type="radio" name="rq-lvl" value="${l}"> ${l}</label>`).join("")}</div></div>
+    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, visit, event)", ahText("rq-for"))}</div>
+    ${dir("Additional Directions")}`;
+  $("rq-body").innerHTML = `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> Send shows the email that would go to Reporting. Nothing is sent yet.</div>
+    ${form}
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="ah-submit" id="rq-go">Send request</button><span class="ah-hint" style="margin:0">Preview only: nothing is sent yet.</span></div>
+    <div class="ah-err" id="rq-err"></div><div id="rq-out"></div>`;
+  if ($("rq-q")) rqWireSearch();
+  const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Portfolio Management › Projection Pipeline › Donors
+    hmModalClose(); PF.view = "ProjPipe"; PF.ppView = "Donors"; selectTab("Portfolios"); pfShowView(); ppShowView(); window.scrollTo(0, 0); };
+  $("rq-go").onclick = rqSend;
+}
+function rqSend() {
+  const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
+  const money2 = x => x ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const p = RQ.pick, who = p ? `${p.Name}${p.ID ? " (" + p.ID + ")" : ""}` : "";
+  const lvl = (document.querySelector('input[name="rq-lvl"]:checked') || {}).value || "";
+  if (RQ_TYPES[t].needsWho && !p && !v("rq-dir")) err.push("Pick a constituent (or name them in Additional Directions).");
+  if (t === "invoice" && !v("rq-dir")) err.push("Add directions for the invoice.");
+  if (t === "location" && !v("rq-area") && !v("rq-state")) err.push("Add the area or state.");
+  if (t === "profile" && !lvl) err.push("Choose the profile level.");
+  $("rq-err").textContent = err.join(" ");
+  if (err.length) { $("rq-out").innerHTML = ""; return; }
+  let body = "";
+  if (who) body += `CONSTITUENT\n${line("Name", p.Name)}${line("Constituent ID", String(p.ID || ""))}${line("Fundraiser on record", p.Solicitor)}\n`;
+  if (t === "invoice") body += `INVOICE REQUEST\n${line("Amount", money2(v("rq-amt")))}${line("Needed by", v("rq-when"))}${line("Additional Directions", v("rq-dir"))}`;
+  if (t === "location") body += `LOCATION LIST REQUEST\n${line("Area", v("rq-area"))}${line("State", v("rq-state"))}${line("Include", [...document.querySelectorAll("#rq-inc input:checked")].map(x => x.value).join(", "))}${line("Minimum giving", money2(v("rq-min")))}${line("Needed by", v("rq-when"))}${line("What it's for / Additional Directions", v("rq-dir"))}`;
+  if (t === "profile") body += `DONOR PROFILE REQUEST\n${line("Profile level", lvl)}${line("Needed by", v("rq-when"))}${line("For", v("rq-for"))}${line("Additional Directions", v("rq-dir"))}`;
+  const subject = `${RQ_TYPES[t].t}${who ? ": " + who : t === "location" ? ": " + [v("rq-area"), v("rq-state")].filter(Boolean).join(", ") : ""}${t === "profile" ? " (" + lvl + ")" : ""}`;
+  const text = `To: ${AH_ROUTES.reporting}\nSubject: ${subject}\n\n${body}`;
+  $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to: <b>${esc(AH_ROUTES.reporting)}</b>.</div><div class="ah-email">${esc(text)}</div>`;
+}
 </script>
 
 </body>
