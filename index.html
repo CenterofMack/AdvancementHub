@@ -922,6 +922,16 @@
   @media (max-width:720px){ .tu-faq dl{grid-template-columns:1fr} .tu-faq dt{border-bottom:0;padding-bottom:0} }
   .mp-plan li{margin:4px 0}
   @media (max-width:720px){ .bar{flex-wrap:wrap;padding:0 16px;gap:8px} main{padding:18px 14px} .hero-figure{font-size:34px} .card{padding:16px} }
+  /* Where these numbers come from (every page) */
+  .src-foot{margin:28px 0 8px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
+  .src-foot > summary{cursor:pointer;font-weight:600;color:#004B5D;width:max-content}
+  .src-foot dl{display:grid;grid-template-columns:minmax(130px,170px) 1fr;gap:6px 18px;margin:12px 0 4px;max-width:1000px}
+  .src-foot dt{font-weight:700;color:var(--ink)}
+  .src-foot dd{margin:0;color:var(--ink)}
+  .src-foot ol{margin:0;padding-left:18px}
+  .src-foot li{margin:1px 0}
+  .src-draft{font-size:12px;font-style:italic;margin:8px 0 0}
+  @media (max-width:720px){ .src-foot dl{grid-template-columns:1fr} }
   /* Home */
   .hm-build{background:#FFF6DD;border:1px solid #E8D59A;border-left:4px solid #C59A3C;border-radius:8px;padding:10px 14px;margin:0 0 16px;font-size:14px;color:#4A3A10}
   .hm-btn{font:inherit;font-weight:700;font-size:14px;color:#fff;background:#006C85;border:0;border-radius:9px;padding:10px 18px;cursor:pointer;box-shadow:0 2px 6px rgba(0,76,93,.18)}
@@ -7110,6 +7120,108 @@ function piShow() {
     if (PI.ints[x] === b.dataset.v) delete PI.ints[x]; else PI.ints[x] = b.dataset.v; piShow();
   });
 }
+</script>
+
+<script>
+/* ===== Where these numbers come from (bottom of every page) =====
+   One map for the whole Hub. Each page gets a collapsible footer built from its entry.
+   DRAFT (Dec 9, 2026): written from memory of how the Hub is wired; double-check each entry.
+   from = the data the page shows; path = how it gets here, step by step; related = how it ties to other pages;
+   access = the HubAccess column that lets someone see it. */
+const HUB_SOURCES = {
+  Home: {
+    from: "Preview page. The portfolio tiles use the same ProjectionsTable as Projections Data.",
+    path: ["Projections workbook › ProjectionsTable", "Hub – Data flow", "Home"],
+    related: "Tiles match Projections Data and Portfolio Management for the same fundraiser. The Submit an action and Update Philanthropic Interests pop-ups don't send or save anything yet.",
+    access: "Everyone who can open the Hub (Submit an action: Edit Permissions (Projections))"
+  },
+  Overview: {
+    from: "The AdvancementHub_Overview table in the Projections workbook (the year marked Main in Projections Settings.xlsx, unless you pick another).",
+    path: ["Money in: RE income query 48665 › Income.csv in Projections Data", "Projected: RE constituent ratings (Source = Projections) › Projections Ratings query",
+      "Power Query (Staging) › Overview tab", "Hub – Data flow"],
+    related: "Same workbook as Projections Data and Portfolio Management, so the totals should match. Strategic Plan 1A/1B use this page's “In the door”.",
+    access: "Projections"
+  },
+  Activity: {
+    from: "Opportunities (asks / proposals) from RE opportunity query 49231, and household gifts from the Projections workbook's Attribution table.",
+    path: ["RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Projections Data", "Hub Opportunities Export script (ties each one to its household, fundraiser and gifts)",
+      "Hub – Opportunities flow"],
+    related: "Same opportunities as Portfolio Management › Opportunities and Strategic Plan section 2. Gifts are the same ones counted in Overview's money in.",
+    access: "Projections"
+  },
+  Households: {
+    from: "ProjectionsTable in the Projections workbook: one row per household.",
+    path: ["Money in: RE income query 48665 › Income.csv", "Names, household key, prospect status: HoH query › HoH.csv", "Fundraiser: Assigned Fundraiser query › Fundraiser.csv",
+      "Projected / Speculative / QA / QIA: RE constituent ratings", "Power Query (Staging) › ProjectionsTable", "Hub – Data flow"],
+    related: "Edits to Notes, Contractor and Contractor Credit go back through Hub – Save Edits (logged in EditLog). Date asked / Date funded come from the Opportunities data.",
+    access: "Projections (editing: Edit Permissions (Projections))"
+  },
+  BoardSlides: {
+    from: "Board Slides: the monthly snapshot (Board Slides YYYY-MM.json) and the Board Slides History workbook. Other Advancement Reports: live gifts (Attribution) and the retention data.",
+    path: ["Projections – Monthly Static Copy / snapshot scripts › Board Slides YYYY-MM.json", "Board Slides History workbook (one row per year)", "Hub – Board Slides flow",
+      "Other Advancement Reports: Hub – Retention flow"],
+    related: "Board Slides are frozen as of the month picked, so they won't match the live pages mid-month. Other Advancement Reports are live.",
+    access: "Board Slides"
+  },
+  Portfolios: {
+    from: "ProjectionsTable (same as Projections Data) plus the Opportunities data. Data Check marks are saved in Hub Data Checks.xlsx.",
+    path: ["Projections workbook › Hub – Data flow", "RE opportunity query 49231 › Hub – Opportunities flow", "Reviewed / OK marks: Hub – Data Checks flow"],
+    related: "Household totals match Projections Data and Overview. The Pipeline Report's Speculative, QA and QIA are the RE ratings on ProjectionsTable.",
+    access: "Projections"
+  },
+  StrategicPlan: {
+    from: "2026: 1A/1B from money in (Overview), 1A-1 from C4 revenue, section 2 from the Opportunities data. 2027: typed from the plan workbook (Draft 1), not linked yet.",
+    path: ["Projections workbook (money in) › Hub – Data", "RE query 49026 › Strategic Plan – Income & Proposals flow › Opportunities.csv", "2027 figures: in the Hub's code (SP_PLAN)"],
+    related: "1A/1B equal the Overview's “In the door”. Section 2 uses the same opportunities as Recent Activity and Portfolio Management.",
+    access: "Strategic Plan"
+  },
+  Retention: {
+    from: "The Hub Retention Export script, run on the Projections workbook.",
+    path: ["Projections workbook (Staging, money in by year)", "Hub Retention Export script", "Hub – Retention flow"],
+    related: "Uses the same households and money in as Projections Data; giving levels are the giving society bands.",
+    access: "Retention"
+  },
+  EWMC: {
+    from: "The 27-EWMC scoreboard workbook (RE campaign 60).",
+    path: ["RE gifts on campaign 60 › 27-EWMC scoreboard workbook", "27-EWMC – Hub Load flow (edits: 27-EWMC – Hub Save)"],
+    related: "Separate from the Projections; EWMC gifts also count in Overview's money in.",
+    access: "EWMC"
+  },
+  Mailing: {
+    from: "Internal: the Internal Mailing Program workbook. External: the External Mailing Program - Live workbook.",
+    path: ["RE income by appeal › mailing program workbooks", "Hub – Mailing Program flow"],
+    related: "Mailing gifts are also in Overview's money in; this page splits them by program and appeal.",
+    access: "Mailing Program"
+  },
+  Tulip: {
+    from: "The Tulip study workbook, with household giving from the Projections workbook's Attribution table.",
+    path: ["Tulip – Scheduled Update flow › study workbook", "Hub – Study Tulip flow"],
+    related: "Household giving matches the Projections households.",
+    access: "Study - Tulip"
+  },
+  Intern: {
+    from: "The 2026 Intern Feasibility Study workbook, with household giving from the Projections workbook's Attribution table.",
+    path: ["2026 Intern Feasibility Study – Scheduled Update flow › study workbook", "Hub – 2026 Intern Feasibility Study flow"],
+    related: "Household giving matches the Projections households.",
+    access: "Study - Intern"
+  }
+};
+(function addSourceFooters() {
+  Object.entries(HUB_SOURCES).forEach(([tab, s]) => {
+    const panel = document.getElementById("panel-" + tab); if (!panel) return;
+    const d = document.createElement("details");
+    d.className = "src-foot";
+    d.innerHTML = `<summary>Where these numbers come from</summary>
+      <dl>
+        <dt>Comes from</dt><dd>${esc(s.from)}</dd>
+        <dt>How it gets here</dt><dd><ol>${s.path.map(p => `<li>${esc(p)}</li>`).join("")}</ol></dd>
+        <dt>How it relates</dt><dd>${esc(s.related)}</dd>
+        <dt>Who can see it</dt><dd>${esc(s.access)} (HubAccess table in Advancement Hub Access.xlsx; every flow checks it)</dd>
+      </dl>
+      <p class="src-draft">Draft source map, December 2026: to be double-checked.</p>`;
+    panel.appendChild(d);
+  });
+})();
 </script>
 
 </body>
