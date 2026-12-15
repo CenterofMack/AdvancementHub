@@ -574,6 +574,10 @@
   .op-dr-list{overflow:auto;padding:4px 18px 18px}
   .op-dr-item{border-bottom:1px solid #EDF0F4;padding:9px 0;font-size:13.5px}
   .op-dr-top{display:flex;justify-content:space-between;gap:10px}.op-dr-meta{font-size:12px;color:var(--muted);margin-top:3px}
+  .am-up{color:#2E6B47;font-weight:600}.am-dn{color:var(--red);font-weight:600}
+  .am-keys{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
+  .am-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  tr.am-pick{cursor:pointer}tr.am-pick:hover td{background:#F2F6FA}
   .op-note{font-size:12.5px;color:var(--muted);margin:10px 0 0;max-width:900px}
   .pp-tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:0 0 18px;flex-wrap:wrap}
   .pp-tabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 18px 9px;cursor:pointer;
@@ -1135,6 +1139,7 @@
       <button type="button" data-pfv="ProjPipe" aria-pressed="false">Projection Pipeline</button>
       <button type="button" data-pfv="Opps" aria-pressed="false">All Opportunities (Asks / Proposals)</button>
       <button type="button" data-pfv="Open" aria-pressed="false">Open Opportunities / Open Pledges</button>
+      <button type="button" data-pfv="Actions" aria-pressed="false">Action Management</button>
     </div>
     <div class="pfv" data-pfv="Portfolios">
       <div class="card" id="pf-summary"></div>
@@ -1186,6 +1191,18 @@
         <div class="card" id="oo-opps"></div>
         <div class="card" id="oo-pledges"></div>
         <div class="card" id="oo-other" hidden></div>
+      </div>
+    </div>
+    <!-- Action Management: RE actions via the "Hub – Action Management" flow (ActionManagement.csv) -->
+    <div class="pfv" data-pfv="Actions" hidden>
+      <div id="am-msg"></div>
+      <div id="am-body" hidden>
+        <div class="card" id="am-bar"></div>
+        <div class="card" id="am-chart"></div>
+        <details class="card op-sec" open><summary><h2>Actions by fundraiser</h2></summary><div id="am-byfr"></div></details>
+        <details class="card op-sec"><summary><h2>Actions by category and type</h2></summary><div id="am-bytype"></div></details>
+        <details class="card op-sec"><summary><h2 id="am-up-h">Upcoming actions</h2></summary><div id="am-up"></div></details>
+        <details class="card op-sec"><summary><h2>Custom fields</h2></summary><div id="am-attr"></div></details>
       </div>
     </div>
   </section>
@@ -5748,6 +5765,273 @@ function ooRender() {
   if ($("oo-only")) $("oo-only").onchange = e => { OO.only = e.target.checked; ooRender(); };
 }
 
+/* ===== Action Management =====
+   RE actions for Portfolio Management › Action Management.
+   Data: the "Action Management – Scheduled Update" flow runs RE action query "Power Automate - Actions"
+   (-698257) nightly and saves Other Reports/Action Management/ActionManagement.csv. The
+   "Hub – Action Management" flow checks the RE sign-in and the Projections column in HubAccess, then sends
+   the CSV as text ({ user, csv }). All clean-up happens here:
+   - Completed means RE's Completed checkbox (not Status).
+   - Left out: Type "Media Interview/Comms Speaking Engagement" (its own report later), Type "2022 Projections",
+     Type or Status "Never Completed", blank Type, and actions with no constituent (all on the RE clean-up list).
+   - Networking events (Type "Networking Event") are counted on their own, not as meetings.
+   - Tulip / study meetings stay in as visits. No C3/C4 filter: C4 actions carry a C4 tag.
+   - An action with two fundraisers counts once for the team and once for each fundraiser. */
+const AM_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/52e8298f61704764be45994034fdbdf8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=AvJGpepkmUmpw-yaQARbSHTHp6Sw6dQ815LXcL2aVew";
+const AM = { rows: [], loaded: false, loading: false, left: { media: 0, junk: 0, noCon: 0 },
+  per: "month", year: String(new Date().getFullYear()), grp: "all", upAll: false };
+// Groups, in the order they show. A category not listed here shows under its own name.
+const AM_GROUPS = [["Meeting", "Meetings (visits)"], ["Networking", "Networking events"], ["Phone Call", "Calls"],
+  ["Email", "Emails"], ["Mailing", "Mailings"], ["Task/Other", "Tasks / other"]];
+const AM_YCOL = ["#A7B0BE", "#8FB3E0", "#006C85"];   // two years back, last year, this year
+const amLabel = g => (AM_GROUPS.find(x => x[0] === g) || [g, g])[1];
+
+// CSV text → rows of fields (handles quotes, commas and line breaks inside quotes)
+function amParseCsv(text) {
+  const out = []; let row = [], f = "", q = false, i = 0;
+  if (text.charCodeAt(0) === 0xFEFF) i = 1;
+  for (const n = text.length; i < n; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(f); f = ""; if (row.length > 1 || row[0] !== "") out.push(row); row = [];
+    } else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+// "1/31/2022 12:00:00 AM" (or 2022-01-31) → "2022-01-31"
+function amIso(s) {
+  s = String(s || "").trim(); if (!s) return "";
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
+}
+function amBuild(csv) {
+  const t = amParseCsv(csv); if (t.length < 2) return null;
+  const h = t[0].map(x => x.trim()), col = n => h.indexOf(n);
+  const ci = { id: col("Action System Record ID"), date: col("Action Date"), done: col("Action Completed"), cat: col("Action Category"),
+    type: col("Action Type"), status: col("Action Status"), loc: col("Action Location"), cid: col("Constituent ID"), name: col("Name") };
+  if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
+  const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
+  const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
+  // Every other "... 1 1 Description" column is a custom field (attribute), grouped by its name
+  const atCols = h.map((x, i) => {
+    if (c4Cols.includes(i) || /^Media/i.test(x)) return null;
+    const m = x.match(/^(.*?)\s+\d+\s+\d+\s+Description$/i); return m ? { i, k: m[1] } : null;
+  }).filter(Boolean);
+  const rows = [], left = { media: 0, junk: 0, noCon: 0 };
+  for (let r = 1; r < t.length; r++) {
+    const v = t[r], g = i => i >= 0 ? String(v[i] ?? "").trim() : "";
+    const type = g(ci.type);
+    if (/^Media Interview\/Comms Speaking Engagement$/i.test(type)) { left.media++; continue; }
+    // "Never Completed" can be the Type or the Status (RE leaves Completed checked on some of those)
+    if (!type || /^(2022 Projections|Never Completed)$/i.test(type) || /^Never Completed$/i.test(g(ci.status))) { left.junk++; continue; }
+    if (!g(ci.cid)) { left.noCon++; continue; }
+    const d = amIso(g(ci.date)); if (!d) { left.junk++; continue; }
+    const cat = g(ci.cat), frsRaw = [...new Set(frCols.map(g).filter(Boolean))];
+    const attr = {};
+    atCols.forEach(a => { const x = g(a.i); if (x) (attr[a.k] = attr[a.k] || []).push(x.replace(/\.0+$/, "")); });
+    rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)),
+      cat, type, grp: /^Networking Event$/i.test(type) ? "Networking" : (cat || "Other"), loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name),
+      frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr });
+  }
+  return { rows, left };
+}
+
+function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
+function amMessage(title, text, retry) {
+  $("am-body").hidden = true;
+  $("am-msg").innerHTML = text === undefined
+    ? `<div class="loading">${esc(title)}</div>`
+    : `<div class="notice${retry ? " err" : ""}"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn" id="am-retry">Try again</button>' : ""}</div>`;
+  if (retry) $("am-retry").onclick = amLoad;
+}
+function amLoad() {
+  AM.loading = true;
+  amMessage("Loading actions…");
+  client.getUserIdentityToken()
+    .then(token => fetch(AM_URL, { method: "POST", body: token }))
+    .then(async res => {
+      let d = null; try { d = await res.json(); } catch (_) {}
+      if (res.status === 404 && d && typeof d.error === "string" && /demo view/i.test(d.error)) { amMessage("Not available in demo view", "Action Management has no made-up data, so it stays hidden while demo view is on.", false); return; }
+      if (res.status === 403) { amMessage("You don't have access to Action Management", `Ask ${OWNER} to add you to the Advancement Hub access list.`, false); return; }
+      if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
+      const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
+      if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
+      AM.rows = b.rows; AM.left = b.left; AM.loaded = true;
+      $("am-msg").innerHTML = ""; $("am-body").hidden = false;
+      amRender();
+    })
+    .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
+    .finally(() => { AM.loading = false; });
+}
+document.addEventListener("hub:reset", () => { AM.rows = []; AM.loaded = false; AM.loading = false; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
+
+// ----- Helpers -----
+const amNowIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const amCurYear = () => String(new Date().getFullYear());
+// The window each year is counted over: the full year, or Jan 1 through today's date when the picked year is this year,
+// so every year is compared over the same stretch.
+function amWin(y) {
+  const md = AM.year === amCurYear() ? amNowIso().slice(5) : "12-31";
+  return [`${y}-01-01`, `${y}-${md}`];
+}
+const amWinLabel = () => AM.year === amCurYear() ? `Jan 1 – ${new Date().toLocaleString("en-US", { month: "short", day: "numeric" })}` : "full year";
+const amFr = () => PF.fr ? opNorm(PF.fr) : "";
+const amMine = r => { const f = amFr(); return !f || r.frs.includes(f); };
+const amGrpOk = r => AM.grp === "all" || r.grp === AM.grp;
+// Completed actions in year y's window, for the fundraiser picked at the top
+function amDone(y, all) {
+  const [a, b] = amWin(y);
+  return AM.rows.filter(r => r.done && r.y === y && r.d >= a && r.d <= b && (all || amMine(r)));
+}
+const amYears = () => { const Y = +AM.year; return [String(Y - 2), String(Y - 1), String(Y)]; };
+function amChg(a, b) {
+  if (!b) return a ? `<span class="am-up">new</span>` : "–";
+  const p = Math.round((a - b) / b * 100);
+  return `<span class="${p > 0 ? "am-up" : p < 0 ? "am-dn" : ""}">${p > 0 ? "+" : ""}${p}%</span>`;
+}
+// Grouped bars: one group per period, one bar per year
+function amBars(cats, series) {
+  const W = 760, H = 250, L = 46, R = 10, T = 16, B = 30, n = cats.length, step = (W - L - R) / n;
+  const bw = Math.min(26, step * 0.8 / series.length);
+  const top = Math.max(1, ...series.flatMap(s => s.v.filter(x => x !== null)));
+  const max = niceMax(top * 1.1), y = v => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5E6878">${Math.round(v).toLocaleString()}</text>`; }
+  cats.forEach((c, i) => {
+    const x0 = L + step * i + (step - bw * series.length) / 2;
+    series.forEach((s, j) => { const v = s.v[i]; if (v === null || v === undefined) return;
+      g += `<rect x="${x0 + j * bw}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - B - y(v))}" fill="${s.color}" rx="2"><title>${esc(s.name)} ${esc(c)}: ${v.toLocaleString()}</title></rect>`; });
+    g += `<text x="${L + step * i + step / 2}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="#5E6878">${esc(c)}</text>`;
+  });
+  const key = series.map(s => `<span class="am-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
+  return `<div class="am-keys">${key}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Completed actions by period">${g}</svg>`;
+}
+
+// ----- Render -----
+function amRender() {
+  if (!AM.loaded) return;
+  const cy = amCurYear(), yrs = amYears(), [y2, y1, y0] = yrs;
+  const minY = Math.min(...AM.rows.map(r => +r.y)), yearOpts = [];
+  for (let y = minY + 2; y <= +cy; y++) yearOpts.push(String(y));
+  if (!yearOpts.includes(AM.year)) AM.year = cy;
+  const seg = (attr, cur, opts) => `<div class="segbtn" role="group">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${cur === v}">${l}</button>`).join("")}</div>`;
+  const grpsHere = [...AM_GROUPS.map(g => g[0]), ...[...new Set(AM.rows.map(r => r.grp))].filter(g => !AM_GROUPS.some(x => x[0] === g)).sort()];
+  const done = { [y2]: amDone(y2), [y1]: amDone(y1), [y0]: amDone(y0) };
+  const cnt = (list, g) => list.filter(r => r.grp === g).length;
+  const who = PF.fr ? esc(PF.fr) : "All fundraisers";
+
+  // --- Filter bar + boxes ---
+  const box = (g, lbl) => { const a = g ? cnt(done[y0], g) : done[y0].length, b = g ? cnt(done[y1], g) : done[y1].length;
+    return `<div class="stat"><div class="k">${lbl}</div><div class="v">${a.toLocaleString()}</div><div class="d">${b.toLocaleString()} in ${y1} · ${amChg(a, b)}</div></div>`; };
+  const today = amNowIso(), open = AM.rows.filter(r => !r.done && amMine(r));
+  const upcoming = open.filter(r => r.d >= today).sort((a, b) => a.d.localeCompare(b.d));
+  const pastDue = open.filter(r => r.d < today && r.y >= y2);
+  const c4n = done[y0].filter(r => r.c4).length;
+  $("am-bar").innerHTML = `<div class="card-head"><div><h2>${who}</h2>
+      <div class="sub">Completed actions, ${esc(amWinLabel())}, each year compared over the same dates. Use the Fundraiser filter at the top to pick one person.</div></div></div>
+    <div class="op-filters">
+      <div class="op-fl"><span>Year</span>${seg("data-amy", AM.year, yearOpts.map(y => [y, y]))}</div>
+      <div class="op-fl"><span>Compare by</span>${seg("data-amp", AM.per, [["month", "Month"], ["quarter", "Quarter"], ["year", "Year"]])}</div>
+      <label class="op-fl"><span>Show</span><select id="am-grp"><option value="all">All actions</option>${grpsHere.map(g => `<option value="${esc(g)}"${AM.grp === g ? " selected" : ""}>${esc(amLabel(g))}</option>`).join("")}</select></label>
+    </div>
+    <div class="pf-stats">
+      ${box("", `All completed, ${y0}`)}${box("Meeting", "Meetings (visits)")}${box("Networking", "Networking events")}${box("Phone Call", "Calls")}${box("Email", "Emails")}
+      <div class="stat"><div class="k">Upcoming (not completed)</div><div class="v">${upcoming.length.toLocaleString()}</div><div class="d">${pastDue.length.toLocaleString()} past due since ${y2}</div></div>
+    </div>
+    <p class="op-note">${c4n ? `${c4n.toLocaleString()} of the ${y0} actions are tagged C4. ` : ""}Completed = RE's Completed checkbox. Networking events are counted on their own, not as meetings. Study (Tulip) meetings count as visits.
+      Left out (to clean up in RE): ${AM.left.media.toLocaleString()} media / speaking actions (their own report is coming), ${AM.left.junk.toLocaleString()} with a blank or “2022 Projections” type, or marked “Never Completed” (as the type or the status), and ${AM.left.noCon.toLocaleString()} with no constituent.</p>`;
+
+  // --- Chart ---
+  const pick = list => list.filter(amGrpOk);
+  let cats, series;
+  if (AM.per === "year") {
+    cats = [AM.grp === "all" ? "All actions" : amLabel(AM.grp)];
+    series = yrs.map((y, j) => ({ name: y, color: AM_YCOL[j], v: [pick(done[y]).length] }));
+  } else {
+    const per = AM.per === "month" ? 12 : 4, idx = r => AM.per === "month" ? r.m - 1 : Math.floor((r.m - 1) / 3);
+    cats = AM.per === "month" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] : ["Q1", "Q2", "Q3", "Q4"];
+    // Each bar is the whole month or quarter, except this year, which stops at today
+    const lastIdx = AM.year === cy ? (AM.per === "month" ? new Date().getMonth() : Math.floor(new Date().getMonth() / 3)) : per - 1;
+    series = yrs.map((y, j) => {
+      const v = Array(per).fill(0);
+      AM.rows.forEach(r => { if (r.done && r.y === y && amMine(r) && amGrpOk(r)) v[idx(r)]++; });
+      return { name: y, color: AM_YCOL[j], v: y === AM.year ? v.map((x, i) => i > lastIdx ? null : x) : v };
+    });
+  }
+  $("am-chart").innerHTML = `<div class="card-head"><div><h2>${esc(AM.grp === "all" ? "Completed actions" : amLabel(AM.grp))} by ${AM.per}, ${y2}–${y0}</h2>
+      <div class="sub">${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s${AM.year === cy ? `; ${y0} stops at today, so its last bar is only part of the ${AM.per}` : ""}.`} Hover a bar for its number.</div></div></div>
+    <div class="chart" style="max-width:800px">${amBars(cats, series)}</div>`;
+
+  // --- By fundraiser (always the whole team; click a row to pick that fundraiser) ---
+  const frMap = new Map();
+  const add = (y, r) => { const names = r.frsRaw.length ? r.frsRaw : ["No fundraiser"];
+    names.forEach(n => { const k = n === "No fundraiser" ? "~" : opNorm(n);
+      if (!frMap.has(k)) frMap.set(k, { name: n, g: {}, cur: 0, prev: 0 });
+      const e = frMap.get(k); if (y === y0) { e.cur++; e.g[r.grp] = (e.g[r.grp] || 0) + 1; } else e.prev++; }); };
+  amDone(y0, true).forEach(r => add(y0, r)); amDone(y1, true).forEach(r => add(y1, r));
+  const frRows = [...frMap.entries()].sort((a, b) => b[1].cur - a[1].cur || a[1].name.localeCompare(b[1].name));
+  const pfOpts = [...$("pf-fr").options].map(o => o.value).filter(Boolean);
+  const sel = amFr();
+  $("am-byfr").innerHTML = `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Fundraiser</th>
+      ${grpsHere.map(g => `<th>${esc(amLabel(g))}</th>`).join("")}<th class="hl">Total ${y0}</th><th>${y1}</th><th>Change</th></tr></thead><tbody>
+      ${frRows.map(([k, e]) => { const opt = pfOpts.find(o => opNorm(o) === k);
+        return `<tr${opt ? ` class="pick am-pick" data-amfr="${esc(opt)}" title="Show ${esc(opt)} only"` : ""}${k === sel ? ' style="font-weight:600"' : ""}><td class="txt">${esc(e.name)}</td>
+        ${grpsHere.map(g => `<td${e.g[g] ? "" : ' class="dim"'}>${(e.g[g] || 0).toLocaleString()}</td>`).join("")}<td class="hl">${e.cur.toLocaleString()}</td><td>${e.prev.toLocaleString()}</td><td>${amChg(e.cur, e.prev)}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    <p class="op-note">${esc(amWinLabel())} for each year. An action with two fundraisers counts for both here, so the rows add up to more than the team total. ${PF.fr ? "" : "Click a fundraiser (one on the top filter) to show just their numbers."}</p>`;
+
+  // --- By type ---
+  const tMap = new Map();
+  yrs.forEach(y => done[y].forEach(r => { const k = r.grp + "|" + r.type;
+    if (!tMap.has(k)) tMap.set(k, { grp: r.grp, type: r.type, v: {} }); const e = tMap.get(k); e.v[y] = (e.v[y] || 0) + 1; }));
+  const tRows = [...tMap.values()].sort((a, b) => grpsHere.indexOf(a.grp) - grpsHere.indexOf(b.grp) || (b.v[y0] || 0) - (a.v[y0] || 0));
+  $("am-bytype").innerHTML = `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Group</th><th class="txt">Category / type</th>
+      <th>${y2}</th><th>${y1}</th><th class="hl">${y0}</th><th>Change vs ${y1}</th></tr></thead><tbody>
+      ${tRows.map(e => `<tr><td class="txt">${esc(amLabel(e.grp))}</td><td class="txt">${esc(e.type)}</td><td>${(e.v[y2] || 0).toLocaleString()}</td><td>${(e.v[y1] || 0).toLocaleString()}</td>
+        <td class="hl">${(e.v[y0] || 0).toLocaleString()}</td><td>${amChg(e.v[y0] || 0, e.v[y1] || 0)}</td></tr>`).join("")}
+    </tbody></table></div><p class="op-note">${esc(PF.fr || "All fundraisers")}, ${esc(amWinLabel())} for each year.</p>`;
+
+  // --- Upcoming ---
+  const showUp = AM.upAll ? upcoming : upcoming.slice(0, 50);
+  $("am-up").innerHTML = upcoming.length ? `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Category</th><th class="txt">Type</th><th class="txt">Fundraiser(s)</th></tr></thead><tbody>
+      ${showUp.map(r => `<tr><td class="txt">${esc(opDate(r.d))}</td><td class="txt">${esc(r.name)} <span class="dim">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td><td class="txt">${esc(r.cat)}</td><td class="txt">${esc(r.type)}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`).join("")}
+    </tbody></table></div>${upcoming.length > 50 ? `<p><button type="button" class="btn" id="am-upmore">${AM.upAll ? "Show the first 50" : `Show all ${upcoming.length.toLocaleString()}`}</button></p>` : ""}`
+    : `<p class="sub">No upcoming actions${PF.fr ? " for " + esc(PF.fr) : ""}.</p>`;
+  $("am-up-h").textContent = `Upcoming actions (${upcoming.length.toLocaleString()})`;
+
+  // --- Custom fields (attributes) ---
+  const aMap = new Map();
+  [y1, y0].forEach(y => done[y].forEach(r => {
+    const vals = Object.entries(r.attr).flatMap(([k, vs]) => vs.map(v => [k, v]));
+    if (r.c4) vals.push(["C4 tag (Organization Action Regarding)", r.c4]);
+    vals.forEach(([k, v]) => { const key = k + "|" + v; if (!aMap.has(key)) aMap.set(key, { k, v, n: {} }); const e = aMap.get(key); e.n[y] = (e.n[y] || 0) + 1; });
+  }));
+  const aRows = [...aMap.values()].sort((a, b) => a.k.localeCompare(b.k) || (b.n[y0] || 0) - (a.n[y0] || 0));
+  $("am-attr").innerHTML = aRows.length ? `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Custom field</th><th class="txt">Value</th><th>${y1}</th><th class="hl">${y0}</th></tr></thead><tbody>
+      ${aRows.map(e => `<tr><td class="txt">${esc(e.k)}</td><td class="txt">${esc(e.v)}</td><td>${(e.n[y1] || 0).toLocaleString()}</td><td class="hl">${(e.n[y0] || 0).toLocaleString()}</td></tr>`).join("")}
+    </tbody></table></div><p class="op-note">Completed actions only, ${esc(amWinLabel())}. Meeting at SPN may become a sub-count of Networking events later.</p>`
+    : `<p class="sub">No custom fields filled in for these actions.</p>`;
+}
+// One click handler for the whole tab
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-amfr], #am-upmore"); if (!b) return;
+  if (b.dataset.amy) AM.year = b.dataset.amy;
+  else if (b.dataset.amp) AM.per = b.dataset.amp;
+  else if (b.dataset.amfr !== undefined) { PF.fr = PF.fr === b.dataset.amfr ? "" : b.dataset.amfr; $("pf-fr").value = PF.fr; renderPortfolios(); return; }
+  else if (b.id === "am-upmore") AM.upAll = !AM.upAll;
+  amRender();
+});
+document.addEventListener("change", e => { if (e.target && e.target.id === "am-grp") { AM.grp = e.target.value; amRender(); } });
+
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
 function pfShowView() {
@@ -5756,6 +6040,7 @@ function pfShowView() {
     else el.hidden = el.dataset.pfv !== PF.view;
   });
   if (PF.view === "Opps" || PF.view === "Open") opEnsure();
+  if (PF.view === "Actions") amEnsure();
 }
 document.querySelectorAll("button[data-pfv]").forEach(b => b.addEventListener("click", () => { PF.view = b.dataset.pfv; pfShowView(); }));
 // One or two sentences under the tabs saying who's in the view
@@ -7202,8 +7487,9 @@ const HUB_SOURCES = {
     access: "Board Slides"
   },
   Portfolios: {
-    from: "ProjectionsTable (same as Projections Data) plus the Opportunities data. Data Check marks are saved in Hub Data Checks.xlsx.",
-    path: ["Projections workbook › Hub – Data flow", "RE opportunity query 49231 › Hub – Opportunities flow", "Reviewed / OK marks: Hub – Data Checks flow"],
+    from: "ProjectionsTable (same as Projections Data) plus the Opportunities data. Data Check marks are saved in Hub Data Checks.xlsx. Action Management: RE actions (ActionManagement.csv).",
+    path: ["Projections workbook › Hub – Data flow", "RE opportunity query 49231 › Hub – Opportunities flow", "Reviewed / OK marks: Hub – Data Checks flow",
+      "Action Management: RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Other Reports/Action Management/ActionManagement.csv › Hub – Action Management flow"],
     related: "Household totals match Projections Data and Overview. The Pipeline Report's Speculative, QA and QIA are the RE ratings on ProjectionsTable.",
     access: "Projections"
   },
