@@ -5281,6 +5281,7 @@ function opLoad() {
       OP.err = "";
       opRender(); spRender(); raRender(); opAddAskCols();
       if (typeof ahOppRender === "function") ahOppRender();   // Action Hub › open proposal dropdown
+      if (typeof homeRecentRender === "function") { homeRecentRender(); homeOpenRender(); }   // Home cards
       if (!CHK.loaded) chkLoad();
     })
     .catch(() => opMessage("Opportunities didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
@@ -6082,6 +6083,7 @@ function amLoad() {
       if (typeof homeUpRender === "function") homeUpRender();
       if (typeof raActRender === "function" && RA.view === "Actions") raActRender();
       if (typeof spRender === "function") spRender();
+      if (typeof homeRecentRender === "function") homeRecentRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
@@ -7676,9 +7678,9 @@ function homeGuessFr(list) {
 }
 // What Home will show, and where each part comes from
 const HOME_PLAN = [
-  { t: "My recent activity", d: "Gifts and opportunities (asks / proposals) on my households in the past 30 days.", src: "Recent Activity data (already in the Hub)", st: "Data ready" },
+  { t: "My recent activity", d: "Gifts, proposals and completed actions for my portfolio in the past 30 days.", src: "Recent Activity data and RE actions", st: "Live" },
   { t: "Upcoming actions", d: "My open RE actions: upcoming, overdue or all open, sortable by any column, with notes when the RE query sends them.", src: "RE actions (Action Management data, via Hub – Action Management)", st: "Data ready" },
-  { t: "Open pledges / proposals", d: "My open opportunities and pledges, with the quick flags (e.g. gift came in, proposal still open).", src: "Opportunities data (in the Hub); open pledges need their own source", st: "Partly ready" },
+  { t: "Open pledges / proposals", d: "My open opportunities (live, with the quick flags) and pledges.", src: "Opportunities data (in the Hub); open pledges need their own source", st: "Partly ready" },
   { t: "My portfolio snapshot", d: "Money in, projected, speculative and QA / QIA for my households, with the Pipeline Report's stage line.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Submit an action", d: "The Action Hub form: log the action, send tracking items to Reporting.", src: "Preview now; a “Hub – Submit Action” flow will send it", st: "Preview" },
   { t: "Request Invoice / Location List / Donor Profile", d: "Quick request forms that go to Reporting (Donor Profile with a level: L1, L2 or L3; Location List points to the donor map first).", src: "Preview now; will send through the same flow as Submit an action", st: "Preview" },
@@ -7725,12 +7727,8 @@ function homeRender() {
       </div>
     </div>
     <div class="card" id="hm-up"></div>
-    <div class="hm-coming">
-      ${["My recent activity", "Open pledges / proposals"].map(t => { const p = HOME_PLAN.find(x => x.t === t);
-        return `<div class="card hm-soon"><div class="hm-soonhead"><h2>${esc(p.t)}</h2><span class="hm-st hm-st-${p.st.replace(/\s+/g, "").toLowerCase()}">${esc(p.st)}</span></div>
-          <p>${esc(p.d)}</p>${t === "Upcoming actions" ? `<div class="hm-sortdemo" aria-hidden="true">Sort by <span>Constituent</span><span>Priority</span><span class="on">Date</span></div>` : ""}
-          <div class="hm-ph" aria-hidden="true"><i></i><i></i><i></i></div><p class="hm-src">Coming from: ${esc(p.src)}</p></div>`; }).join("")}
-    </div>
+    <div class="card" id="hm-recent"></div>
+    <div class="card" id="hm-open"></div>
     <div class="card hm-worth">
       <div class="card-head"><div><h2>What is my portfolio worth?</h2><div class="sub">${HM.fr ? esc(HM.fr) + "'s households" : "All fundraisers' households"}, from Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating; the running total adds each stage and everything to its right.</div></div></div>
       ${homeWorth(HM.fr)}
@@ -7744,7 +7742,7 @@ function homeRender() {
   $("hm-fr").onchange = e => { HM.fr = e.target.value; homeRender(); };
   $("hm-pi").onclick = piOpen;
   if ($("hm-act")) $("hm-act").onclick = ahOpen;
-  homeUpRender();
+  homeUpRender(); homeRecentRender(); homeOpenRender();
   box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => rqOpen(b.dataset.rq));
 }
 // ----- Upcoming actions (open RE actions from the Action Management data) -----
@@ -7791,6 +7789,75 @@ function homeUpRender() {
     const k = h.dataset.hmsort; HMUP.sortD = HMUP.sortK === k ? -HMUP.sortD : 1; HMUP.sortK = k; homeUpRender(); });
   if ($("hm-up-more")) $("hm-up-more").onclick = () => { HMUP.n += 25; homeUpRender(); };
   if ($("hm-up-all")) $("hm-up-all").onclick = () => { HMUP.n = list.length; homeUpRender(); };
+}
+// ----- Home: My recent activity (last 30 days) and Open proposals, for the fundraiser picked at the top -----
+// Fundraiser match: opportunities assigned to them or listing them; gifts on households assigned to them; actions listing them.
+const HMR = { kind: "all" }, HMO = { st: "" };
+const hmFrMatch = (name, fr) => !fr || opNorm(name || "") === opNorm(fr);
+function homeRecentRender() {
+  const box = $("hm-recent"); if (!box) return;
+  if (!allowed("Projections")) { box.hidden = true; return; }
+  box.hidden = false;
+  const fr = HM.fr || "", who = fr ? esc(fr) + "'s" : "Everyone's";
+  const head = sub => `<div class="card-head"><div><h2>My recent activity</h2><div class="sub">${sub}</div></div>`;
+  if (!OP.loaded && !OP.loading && !OP.err && typeof client !== "undefined" && client) opLoad();
+  if (!AM.loaded && !AM.loading && !AM.err && typeof client !== "undefined" && client) amLoad();
+  if (!OP.loaded && !AM.loaded) { box.innerHTML = head(`${who} gifts, proposals and actions in the last ${RA_DAYS} days.`) + `</div><div class="loading" style="padding:16px 0">Loading recent activity…</div>`; return; }
+  const from = new Date(Date.now() - RA_DAYS * 864e5).toISOString().slice(0, 10), today = amNowIso();
+  const ev = [];
+  if (OP.loaded) {
+    (OP.gifts || []).filter(gf => gf.date >= from && hmFrMatch(gf.fundraiser, fr)).forEach(gf =>
+      ev.push({ d: gf.date, k: "gift", what: "Gift", who: gf.householdName || gf.household, sys: gf.sys, detail: money(gf.amount) + (gf.fund ? " · " + gf.fund : ""), fr: gf.fundraiser || "" }));
+    OP.rows.filter(o => !fr || hmFrMatch(o.assigned, fr) || o.fundraisers.some(n => hmFrMatch(n, fr))).forEach(o => {
+      const add = (d, what, amt) => ev.push({ d: d.slice(0, 10), k: "prop", what, who: o.householdName || o.name, sys: o.constituentSys, detail: o.name + (amt ? " · " + money(amt) : ""), fr: o.fundraisers.join(", ") || o.assigned || "" });
+      if (o.askDate && o.group !== "Identification" && o.askDate.slice(0, 10) >= from) add(o.askDate, "Asked", o.ask);
+      if (o.funded > 0 && o.fundedDate && o.fundedDate.slice(0, 10) >= from) add(o.fundedDate, o.group === "Committed" ? "Committed" : "Funded", o.funded);
+      if (!o.askDate && o.added && o.added.slice(0, 10) >= from) add(o.added, "Added, not asked yet", o.ask > 1 ? o.ask : 0);
+    });
+  }
+  if (AM.loaded) AM.rows.filter(r => r.done && r.d >= from && r.d <= today && amMine(r, fr ? opNorm(fr) : "")).forEach(r =>
+    ev.push({ d: r.d, k: "act", what: r.first ? "First visit" : r.cat === "Meeting" && !r.net ? "Meeting" : r.cat === "Phone Call" ? "Call" : r.cat, who: r.name, sys: amSid(r), detail: r.type + (r.loc ? " · " + r.loc : ""), fr: r.frsRaw.join(", "), id: r.id }));
+  ev.sort((a, b) => b.d.localeCompare(a.d) || a.who.localeCompare(b.who));
+  const n = k => ev.filter(e => e.k === k).length;
+  const shown = HMR.kind === "all" ? ev : ev.filter(e => e.k === HMR.kind);
+  const kb = (k, l, c) => `<button type="button" data-hmr="${k}" aria-pressed="${HMR.kind === k}">${l} <small>${c}</small></button>`;
+  const pill = e => `<span class="op-pill ${e.k === "gift" ? "op-Funded" : e.k === "prop" ? "op-Open" : "op-Identification"}">${esc(e.what)}</span>`;
+  const nm = e => e.sys ? `<a href="${esc(RECORD_URL(e.sys))}" target="_blank" rel="noopener">${esc(e.who)}</a>` : esc(e.who);
+  box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days, newest first. Click an action for its details and notes.`) +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${kb("all", "All", ev.length)}${kb("gift", "Gifts", n("gift"))}${kb("prop", "Proposals", n("prop"))}${kb("act", "Actions", n("act"))}</div></div></div>` +
+    (shown.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">What</th><th class="txt">Household / constituent</th><th class="txt">Details</th>${fr ? "" : '<th class="txt">Fundraiser(s)</th>'}</tr></thead><tbody>
+      ${shown.map(e => `<tr${e.id ? ` class="am-act" data-amact="${esc(e.id)}" tabindex="0" title="Click for the details and notes"` : ""}><td class="txt">${esc(opDate(e.d))}</td><td class="txt">${pill(e)}</td><td class="txt">${nm(e)}</td><td class="txt">${esc(e.detail)}</td>${fr ? "" : `<td class="txt">${esc(e.fr || "–")}</td>`}</tr>`).join("")}
+    </tbody></table></div>` : `<p class="hm-muted">Nothing in the last ${RA_DAYS} days.</p>`) +
+    `<p class="hm-src">Gifts and proposals: the same data as Recent Activity${OP.loaded ? "" : " (still loading)"}. Actions: RE actions${AM.loaded ? "" : " (still loading)"}. Gifts follow the household's assigned fundraiser; proposals and actions count when the fundraiser is assigned or listed.</p>`;
+  box.querySelectorAll("[data-hmr]").forEach(b => b.onclick = () => { HMR.kind = b.dataset.hmr; homeRecentRender(); });
+}
+function homeOpenRender() {
+  const box = $("hm-open"); if (!box) return;
+  if (!allowed("Projections")) { box.hidden = true; return; }
+  box.hidden = false;
+  const fr = HM.fr || "", who = fr ? esc(fr) + "'s" : "Everyone's";
+  const head = sub => `<div class="card-head"><div><h2>Open proposals</h2><div class="sub">${sub}</div></div>`;
+  if (!OP.loaded) {
+    if (!OP.loading && !OP.err && typeof client !== "undefined" && client) opLoad();
+    box.innerHTML = head(`${who} open opportunities.`) + `</div>` + (OP.err ? `<p class="hm-muted">${esc(OP.err)}.</p>` : `<div class="loading" style="padding:16px 0">Loading opportunities…</div>`);
+    return;
+  }
+  const mine = o => !fr || hmFrMatch(o.assigned, fr) || o.fundraisers.some(n => hmFrMatch(n, fr));
+  const pool = OP.rows.filter(o => (o.group === "Open" || o.group === "Identification") && mine(o));
+  const list = pool.filter(o => !HMO.st || o.group === HMO.st).sort((a, b) => (ooDays(b) || 0) - (ooDays(a) || 0));
+  const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification"), flagged = pool.filter(opNeeds).length;
+  const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l} <small>${c}</small></button>`;
+  box.innerHTML = head(`${who} opportunities still open, longest open first.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("", "All open", pool.length)}${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Days open</th><th class="txt">Fundraisers</th></tr></thead><tbody>
+      ${list.map(o => `<tr><td class="txt">${o.constituentSys ? `<a href="${esc(RECORD_URL(o.constituentSys))}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+        <td class="txt">${esc(o.name)}${opNeeds(o) ? ` <span class="op-flag">${esc(o.flag)}</span>` : ""}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
+        <td><span class="op-pill op-${o.group}">${o.group === "Identification" ? "Not asked yet" : "Asked"}</span></td>
+        <td>${o.askDate ? opDate(o.askDate) : "–"}</td><td>${o.ask > 1 ? money(o.ask) : "–"}</td><td>${ooDays(o) === null ? "–" : ooDays(o).toLocaleString()}</td>
+        <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hm-muted">No open opportunities.</p>`) +
+    `<p class="hm-src">From the Opportunities data, the same as Portfolio Management › Open Opportunities. Flags are the same data checks shown there (for example, a gift came in while the proposal is still open).</p>`;
+  box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
 function homeWorth(fr) {
