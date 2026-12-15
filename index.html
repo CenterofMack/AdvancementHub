@@ -1583,6 +1583,10 @@ const OWNER = "Chris Smith";
 const ENV_ID = "p-6dq4GyJXXEarYflLLsQhUA";
 const APPEAL_URL = id => `https://host.nxt.blackbaud.com/cfa/appeals/${encodeURIComponent(id)}?envid=${ENV_ID}&appeal-active-tab=overview`;
 const RECORD_URL = id => `https://host.nxt.blackbaud.com/constituent/records/${encodeURIComponent(id)}?envid=${ENV_ID}&svcid=renxt`;
+// An action's own record page in RE (Action System Record ID)
+const ACTION_URL = id => `https://host.nxt.blackbaud.com/constituent-actions/records/${encodeURIComponent(id)}?envid=${ENV_ID}&svcid=renxt`;
+// The action's type, linked to its RE action record when the ID is there
+const amActLink = (r, text) => r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_top" title="Open this action in Raiser's Edge">${text}</a>` : text;
 const PAGE = 100;
 const CONF = "MCPP - Confidential";
 
@@ -5310,24 +5314,34 @@ function opGoalsHtml(gy, gAsks, share, inPortfolio) {
     <p class="op-note">2A counts every ask under $10M, MCA asks included (as RE's amount chart does), leaving out Reason "C4 Gift." 2A-1, 2A-2 and 2B count C3 proposals; 2D counts C4 / MCA asks.${inPortfolio ? " The Entity switch doesn't change these." : ""} First-time = Instrument "Yes"; re-engaged = Instrument "Re-Engaged"; C4 = Instrument "N/A - C4 Ask" or Reason "C4 Gift"; increased asks = gift type "Increased Ask / Previous Giving."${share ? " With fundraisers checked, these are their share, not the team's total." : ""}</p>`;
 }
 /* ===== Strategic Plan tab =====
-   Sections 1 and 2, one table each. Sections 3 and 4 aren't automated, so they're left off (they stay in the plan workbook). Goals marked "live" are worked out from Hub data:
+   Sections 1, 2 and 3, one table each. Section 4 isn't automated, so it's left off (it stays in the plan workbook). Goals marked "live" are worked out from Hub data:
      in   = money received, all entities (the Overview's "Money in", from the Projections data)
      op:X = Goal 2 opportunity counts, from OP_GOALS (the same numbers as Portfolio Management)
+     act:X = Goal 3 visits, from RE actions (the Action Management data; see spActCount)
    Everything else, and any live goal whose data didn't load (e.g. no Projections access), shows the
    plan workbook's own figures from SP_PLAN. Update SP_PLAN when a new version of the workbook comes in.
    2027 is listed in the dropdown but greyed out until its plan is set. */
 const SP_PLAN = {
-  "2026": { updated: "2026-11-12", due: "2026-12-31", sections: [
+  "2026": { updated: "2026-12-08", due: "2026-12-31", sections: [
     { n: "1", title: "Raise sufficient funds to fully carry out MCPP mission", goals: [
-      { id: "1A", pri: "A", who: "Walker", live: "in", target: 13e6, text: "Raise $13M to meet 2026 MCPP budget", plan: "Raise $13M to meet 2026 MCPP budget - Raised YTD $8.2M", prog: 0.63 },
+      { id: "1A", pri: "A", who: "Walker", live: "in", target: 13e6, text: "Raise $13M to meet 2026 MCPP budget", plan: "Raise $13M to meet 2026 MCPP budget - Raised YTD $10.1M", prog: 0.78 },
       { id: "1A-1", pri: "A", who: "Cobb", live: "c4", target: 1.5e6, text: "Of that $13M, $1.5M be unrestricted funds for Mackinac Center Action", plan: "Of that $13M, $1.5M be unrestricted funds for Mackinac Center Action - Raised YTD $46K", prog: 0.03 },
-      { id: "1B", pri: "B", who: "Walker", live: "in", target: 20e6, text: "Raise $20M to meet 2026 vision (stretch goal)", plan: "Raise $20M to meet 2026 vision (stretch goal) - Raised YTD $8.2M", prog: 0.41 }] },
+      { id: "1B", pri: "B", who: "Walker", live: "in", target: 20e6, text: "Raise $20M to meet 2026 vision (stretch goal)", plan: "Raise $20M to meet 2026 vision (stretch goal) - Raised YTD $10.1M", prog: 0.5 }] },
     { n: "2", title: "Increase Major Gift Opportunities", goals: [
-      { id: "2A", pri: "A", who: "Team", live: "op:2A", text: "Ask for a total of $40M+ in grants and proposals, with individual asks below $10M", plan: "Ask for a total of $40M+ in grants and proposals, with individual asks below $10M. Asked YTD $14.9M", prog: 0.37 },
+      { id: "2A", pri: "A", who: "Team", live: "op:2A", text: "Ask for a total of $40M+ in grants and proposals, with individual asks below $10M", plan: "Ask for a total of $40M+ in grants and proposals, with individual asks below $10M. Asked YTD $21.9M", prog: 0.55 },
       { id: "2A-1", pri: "A", who: "Team", live: "op:2A-1", text: "Growth from Existing Donors: Of these proposals, 50 should represent increased asks compared to the previous year’s giving", plan: "Growth from Existing Donors: Of these proposals, 50 should represent increased asks compared to the previous year’s giving. YTD - 22", prog: 0.44, note: "Smith Notes: At least $5k increase" },
-      { id: "2A-2", pri: "B", who: "Posthumus / Irrer", live: "op:2A-2", text: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above", plan: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above. YTD - 1", prog: 0.1 },
-      { id: "2B", pri: "A", who: "Posthumus/Fundraisers", live: "op:2B", text: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years", plan: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years. YTD - 50", prog: 0.63 },
-      { id: "2D", pri: "A", who: "Cobb", live: "op:2D", text: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities", plan: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities. YTD - $800K", prog: 0.27 }] }
+      { id: "2A-2", pri: "B", who: "Posthumus / Irrer", live: "op:2A-2", text: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above", plan: "High-Impact Opportunities: Ask for an additional seven grants or proposals of $10M or more, not included in the $40M total above. YTD - 1", prog: 0.14 },
+      { id: "2B", pri: "A", who: "Posthumus/Fundraisers", live: "op:2B", text: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years", plan: "First-Time or Reengaged Donors: Ask for 80 grants or proposals from first-time donors or those who have not given in at least two years. YTD - 51", prog: 0.64 },
+      { id: "2D", pri: "A", who: "Cobb", live: "op:2D", text: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities", plan: "Unrestricted Funds for MCA: Ask for $3M to support MCA funding priorities. YTD - $800K", prog: 0.27 }] },
+    // 3A / 3B are live from RE actions (the Action Management data), counted the way the plan workbook counts them:
+    //   3A visits = completed actions in category Meeting, leaving out Type "Networking Event" (study meetings count)
+    //   3B first-time visits = completed actions of Type "First Visit" (Study/First Visit isn't counted here)
+    // 3C and 3D aren't in RE actions, so they show the workbook's figures.
+    { n: "3", title: "Deepen Donor and Prospect Engagement", goals: [
+      { id: "3A", pri: "A", who: "Team", live: "act:3A", target: 550, text: "Conduct 550 total visits", plan: "Conduct 550 total visits - YTD 432", prog: 0.79 },
+      { id: "3B", pri: "A", who: "Fundraisers", live: "act:3B", target: 132, text: "24% of total visits (132) to be first-time visits", plan: "24% of total visits (132) to be first-time visits - YTD 74", prog: 0.56 },
+      { id: "3C", pri: "A", who: "Irrer", target: 15, kind: "count", plan: "Conduct 15 visits with natural partners or donor-provided leads - YTD 5 (Marcus) (Craig Snider Foundation) (Tina Snider Foundation) (Kalshi) (Zach Musso)", prog: 0.33 },
+      { id: "3D", pri: "A", who: "Fundraisers", target: 30, kind: "count", plan: "Make 30 asks to join Legacy Society - YTD 2", prog: 0.07 }] }
   ] },
   // 2027: figures from the plan workbook only (2027 Strategic Plan - Draft 1, Dec 7, 2026). Nothing is linked to live data yet.
   // target + kind ("money" or "count") fill the Target column; leave target off where the plan hasn't set a number.
@@ -5370,7 +5384,17 @@ function spC4In() {
   return r ? num(r.value) : null;
 }
 // A live goal's current value, or null when its data isn't loaded
+// Goal 3 visits from RE actions: completed, dated this plan year up to today
+function spActCount(id, gy) {
+  const today = amNowIso();
+  const done = AM.rows.filter(r => r.done && r.y === gy && r.d <= today && r.cat === "Meeting" && !r.net);
+  return id === "3A" ? done.length : done.filter(r => /^First Visit$/i.test(r.type)).length;
+}
 function spLive(gl, gy) {
+  if (/^act:/.test(gl.live || "")) {
+    if (!AM.loaded) { if (!AM.loading && !AM.err && typeof client !== "undefined" && client) amLoad(); return null; }
+    return { v: spActCount(gl.live.slice(4), gy), target: gl.target, kind: "count" };
+  }
   if (gl.live === "in") return spMoneyIn();
   if (gl.live === "c4") return spC4In();
   if (/^op:/.test(gl.live || "") && OP.loaded) {
@@ -5395,8 +5419,8 @@ function spRender() {
   const moneyThru = OV.length && spMoneyIn() !== null ? dataThrough().replace(/^(data )?through\s*/i, "") : "";
   const oppThru = OP.loaded && OP.updated ? longDate(OP.updated.slice(0, 10)) : "";   // long form, to match the money date
   const secThru = n => {
-    const d = n === "1" ? moneyThru : n === "2" ? oppThru : "";
-    const src = n === "1" ? "money received, from the Projections data" : "opportunities, from Raiser's Edge";
+    const d = n === "1" ? moneyThru : n === "2" ? oppThru : n === "3" && AM.loaded ? longDate(amNowIso()) : "";
+    const src = n === "1" ? "money received, from the Projections data" : n === "2" ? "opportunities, from Raiser's Edge" : "completed actions, from Raiser's Edge (refreshed nightly)";
     return d ? `<div class="bs-live">Live through ${esc(d)} · ${esc(src)}</div>` : "";
   };
   const bar = p => `<div style="display:flex;align-items:center;gap:8px"><div class="op-bar"><i style="width:${Math.min(100, Math.max(0, p) * 100).toFixed(0)}%"></i></div>${Math.round(p * 100)}%</div>`;
@@ -5410,12 +5434,12 @@ function spRender() {
       const f = x => kind === "money" ? short(x) : Math.round(x).toLocaleString("en-US");
       // Still waiting on the Opportunities data: show "Loading…" rather than the plan workbook's older numbers,
       // so nobody sees a figure that then jumps. The workbook figures only appear if the live data fails.
-      const loading = !live && /^op:/.test(gl.live || "") && !OP.err;
+      const loading = !live && ((/^op:/.test(gl.live || "") && !OP.err) || (/^act:/.test(gl.live || "") && !AM.err));
       if (loading) return `<tr><td class="txt"><b>${esc(gl.id)})</b> ${esc(gl.text)}${gl.note ? `<span class="sp-note2">${esc(gl.note)}</span>` : ""}</td>
         <td class="c">${esc(gl.pri)}</td><td class="sp-wait">Loading…</td><td class="sp-wait">–</td><td class="txt sp-wait">Loading…</td><td class="txt">${esc(gl.who)}</td></tr>`;
       // Per-row chip only on a plan that mixes live and workbook figures; an all-workbook plan says so once at the top
       const chip = live ? `<span class="sp-src live">Live</span>` : anyLive ? `<span class="sp-src plan">Plan ${esc(upd)}</span>` : "";
-      const why = !live && gl.live ? (gl.live === "in" || gl.live === "c4" ? "Live figure needs Projections access." : "Live figure didn't load: " + OP.err + ".") : gl.why || "";
+      const why = !live && gl.live ? (gl.live === "in" || gl.live === "c4" ? "Live figure needs Projections access." : "Live figure didn't load: " + (/^act:/.test(gl.live) ? AM.err : OP.err) + ".") : gl.why || "";
       // Goals with no live link show the plan's own target
       const tgt = live && t ? f(t) : !gl.live && gl.target ? (gl.kind === "count" ? gl.target.toLocaleString("en-US") : short(gl.target)) : "–";
       return `<tr><td class="txt"><b>${esc(gl.id)})</b> ${esc(live ? gl.text : gl.plan)}${chip}${gl.note ? `<span class="sp-note2">${esc(gl.note)}</span>` : ""}${why ? `<span class="sp-note2">${esc(why)}</span>` : ""}</td>
@@ -5423,8 +5447,9 @@ function spRender() {
     }).join("")}
     </tbody></table></div>
     ${secLive && sec.n === "2" ? `<p class="op-note">Goal 2 numbers match Portfolio Management › Opportunities for the whole team. 2A counts every ask under $10M, MCA asks included, leaving out Reason "C4 Gift"; 2A-1, 2A-2 and 2B count C3 proposals; 2D counts C4 / MCA asks.</p>` : ""}
+    ${secLive && sec.n === "3" ? `<p class="op-note">3A counts completed meetings (action category Meeting) dated this year, leaving out networking events; study (Tulip and intern) meetings count as visits. 3B counts completed actions of type “First Visit” (study first visits aren't included). Both match Portfolio Management › Action Management with all fundraisers, except that 3B leaves out study first visits. Media actions are left out, as they are in Action Management. 3C and 3D aren't recorded as RE actions, so they show the plan workbook's figures.</p>` : ""}
     ${secLive && sec.n === "1" ? `<p class="op-note">1A and 1B use money received so far, all entities (the Overview’s “In the door” figure). 1A-1 uses C4 revenue received so far (the Overview’s C4 Operations “Money In” line).</p>` : ""}</div>`; }).join("")
-    + (anyLive ? `<p class="op-note">Sections 3 and 4 aren't shown here, since they aren't automated. They're tracked in the plan workbook.</p>`
+    + (anyLive ? `<p class="op-note">Section 4 isn't shown here, since it isn't automated. It's tracked in the plan workbook.</p>`
       : `<p class="op-note">These are the plan workbook's own figures. Progress stays at the workbook's numbers until goals are linked to live data.</p>`)
     + `<div class="card sp-sec"><h2>Definitions</h2>${pipeDefsHtml()}</div>`;
 }
@@ -5660,7 +5685,7 @@ function raActRender() {
     ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th><th class="txt">Location</th><th class="txt">Fundraisers</th></tr></thead><tbody>
       ${shown.map(r => { const sid = amSid(r);
         return `<tr><td>${opDate(r.d)}</td><td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
-        <td class="txt">${esc(r.cat)} · ${esc(r.type)}${r.first ? ' <span class="am-fv">First visit</span>' : ""}</td><td class="txt">${esc(r.loc || "–")}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`; }).join("")}
+        <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}${r.first ? ' <span class="am-fv">First visit</span>' : ""}</td><td class="txt">${esc(r.loc || "–")}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`; }).join("")}
     </tbody></table></div>${shownAll.length > 200 ? `<p><button type="button" class="btn" id="ra-a-more">${RA.aAll ? "Show the first 200" : `Show all ${shownAll.length.toLocaleString()}`}</button></p>` : ""}`
     : `<div class="notice"><p>No completed ${RA.aCat === "all" ? "actions" : esc((RA_ACAT.find(x => x[0] === RA.aCat) || [, ""])[1].toLowerCase())} in the last ${RA_DAYS} days${RA.aFr ? " for " + esc(RA.aFr) : ""}.</p></div>`}
     <p class="ra-more"><a href="${esc(HUB_PAGE_URL)}" target="_blank" rel="noopener" id="ra-a-link">To see more, click here: Portfolio Management › Action Management →</a></p>`;
@@ -6012,6 +6037,7 @@ function amMessage(title, text, retry) {
   if (retry) $("am-retry").onclick = amLoad;
   if (typeof homeUpRender === "function") homeUpRender();
   if (text !== undefined && typeof raActRender === "function" && typeof RA !== "undefined" && RA.view === "Actions") raActRender();
+  if (text !== undefined && typeof spRender === "function") spRender();
 }
 function amLoad() {
   AM.loading = true;
@@ -6030,6 +6056,7 @@ function amLoad() {
       amRender();
       if (typeof homeUpRender === "function") homeUpRender();
       if (typeof raActRender === "function" && RA.view === "Actions") raActRender();
+      if (typeof spRender === "function") spRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
@@ -6264,7 +6291,7 @@ function amDrawerDraw() {
     <div class="op-dr-list">${shown.map(r => { const sid = amSid(r);
       return `<div class="op-dr-item">
         <div class="op-dr-top"><b>${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
-        <div>${esc(r.type)}${r.loc ? ` <span class="hm-muted">· ${esc(r.loc)}</span>` : ""}</div>
+        <div>${amActLink(r, esc(r.type))}${r.loc ? ` <span class="hm-muted">· ${esc(r.loc)}</span>` : ""}</div>
         <div class="op-dr-meta"><span class="op-pill ${r.done ? "op-Funded" : "op-Open"}">${r.done ? "Completed" : "Open"}</span> ${esc(opDate(r.d))} · ${esc(r.frsRaw.join(", ") || "no fundraiser listed")}${r.pri ? ` · ${esc(r.pri)} priority` : ""}${r.c4 ? ' · <span class="op-flag">C4</span>' : ""}</div>
       </div>`; }).join("") || `<p class="op-note">None.</p>`}
       ${rows.length > 200 ? `<p><button type="button" class="btn" id="am-dr-more">${d.all ? "Show the first 200" : `Show all ${rows.length.toLocaleString()}`}</button></p>` : ""}</div>`;
@@ -7679,7 +7706,7 @@ function homeUpRender() {
       ${shown.map(r => { const isOd = r.d < today, sid = amSid(r), op = HMUP.open.has(r.id), span = 4 + (AM.hasPri ? 1 : 0) + (hasNotes ? 1 : 0);
         return `<tr${isOd ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
         <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
-        <td class="txt">${esc(r.cat)} · ${esc(r.type)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
+        <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
         ${hasNotes ? `<td class="txt">${r.notes || r.noteTitle ? `<button type="button" class="btn sm" data-hmnote="${esc(r.id)}" aria-expanded="${op}">${op ? "Hide notes" : "See notes"}</button>` : '<span class="hm-muted">No notes</span>'}</td>` : ""}</tr>
         ${op && (r.notes || r.noteTitle) ? `<tr class="hm-noterow"><td colspan="${span}"><div class="hm-note">${r.noteTitle ? `<b>${esc(r.noteTitle)}</b>${r.notes ? "<br>" : ""}` : ""}${esc(r.notes)}</div></td></tr>` : ""}`; }).join("")}
       </tbody></table></div>
@@ -7800,8 +7827,8 @@ const HUB_SOURCES = {
     access: "Projections"
   },
   StrategicPlan: {
-    from: "2026: 1A/1B from money in (Overview), 1A-1 from C4 revenue, section 2 from the Opportunities data. 2027: typed from the plan workbook (Draft 1), not linked yet.",
-    path: ["Projections workbook (money in) › Hub – Data", "RE query 49026 › Strategic Plan – Income & Proposals flow › Opportunities.csv", "2027 figures: in the Hub's code (SP_PLAN)"],
+    from: "2026: 1A/1B from money in (Overview), 1A-1 from C4 revenue, section 2 from the Opportunities data, 3A/3B from RE actions. 2027: typed from the plan workbook (Draft 1), not linked yet.",
+    path: ["Projections workbook (money in) › Hub – Data", "RE query 49026 › Strategic Plan – Income & Proposals flow › Opportunities.csv", "3A/3B: RE action query “Power Automate - Actions” › Action Management – Scheduled Update › Hub – Action Management flow", "2027 figures: in the Hub's code (SP_PLAN)"],
     related: "1A/1B equal the Overview's “In the door”. Section 2 uses the same opportunities as Recent Activity and Portfolio Management.",
     access: "Strategic Plan"
   },
