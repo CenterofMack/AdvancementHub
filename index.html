@@ -546,6 +546,7 @@
   .rt-list-wrap{max-height:520px;overflow:auto}
   .op-filters{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:0 0 12px}
   .op-fl{display:flex;align-items:center;gap:8px}.op-fl>span{font-size:12.5px;color:var(--muted)}
+  .op-fl>select{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:#fff;font:inherit;min-width:170px}
   .op-ms{position:relative}.op-ms summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:#fff;font-size:13.5px}
   .op-ms summary::-webkit-details-marker{display:none}.op-ms summary::after{content:" ▾";color:var(--muted)}
   .op-ms-pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px 12px;max-height:340px;overflow:auto;min-width:240px}
@@ -1068,13 +1069,14 @@
     <div class="segbtn pf-views" role="group" aria-label="Activity">
       <button type="button" data-rav="Proposals" aria-pressed="true">Proposals</button>
       <button type="button" data-rav="Gifts" aria-pressed="false">Gifts</button>
+      <button type="button" data-rav="Actions" aria-pressed="false">Actions</button>
     </div>
     <!-- Review timing notes: one shows with each view -->
     <p class="ra-review" id="ra-note-props"><b>Review timing:</b> Proposals are reviewed by Reporting on a monthly basis. If you notice an error before then, please let Reporting know.</p>
     <p class="ra-review" id="ra-note-gifts" hidden><b>Review timing:</b> Although these are the recent gifts, Reporting reserves a two-week window to allow for back-end processes. If you notice an error within that window, please bring it to our attention, but understand that review processes take time.</p>
     <div class="card" id="ra-props"></div>
     <div class="card" id="ra-gifts" hidden></div>
-    <div class="notice ra-soon"><h2>Action reports to come</h2><p>Recent actions (visits, calls and meetings) will be added here in a future update.</p></div>
+    <div class="card" id="ra-acts" hidden></div>
   </section>
 
   <section class="panel" id="panel-Households" hidden>
@@ -5610,19 +5612,71 @@ function opStats(list) {
 /* ===== Recent Activity =====
    Proposals from the last 30 days: asked, funded or committed, and new ones added but not asked yet.
    Uses the same Opportunities data as Portfolio Management › Opportunities (the "Hub – Opportunities" flow),
-   so it follows the Projections access column. Action reports will be added below later. */
+   so it follows the Projections access column. Actions come from the Action Management data (see Recent Activity › Actions). */
 const RA_DAYS = 30;
-const RA = { show: "all", view: "Proposals", gSize: "all", gFr: "" };   // what Recent Activity shows
+const RA = { show: "all", view: "Proposals", gSize: "all", gFr: "", aCat: "all", aFr: "", aAll: false };   // what Recent Activity shows
 const RA_SHOW = [["all", "All"], ["Asked", "Asked"], ["Committed", "Committed"], ["Funded", "Funded"], ["Added", "Not asked yet"]];
-// Proposals | Gifts
+/* Recent Activity › Actions
+   Completed RE actions dated in the last 30 days, from the Action Management data (the "Hub – Action Management" flow,
+   same rules as Portfolio Management › Action Management: five main categories, media and junk types left out). */
+const RA_ACAT = [["all", "All"], ["Meeting", "Meetings"], ["Phone Call", "Calls"], ["Email", "Emails"], ["Mailing", "Mailings"], ["Task/Other", "Tasks / other"]];
+function raActRender() {
+  const box = $("ra-acts"); if (!box) return;
+  if (!AM.loaded) {
+    if (!AM.loading && !AM.err) amLoad();
+    box.innerHTML = AM.err && !AM.loading
+      ? `<div class="notice err"><h2>${esc(AM.err)}</h2><p>Recent actions couldn't be loaded.</p>${/demo/i.test(AM.err) ? "" : '<button class="btn" id="ra-a-retry">Try again</button>'}</div>`
+      : `<div class="loading">Loading recent actions…</div>`;
+    if ($("ra-a-retry")) $("ra-a-retry").onclick = () => { AM.err = ""; amLoad(); raActRender(); };
+    return;
+  }
+  const today = amNowIso(), from = new Date(Date.now() - RA_DAYS * 864e5).toISOString().slice(0, 10);
+  const all = AM.rows.filter(r => r.done && r.d >= from && r.d <= today);
+  const NOFR = "No fundraiser listed";
+  const frs = [...new Set(all.flatMap(r => r.frsRaw.length ? r.frsRaw : [NOFR]))].sort((a, b) => (a === NOFR) - (b === NOFR) || a.localeCompare(b));
+  if (RA.aFr && !frs.includes(RA.aFr)) RA.aFr = "";
+  const mine = all.filter(r => !RA.aFr || (RA.aFr === NOFR ? !r.frsRaw.length : r.frsRaw.includes(RA.aFr)));
+  const shownAll = mine.filter(r => RA.aCat === "all" || r.cat === RA.aCat).sort((a, b) => b.d.localeCompare(a.d) || a.name.localeCompare(b.name));
+  const shown = RA.aAll ? shownAll : shownAll.slice(0, 200);
+  const n = f => mine.filter(f).length;
+  const mtg = r => r.cat === "Meeting" && !r.net;
+  box.innerHTML = `<div class="card-head"><div><h2>Actions</h2><div class="sub">Completed actions dated in the last ${RA_DAYS} days, newest first.</div></div></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Meetings (visits)</div><div class="v">${n(mtg)}</div><div class="d">${n(r => r.first)} first visits</div></div>
+      <div class="stat"><div class="k">Networking events</div><div class="v">${n(r => r.net)}</div></div>
+      <div class="stat"><div class="k">Calls</div><div class="v">${n(r => r.cat === "Phone Call")}</div></div>
+      <div class="stat"><div class="k">Emails</div><div class="v">${n(r => r.cat === "Email")}</div></div>
+      <div class="stat"><div class="k">All actions</div><div class="v">${mine.length}</div></div>
+    </div>
+    <div class="op-filters">
+      <label class="op-fl"><span>Fundraiser</span><select id="ra-a-fr"><option value="">Everyone</option>${frs.map(f => `<option${RA.aFr === f ? " selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+      <div class="op-fl"><span>Show</span><div class="segbtn" role="group" aria-label="Show">${RA_ACAT.map(([v, l]) => `<button type="button" data-raa="${v}" aria-pressed="${RA.aCat === v}">${l}</button>`).join("")}</div></div>
+    </div>
+    ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th><th class="txt">Location</th><th class="txt">Fundraisers</th></tr></thead><tbody>
+      ${shown.map(r => { const sid = amSid(r);
+        return `<tr><td>${opDate(r.d)}</td><td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        <td class="txt">${esc(r.cat)} · ${esc(r.type)}${r.first ? ' <span class="am-fv">First visit</span>' : ""}</td><td class="txt">${esc(r.loc || "–")}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`; }).join("")}
+    </tbody></table></div>${shownAll.length > 200 ? `<p><button type="button" class="btn" id="ra-a-more">${RA.aAll ? "Show the first 200" : `Show all ${shownAll.length.toLocaleString()}`}</button></p>` : ""}`
+    : `<div class="notice"><p>No completed ${RA.aCat === "all" ? "actions" : esc((RA_ACAT.find(x => x[0] === RA.aCat) || [, ""])[1].toLowerCase())} in the last ${RA_DAYS} days${RA.aFr ? " for " + esc(RA.aFr) : ""}.</p></div>`}
+    <p class="ra-more"><a href="${esc(HUB_PAGE_URL)}" target="_blank" rel="noopener" id="ra-a-link">To see more, click here: Portfolio Management › Action Management →</a></p>`;
+  $("ra-a-fr").onchange = e => { RA.aFr = e.target.value; RA.aAll = false; raActRender(); };
+  box.querySelectorAll("[data-raa]").forEach(b => b.onclick = () => { RA.aCat = b.dataset.raa; RA.aAll = false; raActRender(); });
+  if ($("ra-a-more")) $("ra-a-more").onclick = () => { RA.aAll = !RA.aAll; raActRender(); };
+  const more = $("ra-a-link");
+  more.addEventListener("mousedown", e => { if (e.button === 1 || e.button === 2 || e.ctrlKey || e.metaKey || e.shiftKey) markTab("Portfolios"); });
+  more.onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); PF.view = "Actions"; selectTab("Portfolios"); pfShowView(); };
+}
+
+// Proposals | Gifts | Actions
 function raShowView() {
   document.querySelectorAll("[data-rav]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rav === RA.view));
-  $("ra-props").hidden = RA.view !== "Proposals"; $("ra-gifts").hidden = RA.view !== "Gifts";
+  $("ra-props").hidden = RA.view !== "Proposals"; $("ra-gifts").hidden = RA.view !== "Gifts"; $("ra-acts").hidden = RA.view !== "Actions";
   $("ra-note-props").hidden = RA.view !== "Proposals"; $("ra-note-gifts").hidden = RA.view !== "Gifts";
 }
 document.querySelectorAll("[data-rav]").forEach(b => b.addEventListener("click", () => { RA.view = b.dataset.rav; raRender(); }));
 function raRender() {
   raShowView(); rgRender();
+  if (RA.view === "Actions") raActRender();
   const box = $("ra-props"); if (!box) return;
   if (!OP.loaded) {
     $("ra-asof").textContent = "";
@@ -5859,7 +5913,16 @@ function ooRender() {
    - Fundraiser filter: actions the fundraiser is listed on (an action with two fundraisers counts for both). */
 const AM_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/52e8298f61704764be45994034fdbdf8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=AvJGpepkmUmpw-yaQARbSHTHp6Sw6dQ815LXcL2aVew";
 const AM = { rows: [], loaded: false, loading: false, err: "", left: { media: 0, junk: 0, noCon: 0, otherCat: 0 },
-  per: "quarter", year: String(new Date().getFullYear()), cat: "Meeting", net: false, status: "done" };
+  per: "quarter", year: String(new Date().getFullYear()), cat: "Meeting", net: false, status: "done", split: "first" };
+// Meeting locations as RE records them; anything else or blank counts as Not recorded
+const AM_LOCS = [["In Person", "#006C85"], ["Video Conference", "#5FA3D0"], ["Phone", "#8E7CC3"], ["", "#C9D0D9"]];
+const amLocOf = r => AM_LOCS.some(l => l[0] && l[0] === r.loc) ? r.loc : "";
+// How each bar is split: for Meetings, first visits vs other meetings, or by location; other categories aren't split
+function amSegs() {
+  if (AM.cat !== "Meeting") return [{ k: "all", label: amLabel(AM.cat), color: "#006C85", test: () => true }];
+  if (AM.split === "loc") return AM_LOCS.map(([n, c]) => ({ k: "loc:" + n, label: n || "Not recorded", color: c, test: r => amLocOf(r) === n }));
+  return [{ k: "first", label: "First visits", color: AM_FIRST, test: r => r.first }, { k: "other", label: "Other meetings", color: "#006C85", test: r => !r.first }];
+}
 // The five main categories, in RE's order
 const AM_CATS = [["Email", "Emails"], ["Mailing", "Mailings"], ["Meeting", "Meetings (visits)"], ["Phone Call", "Calls"], ["Task/Other", "Tasks / other"]];
 const AM_YCOL = ["#A7B0BE", "#5FA3D0", "#006C85"];   // two years back, last year, this year
@@ -5938,6 +6001,7 @@ function amMessage(title, text, retry) {
     : `<div class="notice${retry ? " err" : ""}"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn" id="am-retry">Try again</button>' : ""}</div>`;
   if (retry) $("am-retry").onclick = amLoad;
   if (typeof homeUpRender === "function") homeUpRender();
+  if (text !== undefined && typeof raActRender === "function" && typeof RA !== "undefined" && RA.view === "Actions") raActRender();
 }
 function amLoad() {
   AM.loading = true;
@@ -5955,6 +6019,7 @@ function amLoad() {
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
       amRender();
       if (typeof homeUpRender === "function") homeUpRender();
+      if (typeof raActRender === "function" && RA.view === "Actions") raActRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
@@ -6006,22 +6071,27 @@ function amCatSvg(cur, prev, y0, y1) {
 }
 // One year's chart: one bar per period; for Meetings each bar is first visits (gold, bottom) plus other meetings.
 // max is shared by all three years so their bars compare directly. Labels: total on top, first visits inside the gold.
-function amPanelSvg(cats, vals, split, max, title, keyOf) {
+// segs (from amSegs) stack bottom-up; d.n[k] is each segment's count. Total on top; counts inside segments tall enough to fit.
+function amPanelSvg(cats, vals, segs, max, title, keyOf) {
   const W = 960, H = 200, L = 46, R = 8, T = 20, B = 26, n = cats.length, step = (W - L - R) / n, bw = Math.min(90, step * 0.6);
-  const y = v => T + (H - T - B) * (1 - v / max);
+  const y = v => T + (H - T - B) * (1 - v / max), one = segs.length === 1;
   let g = "";
   for (let k = 0; k <= 5; k++) { const v = max * k / 5, yy = y(v);
     g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5E6878">${Math.round(v).toLocaleString()}</text>`; }
   cats.forEach((c, i) => {
     const x = L + step * i + (step - bw) / 2, cx = x + bw / 2, d = vals[i];
     if (d) {
-      const yTop = y(d.tot), yMid = y(split ? d.first : 0), small = bw < 40;
-      g += `<g class="am-bar" data-amb="${esc(keyOf(i))}" tabindex="0" role="button"><title>${esc(title)} ${esc(c)}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}. Click to see who's included.</title>
-        <rect x="${x}" y="${yTop}" width="${bw}" height="${Math.max(0, yMid - yTop)}" fill="#006C85" rx="2"${split ? ' data-amk="other"' : ""}/>`;
-      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${bw}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}" data-amk="first"/>`;
-      g += `<text x="${cx}" y="${yTop - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533" data-amk="all">${d.tot.toLocaleString()}</text>`;
-      if (split && d.first && H - B - yMid >= 14) g += `<text x="${cx}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${small ? 9.5 : 11.5}" fill="#1C2533" data-amk="first">${d.first}</text>`;
-      g += `</g>`;
+      const small = bw < 40, tip = `${title} ${c}: ${d.tot.toLocaleString()}` + (one ? "" : " (" + segs.filter(sg => d.n[sg.k]).map(sg => `${d.n[sg.k]} ${sg.label.toLowerCase()}`).join(", ") + ")");
+      g += `<g class="am-bar" data-amb="${esc(keyOf(i))}" tabindex="0" role="button"><title>${esc(tip)}. Click to see who's included.</title>`;
+      let base = 0;
+      segs.forEach(sg => {
+        const v = d.n[sg.k] || 0; if (!v) return;
+        const y1 = y(base + v), y0 = y(base), h = Math.max(0, y0 - y1);
+        g += `<rect x="${x}" y="${y1}" width="${bw}" height="${h}" fill="${sg.color}" data-amk="${esc(sg.k)}"/>`;
+        if (!one && h >= 14) g += `<text x="${cx}" y="${(y0 + y1) / 2 + 4}" text-anchor="middle" font-size="${small ? 9.5 : 11.5}" fill="${sg.color === "#006C85" || sg.color === "#8E7CC3" ? "#fff" : "#1C2533"}" data-amk="${esc(sg.k)}">${v}</text>`;
+        base += v;
+      });
+      g += `<text x="${cx}" y="${y(d.tot) - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533" data-amk="all">${d.tot.toLocaleString()}</text></g>`;
     } else g += `<text x="${cx}" y="${H - B - 6}" text-anchor="middle" font-size="11" fill="#A7B0BE">–</text>`;
     g += `<text x="${cx}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="#1C2533" font-weight="600">${esc(c)}</text>`;
   });
@@ -6063,52 +6133,56 @@ function amRender() {
       <div class="sub">${esc(amStatusWord())}, ${esc(amWinLabel())}. Meetings ${AM.net ? "include" : "leave out"} networking events.</div></div></div>
     <div class="chart">${amCatSvg(byCat(pool[y0]), byCat(pool[y1]), y0, y1)}</div>`;
 
-  // --- Comparison chart (Show dropdown, Year / Quarter / Month) ---
-  const split = AM.cat === "Meeting";
+  // --- Comparison chart (Show dropdown, Year / Quarter / Month; Meetings split by first visits or location) ---
+  const isM = AM.cat === "Meeting", segs = amSegs(), one = segs.length === 1;
   const per = AM.per === "month" ? 12 : AM.per === "quarter" ? 4 : 1;
   const cats = AM.per === "month" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] : AM.per === "quarter" ? ["Q1", "Q2", "Q3", "Q4"] : ["Year"];
   const idx = r => AM.per === "month" ? r.m - 1 : AM.per === "quarter" ? Math.floor((r.m - 1) / 3) : 0;
   // Months and quarters are whole periods for every year; this year's completed actions stop at today
   const lastIdx = amToToday() ? (AM.per === "month" ? new Date().getMonth() : AM.per === "quarter" ? Math.floor(new Date().getMonth() / 3) : 0) : per - 1;
+  const blank = () => ({ tot: 0, n: Object.fromEntries(segs.map(sg => [sg.k, 0])) });
   const data = yrs.map(y => {
-    const v = Array.from({ length: per }, () => ({ tot: 0, first: 0 }));
+    const v = Array.from({ length: per }, blank);
     AM.rows.forEach(r => { if (r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r)) {
       if (AM.per === "year") { const [a, b] = amWin(y); if (r.d < a || r.d > b) return; }
-      const e = v[idx(r)]; e.tot++; if (r.first) e.first++; } });
+      const e = v[idx(r)]; e.tot++; const sg = segs.find(z => z.test(r)); if (sg) e.n[sg.k]++; } });
     return y === AM.year ? v.map((x, i) => i > lastIdx ? null : x) : v;
   });
   const showSel = `<select id="am-cat-sel" aria-label="Show">${AM_CATS.map(([c]) => `<option value="${esc(c)}"${AM.cat === c ? " selected" : ""}>${esc(amLabel(c))}</option>`).join("")}</select>`;
   const lbl = amLabel(AM.cat).replace(/ \(visits\)/, "").toLowerCase();
-  const tot = v => v.reduce((t, x) => t + (x ? x.tot : 0), 0), fst = v => v.reduce((t, x) => t + (x ? x.first : 0), 0);
-  const max = niceMax(Math.max(1, ...data.flat().map(d => d ? d.tot : 0)) * 1.15);
+  const sumUp = v => { const t = blank(); v.forEach(x => { if (!x) return; t.tot += x.tot; segs.forEach(sg => t.n[sg.k] += x.n[sg.k]); }); return t; };
   const names = ["Two years ago", "Last year", "This year"];
-  const key = `<div class="am-keys"><span class="am-key"><i style="background:#006C85"></i>${split ? "Other meetings" : esc(amLabel(AM.cat))}</span>${split ? `<span class="am-key"><i style="background:${AM_FIRST}"></i>First visits</span>` : ""}</div>`;
+  const key = `<div class="am-keys">${segs.slice().reverse().map(sg => `<span class="am-key"><i style="background:${sg.color}"></i>${esc(sg.label)}</span>`).join("")}</div>`;
+  const headExtra = t => isM && AM.split === "first" ? ` · ${t.n.first.toLocaleString()} first visits` : isM ? ` · ${t.n["loc:In Person"].toLocaleString()} in person` : "";
   let body;
   if (AM.per === "year") {
-    // One chart, one bar per year
-    const yv = data.map(v => v[0]);
-    body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), yv, split, max, "By year", i => `${yrs[i]}|0`)}</div>`;
+    const max = niceMax(Math.max(1, ...data.map(v => v[0] ? v[0].tot : 0)) * 1.15);
+    body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), data.map(v => v[0]), segs, max, "By year", i => `${yrs[i]}|0`)}</div>`;
   } else {
     // One chart per year, this year first, each ending in a Total bar (like Opportunities); all on one scale
-    const withTot = data.map(v => v.concat([{ tot: tot(v), first: fst(v) }]));
+    const withTot = data.map(v => v.concat([sumUp(v)]));
     const tmax = niceMax(Math.max(1, ...withTot.map(v => v[v.length - 1].tot)) * 1.15);
     body = key + [2, 1, 0].map(j => {
-      const v = data[j], t = tot(v), f = fst(v);
-      return `<div class="am-panel"><h3>${names[j]} <span>${esc(yrs[j])}</span><em>${t.toLocaleString()} ${esc(lbl)}${split ? ` · ${f.toLocaleString()} first visits` : ""}${j === 2 && amToToday() ? " so far" : ""}</em></h3>
-        <div class="chart">${amPanelSvg(cats.concat(["Total"]), withTot[j], split, tmax, yrs[j], i => i === cats.length ? `${yrs[j]}|T` : `${yrs[j]}|${i}`)}</div></div>`;
+      const t = withTot[j][per];
+      return `<div class="am-panel"><h3>${names[j]} <span>${esc(yrs[j])}</span><em>${t.tot.toLocaleString()} ${esc(lbl)}${headExtra(t)}${j === 2 && amToToday() ? " so far" : ""}</em></h3>
+        <div class="chart">${amPanelSvg(cats.concat(["Total"]), withTot[j], segs, tmax, yrs[j], i => i === cats.length ? `${yrs[j]}|T` : `${yrs[j]}|${i}`)}</div></div>`;
     }).join("");
-    // Totals table: each year by period, with a Total column
+    // Totals table: each year by period, with a Total column; one row per part of the split
     const cell = x => x === null ? "–" : x.toLocaleString();
     const trow = (label, v, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td class="txt">${label}</td>${v.map(x => `<td>${cell(x)}</td>`).join("")}<td class="hl">${v.reduce((a, x) => a + (x || 0), 0).toLocaleString()}</td></tr>`;
     body += `<div class="bs-tablewrap" style="max-width:${AM.per === "month" ? 1100 : 760}px;margin-top:14px"><table class="bs"><thead><tr><th class="txt"></th>${cats.map(c => `<th>${c}</th>`).join("")}<th class="hl">Total</th></tr></thead><tbody>
       ${[2, 1, 0].map(j => { const v = data[j];
-        return trow(`${esc(yrs[j])} ${esc(amLabel(AM.cat).replace(/ \(visits\)/, "").toLowerCase())}`, v.map(x => x ? x.tot : null), "op-strong")
-          + (split ? trow("&nbsp;&nbsp;First visits", v.map(x => x ? x.first : null)) + trow("&nbsp;&nbsp;Other meetings", v.map(x => x ? x.tot - x.first : null)) : ""); }).join("")}
+        return trow(`${esc(yrs[j])} ${esc(lbl)}`, v.map(x => x ? x.tot : null), "op-strong")
+          + (one ? "" : segs.map(sg => trow(`&nbsp;&nbsp;${esc(sg.label)}`, v.map(x => x ? x.n[sg.k] : null))).join("")); }).join("")}
     </tbody></table></div>`;
   }
-  $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}</h2>
-      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} ${split ? "Click the gold for first visits, the teal for other meetings, or the number on top for all." : "Click a bar to see who's included."}</div></div></div>
-    <div class="op-filters"><label class="op-fl"><span>Show</span>${showSel}</label><div class="op-fl"><span>By</span>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
+  const splitCtl = isM ? `<div class="op-fl"><span>Break down by</span>${seg("data-amsp", AM.split, [["first", "First visits"], ["loc", "Meeting location"]])}</div>` : "";
+  const how = !isM ? "Click a bar to see who's included."
+    : AM.split === "first" ? "The number on top is all meetings; the gold part is first visits. Click a color for just those meetings, or the number on top for all."
+    : "Each color is a meeting location (most meetings don't have one recorded in RE). Click a color for just those meetings, or the number on top for all.";
+  $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${isM && AM.split === "loc" ? "Meeting locations" : esc(amLabel(AM.cat)) + (isM ? " and first visits" : "")} by ${AM.per}</h2>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`} ${how}</div></div></div>
+    <div class="op-filters"><label class="op-fl"><span>Show</span>${showSel}</label><div class="op-fl"><span>By</span>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div>${splitCtl}</div>
     <div class="op-chartwrap" id="am-chartwrap"><aside class="op-drawer" id="am-drawer" hidden></aside><div>${body}</div></div>`;
   // The filters may have changed what's behind the open list, so redraw it (or close it if its bar is gone)
   if (AM.dr) { if (document.querySelector(`#am-cmp [data-amb="${AM.dr.key}"]`)) amDrawerDraw(); else AM.dr = null; }
@@ -6132,7 +6206,8 @@ function amRender() {
 }
 // One click handler for the whole tab
 document.addEventListener("click", e => {
-  const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-ams]"); if (!b) return;
+  const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-ams], #am-body [data-amsp]"); if (!b) return;
+  if (b.dataset.amsp) { AM.split = b.dataset.amsp; AM.dr = null; amRender(); return; }
   if (b.dataset.amy) AM.year = b.dataset.amy;
   else if (b.dataset.amp) { AM.per = b.dataset.amp; AM.dr = null; }
   else if (b.dataset.ams) AM.status = b.dataset.ams;
@@ -6161,14 +6236,14 @@ function amDrawerDraw() {
   const d = AM.dr, el = $("am-drawer"); if (!el) return; if (!d) return amDrawerClose();
   const [y, iS] = d.key.split("|"), whole = iS === "T", i = whole ? -1 : +iS, [a, b] = amWin(y), last = amLastIdx(y);
   let rows = AM.rows.filter(r => r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r) && (whole ? amIdx(r) <= last : amIdx(r) === i) && (AM.per !== "year" || (r.d >= a && r.d <= b)));
-  if (d.part === "first") rows = rows.filter(r => r.first);
-  if (d.part === "other") rows = rows.filter(r => !r.first);
+  const sg = d.part === "all" ? null : amSegs().find(z => z.k === d.part);
+  if (sg) rows = rows.filter(sg.test);
   rows.sort(d.sort === "name" ? (p, q) => p.name.localeCompare(q.name) || q.d.localeCompare(p.d)
     : d.sort === "type" ? (p, q) => p.type.localeCompare(q.type) || q.d.localeCompare(p.d)
     : (p, q) => q.d.localeCompare(p.d) || p.name.localeCompare(q.name));
   const per = whole ? `${y} total${amToToday() && y === AM.year ? " so far" : ""}` : AM.per === "month" ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i] + " " + y
     : AM.per === "quarter" ? `Q${i + 1} ${y}` : `${y}`;
-  const what = d.part === "first" ? "First visits" : d.part === "other" ? "Other meetings" : amLabel(AM.cat);
+  const what = sg && AM.cat === "Meeting" ? (AM.split === "loc" ? `Meetings, ${sg.label.toLowerCase()}` : sg.label) : amLabel(AM.cat);
   const nFirst = d.part === "all" && AM.cat === "Meeting" ? rows.filter(r => r.first).length : 0;
   const shown = d.all ? rows : rows.slice(0, 200);
   const sb = (k, l) => `<button type="button" data-ams2="${k}" aria-pressed="${d.sort === k}">${l}</button>`;
@@ -7681,9 +7756,9 @@ const HUB_SOURCES = {
     access: "Projections"
   },
   Activity: {
-    from: "Opportunities (asks / proposals) from RE opportunity query 49231, and household gifts from the Projections workbook's Attribution table.",
+    from: "Opportunities (asks / proposals) from RE opportunity query 49231, household gifts from the Projections workbook's Attribution table, and RE actions (the Action Management data).",
     path: ["RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Projections Data", "Hub Opportunities Export script (ties each one to its household, fundraiser and gifts)",
-      "Hub – Opportunities flow"],
+      "Hub – Opportunities flow", "Actions: RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Hub – Action Management flow"],
     related: "Same opportunities as Portfolio Management › Opportunities and Strategic Plan section 2. Gifts are the same ones counted in Overview's money in.",
     access: "Projections"
   },
