@@ -589,6 +589,11 @@
   .am-panel h3 em{font-style:normal;font-weight:500;font-size:13px;color:var(--ink);margin-left:auto}
   #am-cat .chart{max-width:620px}
   .hm-od{color:var(--red);font-weight:600;font-size:12px}
+  .hm-upwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .hm-upwrap thead th{position:sticky;top:0;z-index:1;background:#F2F5F8}
+  th.hm-sort{cursor:pointer;user-select:none;white-space:nowrap}th.hm-sort:hover{text-decoration:underline}
+  th.hm-sort[aria-sort="ascending"]::after{content:" ▲";font-size:9px}th.hm-sort[aria-sort="descending"]::after{content:" ▼";font-size:9px}
+  tr.hm-noterow td{background:#FAFBFC}.hm-note{white-space:pre-wrap;font-size:13px;line-height:1.45;color:var(--ink);padding:4px 2px;max-width:900px}
   tr.hm-odrow td{background:#FDF6F5}
   .op-note{font-size:12.5px;color:var(--muted);margin:10px 0 0;max-width:900px}
   .pp-tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:0 0 18px;flex-wrap:wrap}
@@ -5964,6 +5969,8 @@ function amBuild(csv) {
   if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
   const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
   const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
+  // Action notes and summary, if the query sends them (any column named with Notes / Note / Summary that isn't a custom field)
+  const noteCols = h.map((x, i) => /\b(notes?|summary)\b/i.test(x) && !/Description$/i.test(x) ? i : -1).filter(i => i >= 0);
   // Every other "... 1 1 Description" column is a custom field (attribute), grouped by its name
   const atCols = h.map((x, i) => {
     if (c4Cols.includes(i) || /^Media/i.test(x)) return null;
@@ -5986,9 +5993,10 @@ function amBuild(csv) {
     rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)), status: g(ci.status),
       cat, type, net: /^Networking Event$/i.test(type), first: cat === "Meeting" && /first visit/i.test(type),
       loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri), sys: g(ci.sys),
-      frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr });
+      frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr,
+      notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n") });
   }
-  return { rows, left, hasPri: ci.pri >= 0 };
+  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length > 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
@@ -6015,7 +6023,7 @@ function amLoad() {
       if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
       const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
       if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
-      AM.rows = b.rows; AM.left = b.left; AM.hasPri = b.hasPri; AM.loaded = true; AM.err = "";
+      AM.rows = b.rows; AM.left = b.left; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
       amRender();
       if (typeof homeUpRender === "function") homeUpRender();
@@ -7566,7 +7574,7 @@ function homeGuessFr(list) {
 // What Home will show, and where each part comes from
 const HOME_PLAN = [
   { t: "My recent activity", d: "Gifts and opportunities (asks / proposals) on my households in the past 30 days.", src: "Recent Activity data (already in the Hub)", st: "Data ready" },
-  { t: "Upcoming actions", d: "My open RE actions: overdue from the past 90 days and the next 30 days, sortable by date, priority or constituent.", src: "RE actions (Action Management data, via Hub – Action Management)", st: "Data ready" },
+  { t: "Upcoming actions", d: "My open RE actions: upcoming, overdue or all open, sortable by any column, with notes when the RE query sends them.", src: "RE actions (Action Management data, via Hub – Action Management)", st: "Data ready" },
   { t: "Open pledges / proposals", d: "My open opportunities and pledges, with the quick flags (e.g. gift came in, proposal still open).", src: "Opportunities data (in the Hub); open pledges need their own source", st: "Partly ready" },
   { t: "My portfolio snapshot", d: "Money in, projected, speculative and QA / QIA for my households, with the Pipeline Report's stage line.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Submit an action", d: "The Action Hub form: log the action, send tracking items to Reporting.", src: "Preview now; a “Hub – Submit Action” flow will send it", st: "Preview" },
@@ -7636,10 +7644,12 @@ function homeRender() {
   homeUpRender();
   box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => rqOpen(b.dataset.rq));
 }
-// ----- Upcoming actions snapshot (open RE actions from the Action Management data) -----
-// Overdue from the past 90 days (not completed, dated before today) plus the next 30 days; older overdue ones are only counted. Sort by date, priority or constituent.
-const HMUP = { sort: "date", all: false };
+// ----- Upcoming actions (open RE actions from the Action Management data) -----
+// Show: Upcoming (today on), Overdue (before today, all of it) or All open. Click a header to sort; 25 rows at a time inside
+// a scroll box (like Projections Data). "See notes" opens the action's notes when the RE query sends them (Notes / Summary columns).
+const HMUP = { show: "upcoming", sortK: "date", sortD: 1, n: 25, open: new Set() };
 const amPriRank = p => { const s = String(p || "").toLowerCase(); return /high|urgent/.test(s) ? 0 : /med|normal/.test(s) ? 1 : /low/.test(s) ? 2 : 3; };
+const HMUP_COLS = [["date", "Date"], ["name", "Constituent"], ["type", "Category · Type"], ["pri", "Priority"], ["fr", "Fundraiser(s)"]];
 function homeUpRender() {
   const box = $("hm-up"); if (!box) return;
   const head = (n, sub) => `<div class="card-head"><div><h2>Upcoming actions${n !== undefined ? ` (${n.toLocaleString()})` : ""}</h2><div class="sub">${sub}</div></div>`;
@@ -7652,30 +7662,34 @@ function homeUpRender() {
     const rt = $("hm-up-retry"); if (rt) rt.onclick = e => { e.preventDefault(); AM.err = ""; amLoad(); homeUpRender(); };
     return;
   }
-  const today = amNowIso(), d30 = new Date(); d30.setDate(d30.getDate() + 30);
-  const until = `${d30.getFullYear()}-${String(d30.getMonth() + 1).padStart(2, "0")}-${String(d30.getDate()).padStart(2, "0")}`;
-  const d90 = new Date(); d90.setDate(d90.getDate() - 90);
-  const from = `${d90.getFullYear()}-${String(d90.getMonth() + 1).padStart(2, "0")}-${String(d90.getDate()).padStart(2, "0")}`, fr = HM.fr ? opNorm(HM.fr) : "";
+  const today = amNowIso(), fr = HM.fr ? opNorm(HM.fr) : "";
   const open = AM.rows.filter(r => !r.done && amMine(r, fr));
-  let list = open.filter(r => r.d >= from && r.d <= until);
-  const later = open.filter(r => r.d > until).length, older = open.filter(r => r.d < from).length;
-  const cmp = { date: (a, b) => a.d.localeCompare(b.d),
-    priority: (a, b) => amPriRank(a.pri) - amPriRank(b.pri) || a.d.localeCompare(b.d),
-    constituent: (a, b) => a.name.localeCompare(b.name) || a.d.localeCompare(b.d) }[HMUP.sort];
-  list.sort(cmp);
-  const overdue = list.filter(r => r.d < today).length, shown = HMUP.all ? list : list.slice(0, 10);
-  const sortBtn = (k, l) => `<button type="button" data-hmup="${k}" aria-pressed="${HMUP.sort === k}">${l}</button>`;
-  box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions: overdue from the past 90 days, then the next 30 days.${overdue ? ` <b class="hm-od">${overdue.toLocaleString()} overdue.</b>` : ""}${later ? ` ${later.toLocaleString()} more are scheduled after that.` : ""}${older ? ` ${older.toLocaleString()} older open actions (more than 90 days overdue) aren't listed; they can be seen in Action Management with Actions set to Open.` : ""}`) +
-    `<div class="card-tools"><span class="hm-muted">Sort by</span><div class="segbtn" role="group">${sortBtn("date", "Date")}${AM.hasPri ? sortBtn("priority", "Priority") : ""}${sortBtn("constituent", "Constituent")}</div></div></div>` +
-    (list.length ? `<table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th>${AM.hasPri ? '<th class="txt">Priority</th>' : ""}${HM.fr ? "" : '<th class="txt">Fundraiser(s)</th>'}</tr></thead><tbody>
-      ${shown.map(r => `<tr${r.d < today ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${r.d < today ? ' <span class="hm-od">overdue</span>' : ""}</td>
-        <td class="txt">${esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td><td class="txt">${esc(r.cat)} · ${esc(r.type)}</td>
-        ${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}${HM.fr ? "" : `<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>`}</tr>`).join("")}
-      </tbody></table>${list.length > 10 ? `<p><button type="button" class="btn" id="hm-up-more">${HMUP.all ? "Show the first 10" : `Show all ${list.length.toLocaleString()}`}</button></p>` : ""}`
-      : `<p class="hm-muted">Nothing overdue or coming up in the next 30 days.</p>`) +
-    `<p class="hm-src">From RE actions (the Action Management data), refreshed nightly. Matched on the fundraiser listed on the action.</p>`;
-  box.querySelectorAll("[data-hmup]").forEach(b => b.onclick = () => { HMUP.sort = b.dataset.hmup; homeUpRender(); });
-  const more = $("hm-up-more"); if (more) more.onclick = () => { HMUP.all = !HMUP.all; homeUpRender(); };
+  const up = open.filter(r => r.d >= today), od = open.filter(r => r.d < today);
+  let list = HMUP.show === "upcoming" ? up : HMUP.show === "overdue" ? od : open;
+  const key = { date: r => r.d, name: r => r.name.toLowerCase(), type: r => (r.cat + " " + r.type).toLowerCase(), pri: r => amPriRank(r.pri), fr: r => r.frsRaw.join(", ").toLowerCase() }[HMUP.sortK];
+  list = list.slice().sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * HMUP.sortD || a.d.localeCompare(b.d); });
+  const shown = list.slice(0, HMUP.n), hasNotes = AM.hasNotes;
+  const showBtn = (k, l, n) => `<button type="button" data-hmshow="${k}" aria-pressed="${HMUP.show === k}">${l} <small>${n.toLocaleString()}</small></button>`;
+  const th = ([k, l]) => (k === "pri" && !AM.hasPri) ? "" : `<th class="txt hm-sort" data-hmsort="${k}" aria-sort="${HMUP.sortK === k ? (HMUP.sortD > 0 ? "ascending" : "descending") : "none"}">${l}</th>`;
+  box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions (not completed). Click a column header to sort.${od.length ? ` <b class="hm-od">${od.length.toLocaleString()} overdue.</b>` : ""}`) +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${showBtn("upcoming", "Upcoming", up.length)}${showBtn("overdue", "Overdue", od.length)}${showBtn("all", "All open", open.length)}</div></div></div>` +
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl hm-uptbl"><thead><tr>${HMUP_COLS.map(th).join("")}${hasNotes ? '<th class="txt"></th>' : ""}</tr></thead><tbody>
+      ${shown.map(r => { const isOd = r.d < today, sid = amSid(r), op = HMUP.open.has(r.id), span = 4 + (AM.hasPri ? 1 : 0) + (hasNotes ? 1 : 0);
+        return `<tr${isOd ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
+        <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        <td class="txt">${esc(r.cat)} · ${esc(r.type)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
+        ${hasNotes ? `<td class="txt">${r.notes ? `<button type="button" class="btn sm" data-hmnote="${esc(r.id)}" aria-expanded="${op}">${op ? "Hide notes" : "See notes"}</button>` : '<span class="hm-muted">No notes</span>'}</td>` : ""}</tr>
+        ${op && r.notes ? `<tr class="hm-noterow"><td colspan="${span}"><div class="hm-note">${esc(r.notes)}</div></td></tr>` : ""}`; }).join("")}
+      </tbody></table></div>
+      ${list.length > shown.length ? `<div class="more"><span class="hm-muted">Showing ${shown.length.toLocaleString()} of ${list.length.toLocaleString()}</span><button type="button" class="btn" id="hm-up-more">Show 25 more</button><button type="button" class="btn" id="hm-up-all">Show all</button></div>` : ""}`
+      : `<p class="hm-muted">${HMUP.show === "overdue" ? "Nothing overdue." : HMUP.show === "upcoming" ? "No upcoming actions." : "No open actions."}</p>`) +
+    `<p class="hm-src">From RE actions (the Action Management data), refreshed nightly. Matched on the fundraiser listed on the action.${hasNotes ? "" : " Notes will show here once the RE action query includes them."}</p>`;
+  box.querySelectorAll("[data-hmshow]").forEach(b => b.onclick = () => { HMUP.show = b.dataset.hmshow; HMUP.n = 25; homeUpRender(); });
+  box.querySelectorAll("[data-hmsort]").forEach(h => h.onclick = () => {
+    const k = h.dataset.hmsort; HMUP.sortD = HMUP.sortK === k ? -HMUP.sortD : 1; HMUP.sortK = k; homeUpRender(); });
+  box.querySelectorAll("[data-hmnote]").forEach(b => b.onclick = () => { const id = b.dataset.hmnote; HMUP.open.has(id) ? HMUP.open.delete(id) : HMUP.open.add(id); homeUpRender(); });
+  if ($("hm-up-more")) $("hm-up-more").onclick = () => { HMUP.n += 25; homeUpRender(); };
+  if ($("hm-up-all")) $("hm-up-all").onclick = () => { HMUP.n = list.length; homeUpRender(); };
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
 function homeWorth(fr) {
