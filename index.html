@@ -1038,7 +1038,7 @@
 
   <section class="panel" id="panel-Home" hidden>
     <div class="head"><div><h1>Home</h1><div class="asof">Your starting point in the Advancement Hub · <b>preview, being built</b></div></div>
-      <div class="actions"><button type="button" class="hm-btn" id="hm-act" hidden>Submit an action</button></div></div>
+</div>
     <div id="hm-body"></div>
   </section>
 
@@ -7402,7 +7402,7 @@ document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = nul
 <script>
 /* ===== Home =====
    PREVIEW: being built. Visible to everyone who can open the Hub.
-   - "Submit an action" (upper right, Edit Permissions (Projections) only) opens the Action Hub in a pop-up.
+   - "Submit an action" (first button in Quick Hub Actions, Edit Permissions (Projections) only) opens the Action Hub in a pop-up.
    - "Update Philanthropic Interests" opens a constituent search + thumbs; nothing saves yet.
    - "My portfolio" guesses the fundraiser from the sign-in (data.user) and can be changed.
    - The planned sections are mapped out below, each with where its data would come from. */
@@ -7444,7 +7444,6 @@ function homeRender() {
   const list = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   if (HM.fr === null) HM.fr = homeGuessFr(list);
   if (HM.fr && !list.includes(HM.fr)) HM.fr = "";
-  $("hm-act").hidden = !allowed("Edit Permissions (Projections)");
   const who = String(($("who") || {}).textContent || "").trim();
   box.innerHTML = `
     <div class="hm-build"><b>This page is being built.</b> It isn't functional yet: what's here is a preview of where Home is headed. Nothing on it saves or sends.</div>
@@ -7455,7 +7454,8 @@ function homeRender() {
         ${homeSnapshot(HM.fr)}
       </div>
       <div class="card hm-quick">
-        <h2>Quick actions</h2>
+        <h2>Quick Hub Actions</h2>
+        ${allowed("Edit Permissions (Projections)") ? '<button type="button" class="hm-btn" id="hm-act">Submit an action</button>' : ""}
         <button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>
@@ -7482,6 +7482,7 @@ function homeRender() {
     </div>`;
   $("hm-fr").onchange = e => { HM.fr = e.target.value; homeRender(); };
   $("hm-pi").onclick = piOpen;
+  if ($("hm-act")) $("hm-act").onclick = ahOpen;
   homeUpRender();
   box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => rqOpen(b.dataset.rq));
 }
@@ -7543,7 +7544,6 @@ function hmModalClose() {
   if (hmLastFocus && hmLastFocus.focus) hmLastFocus.focus();
 }
 function ahOpen() { if (typeof ahDraw === "function" && !$("ah-q")) ahDraw(); hmModalOpen("ah-modal"); $("panel-ActionHub").scrollTop = 0; }
-$("hm-act").onclick = ahOpen;
 document.querySelectorAll("[data-hm-close]").forEach(b => b.onclick = hmModalClose);
 $("hm-scrim").onclick = hmModalClose;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hm-scrim").hidden) hmModalClose(); });
