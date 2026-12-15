@@ -580,6 +580,10 @@
   .am-keys{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
   .am-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
   .am-chk{gap:6px;font-size:13px;color:var(--ink)}
+  .am-panel{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+  .am-panel h3{margin:0 0 2px;font-size:15px;color:var(--navy-deep);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .am-panel h3 span{color:var(--muted);font-weight:500}
+  .am-panel h3 em{font-style:normal;font-weight:500;font-size:13px;color:var(--ink);margin-left:auto}
   #am-cat .chart{max-width:620px}
   .hm-od{color:var(--red);font-weight:600;font-size:12px}
   tr.hm-odrow td{background:#FDF6F5}
@@ -5980,36 +5984,27 @@ function amCatSvg(cur, prev, y0, y1) {
   return `<div class="am-keys"><span class="am-key"><i style="background:#0090C1"></i>${esc(y0)}</span><span class="am-key"><i style="background:#C9D6E3"></i>${esc(y1)}, same dates</span></div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Actions by category">${g}</svg>`;
 }
-// Comparison bars: one group per period, one bar per year; for Meetings each bar is split into first visits (bottom) and other meetings
-function amCmpSvg(cats, years, data, split, lastIdx) {
-  const W = 960, H = 290, L = 46, R = 8, T = 22, B = 46, n = cats.length, step = (W - L - R) / n;
-  const bw = Math.min(46, step * 0.82 / years.length);
-  const max = niceMax(Math.max(1, ...data.flat().map(d => d ? d.tot : 0)) * 1.12), y = v => T + (H - T - B) * (1 - v / max);
+// One year's chart: one bar per period; for Meetings each bar is first visits (gold, bottom) plus other meetings.
+// max is shared by all three years so their bars compare directly. Labels: total on top, first visits inside the gold.
+function amPanelSvg(cats, vals, split, max, title) {
+  const W = 960, H = 200, L = 46, R = 8, T = 20, B = 26, n = cats.length, step = (W - L - R) / n, bw = Math.min(90, step * 0.6);
+  const y = v => T + (H - T - B) * (1 - v / max);
   let g = "";
-  for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v);
+  for (let k = 0; k <= 5; k++) { const v = max * k / 5, yy = y(v);
     g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5E6878">${Math.round(v).toLocaleString()}</text>`; }
   cats.forEach((c, i) => {
-    const x0 = L + step * i + (step - bw * years.length) / 2;
-    years.forEach((yr, j) => {
-      const d = data[j][i]; if (!d) return;
-      const x = x0 + j * bw, w = bw - 3, other = d.tot - (split ? d.first : 0);
-      const yTop = y(d.tot), yMid = y(split ? d.first : 0);
-      const tip = `${yr} ${c}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}`;
-      g += `<g><title>${esc(tip)}</title><rect x="${x}" y="${yTop}" width="${w}" height="${Math.max(0, yMid - yTop)}" fill="${AM_YCOL[j]}"/>`;
-      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${w}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}"/>`;
-      g += `</g>`;
-      if (w >= 16) {
-        g += `<text x="${x + w / 2}" y="${yTop - 4}" text-anchor="middle" font-size="${w >= 26 ? 11 : 9.5}" font-weight="700" fill="#1C2533">${d.tot.toLocaleString()}</text>`;
-        if (split && d.first && H - B - yMid >= 13) g += `<text x="${x + w / 2}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${w >= 26 ? 10.5 : 9}" fill="#1C2533">${d.first}</text>`;
-        if (other && yMid - yTop >= 13 && split) g += `<text x="${x + w / 2}" y="${(yTop + yMid) / 2 + 4}" text-anchor="middle" font-size="${w >= 26 ? 10.5 : 9}" fill="#fff">${other}</text>`;
-      }
-      if (n <= 4 || w >= 22) g += `<text x="${x + w / 2}" y="${H - B + 13}" text-anchor="middle" font-size="9.5" fill="#8A94A3">'${yr.slice(2)}</text>`;
-    });
-    g += `<text x="${L + step * i + step / 2}" y="${H - B + 30}" text-anchor="middle" font-size="12" fill="#1C2533" font-weight="600">${esc(c)}</text>`;
+    const x = L + step * i + (step - bw) / 2, cx = x + bw / 2, d = vals[i];
+    if (d) {
+      const yTop = y(d.tot), yMid = y(split ? d.first : 0), small = bw < 40;
+      g += `<g><title>${esc(title)} ${esc(c)}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}</title>
+        <rect x="${x}" y="${yTop}" width="${bw}" height="${Math.max(0, yMid - yTop)}" fill="#006C85" rx="2"/>`;
+      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${bw}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}"/>`;
+      g += `</g><text x="${cx}" y="${yTop - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533">${d.tot.toLocaleString()}</text>`;
+      if (split && d.first && H - B - yMid >= 14) g += `<text x="${cx}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${small ? 9.5 : 11.5}" fill="#1C2533">${d.first}</text>`;
+    } else g += `<text x="${cx}" y="${H - B - 6}" text-anchor="middle" font-size="11" fill="#A7B0BE">–</text>`;
+    g += `<text x="${cx}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="#1C2533" font-weight="600">${esc(c)}</text>`;
   });
-  const key = years.map((yr, j) => `<span class="am-key"><i style="background:${AM_YCOL[j]}"></i>${esc(yr)}${split ? " other meetings" : ""}</span>`).join("")
-    + (split ? `<span class="am-key"><i style="background:${AM_FIRST}"></i>First visits</span>` : "");
-  return `<div class="am-keys">${key}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Actions by period">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">${g}</svg>`;
 }
 
 // ----- Render -----
@@ -6062,10 +6057,28 @@ function amRender() {
     return y === AM.year ? v.map((x, i) => i > lastIdx ? null : x) : v;
   });
   const showSel = `<select id="am-cat-sel" aria-label="Show">${AM_CATS.map(([c]) => `<option value="${esc(c)}"${AM.cat === c ? " selected" : ""}>${esc(amLabel(c))}</option>`).join("")}</select>`;
-  $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}, ${y2}–${y0}</h2>
-      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s${amToToday() ? `; ${y0} stops at today, so its last bar can be a partial ${AM.per}` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div>
+  const lbl = amLabel(AM.cat).replace(/ \(visits\)/, "").toLowerCase();
+  const tot = v => v.reduce((t, x) => t + (x ? x.tot : 0), 0), fst = v => v.reduce((t, x) => t + (x ? x.first : 0), 0);
+  const max = niceMax(Math.max(1, ...data.flat().map(d => d ? d.tot : 0)) * 1.15);
+  const names = ["Two years ago", "Last year", "This year"];
+  const key = `<div class="am-keys"><span class="am-key"><i style="background:#006C85"></i>${split ? "Other meetings" : esc(amLabel(AM.cat))}</span>${split ? `<span class="am-key"><i style="background:${AM_FIRST}"></i>First visits</span>` : ""}</div>`;
+  let body;
+  if (AM.per === "year") {
+    // One chart, one bar per year
+    const yv = data.map(v => v[0]);
+    body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), yv, split, max, "By year")}</div>`;
+  } else {
+    // One chart per year, this year first
+    body = key + [2, 1, 0].map(j => {
+      const v = data[j], t = tot(v), f = fst(v);
+      return `<div class="am-panel"><h3>${names[j]} <span>${esc(yrs[j])}</span><em>${t.toLocaleString()} ${esc(lbl)}${split ? ` · ${f.toLocaleString()} first visits` : ""}${j === 2 && amToToday() ? " so far" : ""}</em></h3>
+        <div class="chart">${amPanelSvg(cats, v, split, max, yrs[j])}</div></div>`;
+    }).join("");
+  }
+  $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}</h2>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div>
       <div class="card-tools"><label class="op-fl"><span>Show</span>${showSel}</label>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
-    <div class="chart">${amCmpSvg(cats, yrs, data, split, lastIdx)}</div>`;
+    ${body}`;
 
   // --- Custom fields (attributes) ---
   const aMap = new Map();
