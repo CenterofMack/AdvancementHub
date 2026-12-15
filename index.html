@@ -6040,19 +6040,20 @@ function amBuild(csv) {
   const h = t[0].map(x => x.trim()), col = n => h.indexOf(n), find = re => h.findIndex(x => re.test(x));
   const ci = { id: col("Action System Record ID"), date: col("Action Date"), done: col("Action Completed"), status: col("Action Status"),
     cat: col("Action Category"), type: col("Action Type"), loc: col("Action Location"), cid: col("Constituent ID"), name: col("Name"),
-    pri: find(/priority/i), sys: find(/^(Constituent )?System Record ID$/i), opp: find(/^(Action )?Opportunity( Name)?$/i) };
+    pri: find(/priority/i), sys: find(/^(Constituent )?System Record ID$/i), opp: find(/^(Action )?Opportunity( Name)?$/i),
+    sum: find(/^Action Summary$/i) };
   if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
   const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
   const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
   // Action notes, if the query sends them: RE's Notes › All Notes gives "All Notes 1 1 Description" (the note's title)
   // and "All Notes 1 1 Notes" (the note). Description is RE's short summary line for the note; Notes is the full text.
   // Both show under "See notes", labeled as RE labels them. Any other Notes / Summary column that isn't a custom field counts as note text too.
-  // RE's All Notes fields, each shown under its own label: Description (the web view's Summary) and Notes, plus Author and Date
+  // RE's All Notes fields: Description (shown as "Summary", the web view's name for it) and Notes, plus Author and Date
   // when sent. Title is a database-view-only field, so it's left out even if the query sends it.
   const nf = re => h.findIndex(x => /^All Notes/i.test(x) && re.test(x));
   const noteF = { desc: nf(/\bDescription$/i), body: nf(/\bNotes$/i), author: nf(/\bAuthor$/i), date: nf(/\bDate$/i) };
   const noteTitleCols = [noteF.desc].filter(i => i >= 0);
-  const noteCols = h.map((x, i) => (i === noteF.body || (/\b(notes?|summary)\b/i.test(x) && !/^All Notes/i.test(x) && !/Description$/i.test(x))) ? i : -1).filter(i => i >= 0);
+  const noteCols = h.map((x, i) => (i === noteF.body || (/\b(notes?|summary)\b/i.test(x) && !/^All Notes/i.test(x) && !/Description$/i.test(x) && i !== ci.sum)) ? i : -1).filter(i => i >= 0);
   // Every other "... 1 1 Description" column is a custom field (attribute), grouped by its name
   const atCols = h.map((x, i) => {
     if (c4Cols.includes(i) || /^Media/i.test(x) || /^All Notes/i.test(x)) return null;
@@ -6074,12 +6075,12 @@ function amBuild(csv) {
     atCols.forEach(a => { const x = g(a.i); if (x) (attr[a.k] = attr[a.k] || []).push(x.replace(/\.0+$/, "")); });
     rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)), status: g(ci.status),
       cat, type, net: /^Networking Event$/i.test(type), first: cat === "Meeting" && /first visit/i.test(type),
-      loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri), sys: g(ci.sys), opp: g(ci.opp),
+      loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri), sys: g(ci.sys), opp: g(ci.opp), sum: g(ci.sum),
       frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr,
       noteTitle: noteTitleCols.map(g).filter(Boolean).join(" · "), notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"),
       note: { desc: g(noteF.desc), body: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"), author: g(noteF.author), date: amIso(g(noteF.date)) } });
   }
-  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length > 0 };
+  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length + (ci.sum >= 0 ? 1 : 0) > 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
@@ -6452,11 +6453,13 @@ function amOpenAction(r) {
     kv("Category", esc(r.cat)) + kv("Type", esc(r.type) + (r.first ? ' <span class="am-fv">First visit</span>' : "")) +
     (r.opp ? kv("Opportunity", esc(r.opp)) : "") + (r.loc ? kv("Location", esc(r.loc)) : "") + (r.pri ? kv("Priority", esc(r.pri)) : "") +
     kv("Fundraiser(s)", esc(r.frsRaw.join(", ") || "–")) + (r.c4 ? kv("Organization", esc(r.c4)) : "");
+  if (r.sum) html += `<h4>Summary</h4><div class="notes">${esc(r.sum)}</div>`;
   if (n.desc || n.body) {
     html += `<h4>Notes${n.author || n.date ? ` <span class="hm-muted" style="font-weight:400">· ${esc([n.author, n.date ? opDate(n.date) : ""].filter(Boolean).join(", "))}</span>` : ""}</h4>`;
-    if (n.desc) html += `<div class="hm-note-k">Description</div><div class="notes" style="margin-bottom:8px">${esc(n.desc)}</div>`;
+    // RE's web view calls the note's Description "Summary"
+    if (n.desc) html += `<div class="hm-note-k">Summary</div><div class="notes" style="margin-bottom:8px">${esc(n.desc)}</div>`;
     if (n.body) html += `<div class="hm-note-k">Notes</div><div class="notes">${esc(n.body)}</div>`;
-  } else if (AM.hasNotes) html += `<h4>Notes</h4><p class="hm-muted">No notes on this action.</p>`;
+  } else if (AM.hasNotes && !r.sum) html += `<h4>Notes</h4><p class="hm-muted">No summary or notes on this action.</p>`;
   // The action's own RE button goes first in the panel, styled like the constituent's Open in Raiser's Edge button
   if (r.id) html = `<p class="dr-actbtn"><a class="btn primary dr-open" id="dr-act-open" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open Action in RE</a></p>` + html;
   $("dr-body").innerHTML = html;
@@ -7932,7 +7935,7 @@ function homeUpRender() {
         return `<tr class="am-act${isOd ? " hm-odrow" : ""}" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
         <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
-        <td class="txt">${amMoreBtn(r)}${hasNotes && (r.note.desc || r.note.body) ? ' <span class="am-hasnote" title="Has notes">📝</span>' : ""}</td></tr>`; }).join("")}
+        <td class="txt">${amMoreBtn(r)}${hasNotes && (r.sum || r.note.desc || r.note.body) ? ' <span class="am-hasnote" title="Has a summary or notes">📝</span>' : ""}</td></tr>`; }).join("")}
       </tbody></table></div>
       ${list.length > shown.length ? `<div class="more"><span class="hm-muted">Showing ${shown.length.toLocaleString()} of ${list.length.toLocaleString()}</span><button type="button" class="btn" id="hm-up-more">Show 25 more</button><button type="button" class="btn" id="hm-up-all">Show all</button></div>` : ""}`
       : `<p class="hm-muted">${HMUP.show === "overdue" ? "Nothing overdue." : HMUP.show === "upcoming" ? "No upcoming actions." : "No open actions."}</p>`) +
