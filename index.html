@@ -995,8 +995,8 @@
   <div class="brand">Advancement Hub</div>
   <nav class="tabs" role="tablist" aria-label="Reports">
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="*" aria-selected="true" hidden>Home</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Overview" data-access="Projections" aria-selected="false" hidden>Overview</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Households" data-access="Projections" aria-selected="false" hidden>Projections Data</a>
+    <!-- Projections: one menu item; the Overview | Projections Data switch is at the top of each page -->
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Activity" data-access="Projections" aria-selected="false" hidden>Recent Activity</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides" aria-selected="false" hidden>Advancement Reports</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
@@ -1044,6 +1044,10 @@
         <button class="btn primary" id="ov-pdf">Download PDF</button>
       </div>
     </div>
+    <div class="segbtn pf-views proj-switch" role="group" aria-label="Projections view">
+      <button type="button" data-projv="Overview" aria-pressed="true">Overview</button>
+      <button type="button" data-projv="Households" aria-pressed="false">Projections Data</button>
+    </div>
     <div class="hero" id="hero"></div>
     <div class="ledgers" id="ledgers"></div>
     <p class="footnote">C3 = All-entities total − C4 − Non-MCPP C3 Revenue + Other MCPP C3 Revenue. C3 + C4 does not equal the all-entities total: DAF gifts and in-kind are left out of operations, and operations income and DAF grants are added.</p>
@@ -1072,6 +1076,10 @@
         <button class="btn" id="hh-xlsx">Download Excel</button>
         <button class="btn primary" id="hh-pdf">Download PDF</button>
       </div>
+    </div>
+    <div class="segbtn pf-views proj-switch" role="group" aria-label="Projections view">
+      <button type="button" data-projv="Overview" aria-pressed="false">Overview</button>
+      <button type="button" data-projv="Households" aria-pressed="true">Projections Data</button>
     </div>
     <div class="controls">
       <select id="f-fundraiser" aria-label="Fundraiser"><option value="">All fundraisers</option></select>
@@ -1593,14 +1601,20 @@ function deliver(blob, filename, fbId) {
 /* ===== Tabs & access ===== */
 let ACCESS = {};
 const allowed = key => String(ACCESS[key] || "").trim().toLowerCase() === "yes";
+// Projections holds two pages, Overview and Projections Data (panel-Households); PROJ_VIEW is the one showing.
+// selectTab("Overview") or selectTab("Households") still works and opens Projections on that page.
+let PROJ_VIEW = "Overview";
 function selectTab(name) {
+  if (name === "Overview" || name === "Households") { PROJ_VIEW = name; name = "Projections"; }
+  const page = name === "Projections" ? PROJ_VIEW : name;
+  document.querySelectorAll("[data-projv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.projv === PROJ_VIEW));
   document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name));
   document.querySelectorAll(".tabmenu").forEach(m => m.querySelector(".has-menu").setAttribute("aria-selected", !!m.querySelector(`.tabpop [data-tab="${name}"]`)));
   document.querySelectorAll(".subgroup").forEach(g => g.querySelector(".has-sub").setAttribute("aria-selected", !!g.querySelector(`.subpop [data-tab="${name}"]`)));
   closeMenu();
-  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + name);
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + page);
   closeDrawer();
-  if (name === "Households") requestAnimationFrame(sizeTopScroll);
+  if (page === "Households") requestAnimationFrame(sizeTopScroll);
   if (name === "BoardSlides" && !BS.month && !BS.loading) loadBoard();
   if (name === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
@@ -1612,8 +1626,9 @@ function selectTab(name) {
   if (name === "Home" && typeof homeRender === "function") homeRender();
   if (name === "StrategicPlan") { spRender(); if (!OP.loaded && !OP.loading) opLoad(); }
   if (name === "Activity") { raRender(); if (!OP.loaded && !OP.loading) opLoad(); }
-  if (name === "Households" && !OP.loaded && !OP.loading) opLoad();   // for the Date asked / Date funded columns
+  if (page === "Households" && !OP.loaded && !OP.loading) opLoad();   // for the Date asked / Date funded columns
 }
+document.querySelectorAll("[data-projv]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.projv)));
 /* Tabs are real links to the Hub's page in Raiser's Edge, so right-click → "Open link in new tab"
    and middle-click work. The Hub only runs inside RE, so the link opens the Hub page, and a short
    note left in this browser tells the new copy which tab to open. The note expires after 30 seconds. */
