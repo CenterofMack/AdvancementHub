@@ -311,6 +311,7 @@
   .drawer .kv span:last-child{font-variant-numeric:tabular-nums;text-align:right}
   .drawer .notes{white-space:pre-wrap;background:#F7F9FC;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:13px}
   .drawer .dr-open{margin-top:12px;padding:6px 12px;font-size:13px;display:inline-block;text-decoration:none}
+  .drawer .dr-actbtn{margin:12px 0 2px}.drawer .dr-actbtn .dr-open{margin-top:0}
   .edit{margin-top:6px;background:#F7F9FC;border:1px solid var(--line);border-radius:8px;padding:12px}
   .edit label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 3px}
   .edit input,.edit textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:#fff;font-size:13px}
@@ -568,7 +569,7 @@
   .op-tools input[type=search]{min-width:260px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
   th.op-sort{cursor:pointer;user-select:none}th.op-sort:hover{text-decoration:underline}
   .op-chartwrap.dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:20px;align-items:start}
-  .op-chartwrap #op-drawer{order:2}
+  .op-chartwrap #op-drawer,.op-chartwrap .op-drawer{order:2}
   .op-drawer{position:sticky;top:8px;max-height:640px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.08);display:flex;flex-direction:column;overflow:hidden}
   @media (max-width:900px){.op-chartwrap.dr{grid-template-columns:1fr}.op-drawer{position:static;max-height:420px}}
   .op-dr-head{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px 8px;border-bottom:1px solid var(--line)}
@@ -581,6 +582,22 @@
   .am-keys{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
   .am-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
   .am-chk{gap:6px;font-size:13px;color:var(--ink)}
+  .am-catgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+  @media (max-width:1000px){.am-catgrid{grid-template-columns:1fr}}
+  .am-catbar{cursor:pointer}.am-catbar:hover{opacity:.8}
+  .am-types{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+  .am-trow{display:grid;grid-template-columns:minmax(120px,210px) 1fr 64px;gap:10px;align-items:center;font-size:12.5px}
+  .am-tl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .am-tbars{display:flex;flex-direction:column;gap:2px}.am-tbars i{display:block;height:8px;border-radius:2px;min-width:1px}
+  .am-tbars i.c{background:#0090C1}.am-tbars i.p{background:#C9D6E3}
+  .am-tn{text-align:right;font-variant-numeric:tabular-nums}.am-tn small{display:block;color:var(--muted);font-size:11px}
+  .am-gapgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start;margin:6px 0 10px}
+  @media (max-width:1000px){.am-gapgrid{grid-template-columns:1fr}}
+  .am-hb{display:grid;grid-template-columns:48px 1fr 48px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+  .am-hb-bar{background:#EEF2F6;border-radius:3px;height:14px;overflow:hidden}.am-hb-bar i{display:block;height:100%;background:#006C85}
+  .am-hb-n{text-align:right;font-variant-numeric:tabular-nums}
+  .am-gaptbl td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .am-gaptbl{min-width:620px}
   .am-bar{cursor:pointer}.am-bar:hover rect,.am-bar:focus rect{opacity:.8}.am-bar:focus{outline:none}
   .am-fv{background:#FDEBC8;color:#7A4F00;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600}
   .am-panel{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
@@ -588,6 +605,7 @@
   .am-panel h3 span{color:var(--muted);font-weight:500}
   .am-panel h3 em{font-style:normal;font-weight:500;font-size:13px;color:var(--ink);margin-left:auto}
   #am-cat .chart{max-width:620px}
+  td.dim{color:#A7B0BE}
   .hm-od{color:var(--red);font-weight:600;font-size:12px}
   .hm-loadbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0 4px}
   .hm-upwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
@@ -1235,6 +1253,7 @@
         <div class="card" id="am-bar"></div>
         <div class="card" id="am-cat"></div>
         <div class="card" id="am-cmp"></div>
+        <div class="card" id="am-gap"></div>
         <details class="card op-sec"><summary><h2>Custom fields</h2></summary><div id="am-attr"></div></details>
         <p class="op-note" id="am-note"></p>
       </div>
@@ -6136,7 +6155,7 @@ function amCatSvg(cur, prev, y0, y1) {
     const cx = L + step * i + step / 2;
     [[prev[i], "#C9D6E3", -1, y1], [cur[i], "#0090C1", 0, y0]].forEach(([v, col, off, yr]) => {
       const x = cx + off * bw + (off ? -1 : 1);
-      g += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, H - B - y(v))}" fill="${col}" rx="2"><title>${esc(c)}, ${yr}: ${v.toLocaleString()}</title></rect>
+      g += `<rect class="am-catbar" data-amcat="${esc(c)}" x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, H - B - y(v))}" fill="${col}" rx="2"${AM.typeCat && AM.typeCat !== c ? ' opacity=".35"' : ""}><title>${esc(c)}, ${yr}: ${v.toLocaleString()}. Click to see its types.</title></rect>
         <text x="${x + bw / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="10.5" fill="${off ? "#8A94A3" : "#1C2533"}" font-weight="${off ? 400 : 600}">${v.toLocaleString()}</text>`;
     });
     g += `<text x="${cx}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="#5E6878">${esc(c)}</text>`;
@@ -6204,9 +6223,25 @@ function amRender() {
 
   // --- Category chart ---
   const byCat = l => AM_CATS.map(([c]) => l.filter(r => r.cat === c).length);
-  $("am-cat").innerHTML = `<div class="card-head"><div><h2>Actions by category, ${esc(y0)}</h2>
-      <div class="sub">${esc(amStatusWord())}, ${esc(amWinLabel())}. Meetings ${AM.net ? "include" : "leave out"} networking events.</div></div></div>
-    <div class="chart">${amCatSvg(byCat(pool[y0]), byCat(pool[y1]), y0, y1)}</div>`;
+  // Types: the top types this year beside last year (same dates); a category bar click narrows it to that category
+  const tPool = l => l.filter(r => !AM.typeCat || r.cat === AM.typeCat);
+  const tCount = l => { const m = new Map(); tPool(l).forEach(r => m.set(r.type, (m.get(r.type) || 0) + 1)); return m; };
+  const t0 = tCount(pool[y0]), t1 = tCount(pool[y1]);
+  const types = [...new Set([...t0.keys(), ...t1.keys()])].sort((p, q) => (t0.get(q) || 0) - (t0.get(p) || 0) || (t1.get(q) || 0) - (t1.get(p) || 0));
+  const topT = types.slice(0, 12), restN = types.length - topT.length, tmax = Math.max(1, ...topT.map(t => Math.max(t0.get(t) || 0, t1.get(t) || 0)));
+  $("am-cat").innerHTML = `<div class="am-catgrid"><div>
+      <div class="card-head"><div><h2>Actions by category, ${esc(y0)}</h2>
+      <div class="sub">${esc(amStatusWord())}, ${esc(amWinLabel())}. Meetings ${AM.net ? "include" : "leave out"} networking events. Click a category to see its types.</div></div></div>
+      <div class="chart">${amCatSvg(byCat(pool[y0]), byCat(pool[y1]), y0, y1)}</div></div>
+    <div><div class="card-head"><div><h2>Actions by type${AM.typeCat ? ": " + esc(AM.typeCat) : ""}</h2>
+      <div class="sub">Top ${topT.length} types, ${esc(y0)} beside ${esc(y1)} (same dates).${restN ? ` ${restN} smaller type${restN === 1 ? "" : "s"} not shown.` : ""}</div></div>
+      ${AM.typeCat ? `<div class="card-tools"><button type="button" class="btn sm am-more" id="am-type-all">All categories</button></div>` : ""}</div>
+      <div class="am-types">${topT.map(t => `<div class="am-trow"><span class="am-tl" title="${esc(t)}">${esc(t)}</span>
+        <span class="am-tbars"><i class="c" style="width:${((t0.get(t) || 0) / tmax * 100).toFixed(1)}%"></i><i class="p" style="width:${((t1.get(t) || 0) / tmax * 100).toFixed(1)}%"></i></span>
+        <span class="am-tn"><b>${(t0.get(t) || 0).toLocaleString()}</b><small>${(t1.get(t) || 0).toLocaleString()}</small></span></div>`).join("") || '<p class="hm-muted">No actions.</p>'}</div>
+      <div class="am-keys" style="margin-top:6px"><span class="am-key"><i style="background:#0090C1"></i>${esc(y0)}</span><span class="am-key"><i style="background:#C9D6E3"></i>${esc(y1)}, same dates</span></div></div></div>`;
+  $("am-cat").querySelectorAll("[data-amcat]").forEach(el => el.onclick = () => { AM.typeCat = AM.typeCat === el.dataset.amcat ? "" : el.dataset.amcat; amRender(); });
+  if ($("am-type-all")) $("am-type-all").onclick = () => { AM.typeCat = ""; amRender(); };
 
   // --- Comparison chart (Show dropdown, Year / Quarter / Month; Meetings split by first visits or location) ---
   const isM = AM.cat === "Meeting", segs = amSegs(), one = segs.length === 1;
@@ -6262,6 +6297,8 @@ function amRender() {
   // The filters may have changed what's behind the open list, so redraw it (or close it if its bar is gone)
   if (AM.dr) { if (document.querySelector(`#am-cmp [data-amb="${AM.dr.key}"]`)) amDrawerDraw(); else AM.dr = null; }
 
+  amGapRender();
+
   // --- Custom fields (attributes) ---
   const aMap = new Map();
   [y1, y0].forEach(y => pool[y].forEach(r => {
@@ -6288,6 +6325,98 @@ document.addEventListener("click", e => {
   else if (b.dataset.ams) AM.status = b.dataset.ams;
   amRender();
 });
+// ----- Actions before a meeting -----
+// For each completed meeting (category Meeting, not a networking event) dated in the picked year's window, the completed
+// actions with the same constituent after their previous meeting and before this one (same-day actions aren't counted).
+// With no earlier meeting in the data (first visits, mostly), everything before it counts, back to the start of the data.
+// Matched by constituent ID. The Fundraiser filter picks the meetings they're listed on; the actions before can be anyone's.
+const AMG = { kind: "all", sort: "n", dr: null };
+const AMG_CATS = [["Email", "Emails"], ["Phone Call", "Calls"], ["Mailing", "Mailings"], ["Task/Other", "Tasks / other"], ["Net", "Networking events"]];
+const amgCatOf = r => r.net ? "Net" : r.cat;
+const amIsMtg = r => r.done && r.cat === "Meeting" && !r.net;
+function amGapData() {
+  const y = AM.year, [a, b] = amWin(y), byCid = new Map();
+  AM.rows.forEach(r => { if (!r.done || !r.cid) return; (byCid.get(r.cid) || byCid.set(r.cid, []).get(r.cid)).push(r); });
+  byCid.forEach(l => l.sort((p, q) => p.d.localeCompare(q.d)));
+  const out = [], start = AM.rows.reduce((m, r) => r.d < m ? r.d : m, "9999");
+  byCid.forEach(list => {
+    let prev = null;
+    list.forEach(r => {
+      if (!amIsMtg(r)) return;
+      if (r.y === y && r.d >= a && r.d <= b && amMine(r)) {
+        const before = list.filter(x => x !== r && !amIsMtg(x) && x.d < r.d && (!prev || x.d > prev.d));
+        const n = {}; AMG_CATS.forEach(([k]) => n[k] = 0); before.forEach(x => { const k = amgCatOf(x); if (k in n) n[k]++; });
+        out.push({ m: r, prev, before, n, tot: before.length, first: r.first, days: prev ? Math.round((new Date(r.d) - new Date(prev.d)) / 864e5) : null });
+      }
+      prev = r;   // this meeting is the "previous meeting" for the next one, whatever its year
+    });
+  });
+  return { list: out, start };
+}
+function amGapRender() {
+  const box = $("am-gap"); if (!box || !AM.loaded) return;
+  const { list, start } = amGapData();
+  const pick = AMG.kind === "first" ? list.filter(g => g.first) : AMG.kind === "other" ? list.filter(g => !g.first) : list;
+  const avg = l => l.length ? (l.reduce((t, g) => t + g.tot, 0) / l.length) : 0;
+  const med = l => { if (!l.length) return 0; const v = l.map(g => g.tot).sort((p, q) => p - q), h = Math.floor(v.length / 2); return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+  const f1 = x => (Math.round(x * 10) / 10).toLocaleString();
+  const fv = list.filter(g => g.first), ot = list.filter(g => !g.first);
+  const catAvg = (l, k) => l.length ? l.reduce((t, g) => t + g.n[k], 0) / l.length : 0;
+  const buckets = [["0", g => g.tot === 0], ["1–2", g => g.tot >= 1 && g.tot <= 2], ["3–5", g => g.tot >= 3 && g.tot <= 5], ["6–10", g => g.tot >= 6 && g.tot <= 10], ["11+", g => g.tot >= 11]];
+  const bn = buckets.map(([l, f]) => [l, pick.filter(f).length]), bmax = Math.max(1, ...bn.map(x => x[1]));
+  const sorted = pick.slice().sort(AMG.sort === "date" ? (p, q) => q.m.d.localeCompare(p.m.d) : (p, q) => q.tot - p.tot || q.m.d.localeCompare(p.m.d));
+  const kb = (k, l, c) => `<button type="button" data-amgk="${k}" aria-pressed="${AMG.kind === k}">${l} <small>${c}</small></button>`;
+  const stat = (k, v, d) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
+  box.innerHTML = `<div class="card-head"><div><h2>Actions before a meeting, ${esc(AM.year)}</h2>
+      <div class="sub">For each completed meeting (${esc(amWinLabel())}), the completed actions with the same constituent since their previous meeting. For a first visit, or any meeting with no earlier one, everything before it counts, back to ${esc(opDate(start))} (the start of the action data). ${PF.fr ? `Meetings ${esc(PF.fr)} is listed on; the actions before can be anyone's.` : "All fundraisers."}</div></div></div>
+    <div class="pf-stats">
+      ${stat("Meetings", list.length.toLocaleString(), `${fv.length} first visits · ${ot.length} other`)}
+      ${stat("Actions before a meeting", f1(avg(list)), `average · median ${f1(med(list))}`)}
+      ${stat("Before a first visit", f1(avg(fv)), `average · median ${f1(med(fv))}`)}
+      ${stat("Before other meetings", f1(avg(ot)), `average · median ${f1(med(ot))}`)}
+      ${stat("With nothing before", list.length ? Math.round(list.filter(g => !g.tot).length / list.length * 100) + "%" : "–", "no completed actions since the last meeting")}
+    </div>
+    <div class="am-gapgrid">
+      <div><h3 class="op-h3">Average actions before a meeting, by category</h3>
+        <table class="bs op-tbl"><thead><tr><th class="txt">Category</th><th>First visits</th><th>Other meetings</th><th class="hl">All meetings</th></tr></thead><tbody>
+        ${AMG_CATS.map(([k, l]) => `<tr><td class="txt">${l}</td><td>${f1(catAvg(fv, k))}</td><td>${f1(catAvg(ot, k))}</td><td class="hl">${f1(catAvg(list, k))}</td></tr>`).join("")}
+        <tr class="op-strong"><td class="txt">All actions</td><td>${f1(avg(fv))}</td><td>${f1(avg(ot))}</td><td class="hl">${f1(avg(list))}</td></tr></tbody></table></div>
+      <div><h3 class="op-h3">How many actions came before</h3>
+        ${bn.map(([l, c]) => `<div class="am-hb"><span class="am-hb-l">${l}</span><span class="am-hb-bar"><i style="width:${(c / bmax * 100).toFixed(1)}%"></i></span><span class="am-hb-n">${c.toLocaleString()}</span></div>`).join("")}
+        <p class="op-note">Meetings by the number of completed actions before them${AMG.kind === "first" ? " (first visits)" : AMG.kind === "other" ? " (other meetings)" : ""}.</p></div>
+    </div>
+    <div class="op-filters"><div class="op-fl"><span>Meetings</span><div class="segbtn" role="group">${kb("all", "All", list.length)}${kb("first", "First visits", fv.length)}${kb("other", "Other meetings", ot.length)}</div></div>
+      <div class="op-fl"><span>Sort</span><div class="segbtn" role="group"><button type="button" data-amgs="n" aria-pressed="${AMG.sort === "n"}">Most actions first</button><button type="button" data-amgs="date" aria-pressed="${AMG.sort === "date"}">Newest first</button></div></div></div>
+    <div class="op-chartwrap" id="am-gapwrap"><aside class="op-drawer" id="am-gapdr" hidden></aside><div>
+    ${sorted.length ? `<div class="hm-upwrap"><table class="bs op-tbl am-gaptbl"><thead><tr><th class="txt">Meeting</th><th class="txt">Constituent</th><th>Before</th>${AMG_CATS.map(([, l]) => `<th>${l.replace(" / other", "").replace(" events", "")}</th>`).join("")}<th class="txt"></th></tr></thead><tbody>
+      ${sorted.map((g, i) => `<tr><td class="txt">${esc(opDate(g.m.d))}<small>${g.days === null ? "no earlier meeting" : g.days.toLocaleString() + " days since last"}</small></td>
+        <td class="txt">${esc(g.m.name)} <span class="hm-muted">(${esc(g.m.cid)})</span><small>${esc(g.m.type)}${g.first ? ' <span class="am-fv">First visit</span>' : ""}</small></td><td class="hl"><b>${g.tot}</b></td>
+        ${AMG_CATS.map(([k]) => `<td${g.n[k] ? "" : ' class="dim"'}>${g.n[k]}</td>`).join("")}
+        <td class="txt">${g.tot ? `<button type="button" class="btn sm am-more" data-amgi="${i}">View</button>` : ""}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hm-muted">No completed meetings here.</p>`}</div></div>
+    <p class="op-note">Matched on the constituent the actions are recorded on, so actions logged on a spouse or a related organization aren't counted. Same-day actions aren't counted as "before." Meetings early in 2024 may show fewer actions, since the data starts ${esc(opDate(start))}.</p>`;
+  AMG.rows = sorted;
+  box.querySelectorAll("[data-amgk]").forEach(b => b.onclick = () => { AMG.kind = b.dataset.amgk; AMG.dr = null; amGapRender(); });
+  box.querySelectorAll("[data-amgs]").forEach(b => b.onclick = () => { AMG.sort = b.dataset.amgs; AMG.dr = null; amGapRender(); });
+  box.querySelectorAll("[data-amgi]").forEach(b => b.onclick = () => { AMG.dr = AMG.rows[+b.dataset.amgi]; amGapDrawer(); });
+  if (AMG.dr && sorted.includes(AMG.dr)) amGapDrawer(); else AMG.dr = null;
+}
+// Side panel: the actions that came before one meeting, oldest first
+function amGapDrawer() {
+  const g = AMG.dr, el = $("am-gapdr"); if (!el || !g) return;
+  const l = g.before.slice().sort((p, q) => p.d.localeCompare(q.d));
+  el.innerHTML = `<div class="op-dr-head"><div><h3>${esc(g.m.name)}</h3><div class="sub">${g.first ? "First visit" : "Meeting"} ${esc(opDate(g.m.d))} · ${g.tot} action${g.tot === 1 ? "" : "s"} before${g.prev ? `, since the ${esc(opDate(g.prev.d))} meeting` : ""}</div></div>
+      <button type="button" class="op-dr-x" id="am-gapdr-x" aria-label="Close">×</button></div>
+    <div class="op-dr-list">${l.map(r => `<div class="op-dr-item">
+        <div class="op-dr-top"><b>${esc(r.cat)} · ${esc(r.type)}</b><span>${esc(opDate(r.d))}</span></div>
+        ${r.opp ? `<div class="hm-muted" style="font-size:12.5px">Opportunity: ${esc(r.opp)}</div>` : ""}
+        <div class="op-dr-meta">${esc(r.frsRaw.join(", ") || "no fundraiser listed")}${r.loc ? " · " + esc(r.loc) : ""}</div>
+        <div style="margin-top:6px">${amMoreBtn(r)}</div></div>`).join("")}
+      <div class="op-dr-item"><b>${g.first ? "First visit" : "Meeting"}</b> · ${esc(g.m.type)} · ${esc(opDate(g.m.d))}<div style="margin-top:6px">${amMoreBtn(g.m)}</div></div></div>`;
+  el.hidden = false; $("am-gapwrap").classList.add("dr");
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("am-gapdr-x").onclick = () => { AMG.dr = null; el.hidden = true; $("am-gapwrap").classList.remove("dr"); };
+}
 // ----- Click a bar: side panel listing the actions in it (same panel as Opportunities) -----
 // Click the gold part for first visits only, the teal part for the other meetings, or the number on top for all of them.
 const amIdx = r => AM.per === "month" ? r.m - 1 : AM.per === "quarter" ? Math.floor((r.m - 1) / 3) : 0;
@@ -6328,7 +6457,8 @@ function amOpenAction(r) {
     if (n.desc) html += `<div class="hm-note-k">Description</div><div class="notes" style="margin-bottom:8px">${esc(n.desc)}</div>`;
     if (n.body) html += `<div class="hm-note-k">Notes</div><div class="notes">${esc(n.body)}</div>`;
   } else if (AM.hasNotes) html += `<h4>Notes</h4><p class="hm-muted">No notes on this action.</p>`;
-  if (r.id) html += `<p style="margin-top:16px"><a class="btn" id="dr-act-open" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open Action in RE</a></p>`;
+  // The action's own RE button goes first in the panel, styled like the constituent's Open in Raiser's Edge button
+  if (r.id) html = `<p class="dr-actbtn"><a class="btn primary dr-open" id="dr-act-open" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open Action in RE</a></p>` + html;
   $("dr-body").innerHTML = html;
   $("dr-open").hidden = !sid;
   $("dr-open").href = sid ? RECORD_URL(sid) : "#";
