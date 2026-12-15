@@ -6094,8 +6094,8 @@ function amRender() {
     }).join("");
   }
   $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}</h2>
-      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div>
-      <div class="card-tools"><label class="op-fl"><span>Show</span>${showSel}</label>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div></div>
+    <div class="op-filters"><label class="op-fl"><span>Show</span>${showSel}</label><div class="op-fl"><span>By</span>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
     ${body}`;
 
   // --- Custom fields (attributes) ---
