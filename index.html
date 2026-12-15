@@ -1476,11 +1476,6 @@
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="rq-body"></div>
   </div>
-  <div class="hm-modal hm-modal-sm" id="am-modal" role="dialog" aria-modal="true" aria-labelledby="am-modal-t" hidden>
-    <div class="hm-modalhead"><div><h2 id="am-modal-t">Actions</h2><div class="asof" id="am-modal-sub"></div></div>
-      <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
-    <div class="hm-modalbody" id="am-modal-body"></div>
-  </div>
   <div class="hm-modal hm-modal-sm" id="pi-modal" role="dialog" aria-modal="true" aria-labelledby="pi-modal-t" hidden>
     <div class="hm-modalhead"><div><h2 id="pi-modal-t">Update Philanthropic Interests</h2><div class="asof">Preview · not built yet</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
@@ -5902,7 +5897,7 @@ function amBuild(csv) {
   const h = t[0].map(x => x.trim()), col = n => h.indexOf(n), find = re => h.findIndex(x => re.test(x));
   const ci = { id: col("Action System Record ID"), date: col("Action Date"), done: col("Action Completed"), status: col("Action Status"),
     cat: col("Action Category"), type: col("Action Type"), loc: col("Action Location"), cid: col("Constituent ID"), name: col("Name"),
-    pri: find(/priority/i) };
+    pri: find(/priority/i), sys: find(/^(Constituent )?System Record ID$/i) };
   if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
   const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
   const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
@@ -5927,7 +5922,7 @@ function amBuild(csv) {
     atCols.forEach(a => { const x = g(a.i); if (x) (attr[a.k] = attr[a.k] || []).push(x.replace(/\.0+$/, "")); });
     rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)), status: g(ci.status),
       cat, type, net: /^Networking Event$/i.test(type), first: cat === "Meeting" && /first visit/i.test(type),
-      loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri),
+      loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri), sys: g(ci.sys),
       frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr });
   }
   return { rows, left, hasPri: ci.pri >= 0 };
@@ -6022,10 +6017,11 @@ function amPanelSvg(cats, vals, split, max, title, keyOf) {
     if (d) {
       const yTop = y(d.tot), yMid = y(split ? d.first : 0), small = bw < 40;
       g += `<g class="am-bar" data-amb="${esc(keyOf(i))}" tabindex="0" role="button"><title>${esc(title)} ${esc(c)}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}. Click to see who's included.</title>
-        <rect x="${x}" y="${yTop}" width="${bw}" height="${Math.max(0, yMid - yTop)}" fill="#006C85" rx="2"/>`;
-      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${bw}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}"/>`;
-      g += `</g><text x="${cx}" y="${yTop - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533">${d.tot.toLocaleString()}</text>`;
-      if (split && d.first && H - B - yMid >= 14) g += `<text x="${cx}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${small ? 9.5 : 11.5}" fill="#1C2533">${d.first}</text>`;
+        <rect x="${x}" y="${yTop}" width="${bw}" height="${Math.max(0, yMid - yTop)}" fill="#006C85" rx="2"${split ? ' data-amk="other"' : ""}/>`;
+      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${bw}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}" data-amk="first"/>`;
+      g += `<text x="${cx}" y="${yTop - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533" data-amk="all">${d.tot.toLocaleString()}</text>`;
+      if (split && d.first && H - B - yMid >= 14) g += `<text x="${cx}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${small ? 9.5 : 11.5}" fill="#1C2533" data-amk="first">${d.first}</text>`;
+      g += `</g>`;
     } else g += `<text x="${cx}" y="${H - B - 6}" text-anchor="middle" font-size="11" fill="#A7B0BE">–</text>`;
     g += `<text x="${cx}" y="${H - B + 17}" text-anchor="middle" font-size="12" fill="#1C2533" font-weight="600">${esc(c)}</text>`;
   });
@@ -6093,17 +6089,29 @@ function amRender() {
     const yv = data.map(v => v[0]);
     body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), yv, split, max, "By year", i => `${yrs[i]}|0`)}</div>`;
   } else {
-    // One chart per year, this year first
+    // One chart per year, this year first, each ending in a Total bar (like Opportunities); all on one scale
+    const withTot = data.map(v => v.concat([{ tot: tot(v), first: fst(v) }]));
+    const tmax = niceMax(Math.max(1, ...withTot.map(v => v[v.length - 1].tot)) * 1.15);
     body = key + [2, 1, 0].map(j => {
       const v = data[j], t = tot(v), f = fst(v);
       return `<div class="am-panel"><h3>${names[j]} <span>${esc(yrs[j])}</span><em>${t.toLocaleString()} ${esc(lbl)}${split ? ` · ${f.toLocaleString()} first visits` : ""}${j === 2 && amToToday() ? " so far" : ""}</em></h3>
-        <div class="chart">${amPanelSvg(cats, v, split, max, yrs[j], i => `${yrs[j]}|${i}`)}</div></div>`;
+        <div class="chart">${amPanelSvg(cats.concat(["Total"]), withTot[j], split, tmax, yrs[j], i => i === cats.length ? `${yrs[j]}|T` : `${yrs[j]}|${i}`)}</div></div>`;
     }).join("");
+    // Totals table: each year by period, with a Total column
+    const cell = x => x === null ? "–" : x.toLocaleString();
+    const trow = (label, v, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td class="txt">${label}</td>${v.map(x => `<td>${cell(x)}</td>`).join("")}<td class="hl">${v.reduce((a, x) => a + (x || 0), 0).toLocaleString()}</td></tr>`;
+    body += `<div class="bs-tablewrap" style="max-width:${AM.per === "month" ? 1100 : 760}px;margin-top:14px"><table class="bs"><thead><tr><th class="txt"></th>${cats.map(c => `<th>${c}</th>`).join("")}<th class="hl">Total</th></tr></thead><tbody>
+      ${[2, 1, 0].map(j => { const v = data[j];
+        return trow(`${esc(yrs[j])} ${esc(amLabel(AM.cat).replace(/ \(visits\)/, "").toLowerCase())}`, v.map(x => x ? x.tot : null), "op-strong")
+          + (split ? trow("&nbsp;&nbsp;First visits", v.map(x => x ? x.first : null)) + trow("&nbsp;&nbsp;Other meetings", v.map(x => x ? x.tot - x.first : null)) : ""); }).join("")}
+    </tbody></table></div>`;
   }
   $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}</h2>
-      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Click a bar to see who's included.</div></div></div>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} ${split ? "Click the gold for first visits, the teal for other meetings, or the number on top for all." : "Click a bar to see who's included."}</div></div></div>
     <div class="op-filters"><label class="op-fl"><span>Show</span>${showSel}</label><div class="op-fl"><span>By</span>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
-    ${body}`;
+    <div class="op-chartwrap" id="am-chartwrap"><aside class="op-drawer" id="am-drawer" hidden></aside><div>${body}</div></div>`;
+  // The filters may have changed what's behind the open list, so redraw it (or close it if its bar is gone)
+  if (AM.dr) { if (document.querySelector(`#am-cmp [data-amb="${AM.dr.key}"]`)) amDrawerDraw(); else AM.dr = null; }
 
   // --- Custom fields (attributes) ---
   const aMap = new Map();
@@ -6126,43 +6134,73 @@ function amRender() {
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-ams]"); if (!b) return;
   if (b.dataset.amy) AM.year = b.dataset.amy;
-  else if (b.dataset.amp) AM.per = b.dataset.amp;
+  else if (b.dataset.amp) { AM.per = b.dataset.amp; AM.dr = null; }
   else if (b.dataset.ams) AM.status = b.dataset.ams;
   amRender();
 });
-// ----- Click a bar: pop-up listing the actions in it -----
-const AMBAR = { key: "", all: false };
+// ----- Click a bar: side panel listing the actions in it (same panel as Opportunities) -----
+// Click the gold part for first visits only, the teal part for the other meetings, or the number on top for all of them.
 const amIdx = r => AM.per === "month" ? r.m - 1 : AM.per === "quarter" ? Math.floor((r.m - 1) / 3) : 0;
-function amBarOpen(key) {
-  AMBAR.key = key; AMBAR.all = false;
-  amBarDraw();
-  hmModalOpen("am-modal");
-  // Inside RE the Hub is full height, so put the pop-up where the person is looking
-  const m = $("am-modal");
-  visibleArea().then(a => { if (a && !m.hidden) { m.style.position = "absolute"; m.style.top = (a.top + 12) + "px"; m.style.maxHeight = Math.max(320, a.height - 24) + "px"; } });
+// The last period with a bar: this year's completed actions stop at today's month or quarter
+const amLastIdx = y => y === AM.year && amToToday() ? (AM.per === "month" ? new Date().getMonth() : AM.per === "quarter" ? Math.floor(new Date().getMonth() / 3) : 0) : (AM.per === "month" ? 11 : AM.per === "quarter" ? 3 : 0);
+// RE record links: the action query's Constituent System Record ID if it's there, otherwise the Projections households
+function amSid(r) {
+  if (r.sys) return r.sys;
+  if (!AM.sidMap || AM.sidMapN !== ROWS.length) {
+    AM.sidMap = new Map(); AM.sidMapN = ROWS.length;
+    ROWS.forEach(x => { const id = String(x.ID || "").trim(), sid = String(x["System Record ID"] || "").trim(); if (id && sid) AM.sidMap.set(id, sid); });
+  }
+  return AM.sidMap.get(r.cid) || "";
 }
-function amBarDraw() {
-  const [y, iS] = AMBAR.key.split("|"), i = +iS, [a, b] = amWin(y);
-  const rows = AM.rows.filter(r => r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r) && amIdx(r) === i && (AM.per !== "year" || (r.d >= a && r.d <= b)))
-    .sort((p, q) => p.d.localeCompare(q.d) || p.name.localeCompare(q.name));
-  const per = AM.per === "month" ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i] + " " + y
-    : AM.per === "quarter" ? `Q${i + 1} ${y}` : `${y} (${amWinLabel()})`;
-  const split = AM.cat === "Meeting", nFirst = rows.filter(r => r.first).length;
-  $("am-modal-t").textContent = `${amLabel(AM.cat)}, ${per}`;
-  $("am-modal-sub").innerHTML = `${rows.length.toLocaleString()} ${esc(amStatusWord().toLowerCase())} action${rows.length === 1 ? "" : "s"}${split ? ` · ${nFirst.toLocaleString()} first visits` : ""} · ${PF.fr ? esc(PF.fr) : "all fundraisers"}${split && AM.net ? " · networking events included" : ""}`;
-  const shown = AMBAR.all ? rows : rows.slice(0, 200);
-  $("am-modal-body").innerHTML = rows.length ? `<table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Type</th><th class="txt">Fundraiser(s)</th>${AM.hasPri ? '<th class="txt">Priority</th>' : ""}</tr></thead><tbody>
-      ${shown.map(r => `<tr><td class="txt">${esc(opDate(r.d))}</td><td class="txt">${esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.first ? ' <span class="am-fv">First visit</span>' : ""}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
-        <td class="txt">${esc(r.type)}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}</tr>`).join("")}
-    </tbody></table>${rows.length > 200 ? `<p><button type="button" class="btn" id="am-modal-more">${AMBAR.all ? "Show the first 200" : `Show all ${rows.length.toLocaleString()}`}</button></p>` : ""}`
-    : `<p class="hm-muted">No actions here.</p>`;
-  const more = $("am-modal-more"); if (more) more.onclick = () => { AMBAR.all = !AMBAR.all; amBarDraw(); };
+function amBarOpen(key, part) {
+  AM.dr = { key, part: part || "all", sort: AM.dr && AM.dr.key === key && AM.dr.part === (part || "all") ? AM.dr.sort : "date" };
+  amDrawerDraw();
 }
-document.addEventListener("click", e => { const g = e.target.closest && e.target.closest("#am-cmp [data-amb]"); if (g) amBarOpen(g.dataset.amb); });
-document.addEventListener("keydown", e => { const g = e.target.closest && e.target.closest("#am-cmp [data-amb]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); amBarOpen(g.dataset.amb); } });
+function amDrawerClose() { AM.dr = null; const el = $("am-drawer"); if (el) el.hidden = true; const w = $("am-chartwrap"); if (w) w.classList.remove("dr"); }
+function amDrawerDraw() {
+  const d = AM.dr, el = $("am-drawer"); if (!el) return; if (!d) return amDrawerClose();
+  const [y, iS] = d.key.split("|"), whole = iS === "T", i = whole ? -1 : +iS, [a, b] = amWin(y), last = amLastIdx(y);
+  let rows = AM.rows.filter(r => r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r) && (whole ? amIdx(r) <= last : amIdx(r) === i) && (AM.per !== "year" || (r.d >= a && r.d <= b)));
+  if (d.part === "first") rows = rows.filter(r => r.first);
+  if (d.part === "other") rows = rows.filter(r => !r.first);
+  rows.sort(d.sort === "name" ? (p, q) => p.name.localeCompare(q.name) || q.d.localeCompare(p.d)
+    : d.sort === "type" ? (p, q) => p.type.localeCompare(q.type) || q.d.localeCompare(p.d)
+    : (p, q) => q.d.localeCompare(p.d) || p.name.localeCompare(q.name));
+  const per = whole ? `${y} total${amToToday() && y === AM.year ? " so far" : ""}` : AM.per === "month" ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i] + " " + y
+    : AM.per === "quarter" ? `Q${i + 1} ${y}` : `${y}`;
+  const what = d.part === "first" ? "First visits" : d.part === "other" ? "Other meetings" : amLabel(AM.cat);
+  const nFirst = d.part === "all" && AM.cat === "Meeting" ? rows.filter(r => r.first).length : 0;
+  const shown = d.all ? rows : rows.slice(0, 200);
+  const sb = (k, l) => `<button type="button" data-ams2="${k}" aria-pressed="${d.sort === k}">${l}</button>`;
+  el.innerHTML = `<div class="op-dr-head"><div><h3>${esc(what)} · ${esc(per)}</h3>
+      <div class="sub">${rows.length.toLocaleString()} ${esc(amStatusWord().toLowerCase())} action${rows.length === 1 ? "" : "s"}${nFirst ? ` · ${nFirst} first visits` : ""} · ${PF.fr ? esc(PF.fr) : "all fundraisers"}</div></div>
+      <button type="button" class="op-dr-x" id="am-dr-x" aria-label="Close">×</button></div>
+    <div class="op-dr-sort">Sort by <div class="segbtn" role="group">${sb("date", "Date")}${sb("name", "Constituent")}${sb("type", "Type")}</div></div>
+    <div class="op-dr-list">${shown.map(r => { const sid = amSid(r);
+      return `<div class="op-dr-item">
+        <div class="op-dr-top"><b>${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
+        <div>${esc(r.type)}${r.loc ? ` <span class="hm-muted">· ${esc(r.loc)}</span>` : ""}</div>
+        <div class="op-dr-meta"><span class="op-pill ${r.done ? "op-Funded" : "op-Open"}">${r.done ? "Completed" : "Open"}</span> ${esc(opDate(r.d))} · ${esc(r.frsRaw.join(", ") || "no fundraiser listed")}${r.pri ? ` · ${esc(r.pri)} priority` : ""}${r.c4 ? ' · <span class="op-flag">C4</span>' : ""}</div>
+      </div>`; }).join("") || `<p class="op-note">None.</p>`}
+      ${rows.length > 200 ? `<p><button type="button" class="btn" id="am-dr-more">${d.all ? "Show the first 200" : `Show all ${rows.length.toLocaleString()}`}</button></p>` : ""}</div>`;
+  el.hidden = false; $("am-chartwrap").classList.add("dr");
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("am-dr-x").onclick = amDrawerClose;
+  el.querySelectorAll("[data-ams2]").forEach(btn => btn.onclick = () => { d.sort = btn.dataset.ams2; amDrawerDraw(); });
+  const more = $("am-dr-more"); if (more) more.onclick = () => { d.all = !d.all; amDrawerDraw(); };
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest && e.target.closest("#am-cmp [data-amb]"); if (!g) return;
+  const part = e.target.closest("[data-amk]"); amBarOpen(g.dataset.amb, part ? part.dataset.amk : "all");
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && AM.dr) { amDrawerClose(); return; }
+  const g = e.target.closest && e.target.closest("#am-cmp [data-amb]");
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); amBarOpen(g.dataset.amb, "all"); }
+});
 document.addEventListener("change", e => {
   if (!e.target) return;
-  if (e.target.id === "am-cat-sel") { AM.cat = e.target.value; amRender(); }
+  if (e.target.id === "am-cat-sel") { AM.cat = e.target.value; AM.dr = null; amRender(); }
   if (e.target.id === "am-net") { AM.net = e.target.checked; amRender(); }
 });
 
@@ -7576,7 +7614,7 @@ function homeWorth(fr) {
 let hmLastFocus = null;
 function hmModalOpen(id) { hmLastFocus = document.activeElement; const m = $(id); m.hidden = false; $("hm-scrim").hidden = false; document.body.classList.add("hm-noscroll"); const f = m.querySelector("input,button,select,textarea"); if (f) f.focus(); }
 function hmModalClose() {
-  ["ah-modal", "pi-modal", "rq-modal", "am-modal"].forEach(id => { const m = $(id); if (m) { m.hidden = true; m.style.position = ""; m.style.top = ""; m.style.maxHeight = ""; } });
+  ["ah-modal", "pi-modal", "rq-modal"].forEach(id => { const m = $(id); if (m) m.hidden = true; });
   $("hm-scrim").hidden = true; document.body.classList.remove("hm-noscroll");
   if (hmLastFocus && hmLastFocus.focus) hmLastFocus.focus();
 }
