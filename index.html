@@ -593,6 +593,8 @@
   .hm-upwrap thead th{position:sticky;top:0;z-index:1;background:#F2F5F8}
   th.hm-sort{cursor:pointer;user-select:none;white-space:nowrap}th.hm-sort:hover{text-decoration:underline}
   th.hm-sort[aria-sort="ascending"]::after{content:" ▲";font-size:9px}th.hm-sort[aria-sort="descending"]::after{content:" ▼";font-size:9px}
+  .am-act{cursor:pointer}tr.am-act:hover td{background:#F2F6FA}div.am-act:hover{background:#F7F9FC}.am-act:focus{outline:2px solid #9FCBD8;outline-offset:-2px}
+  .am-hasnote{color:#006C85;font-weight:600;font-size:12.5px;white-space:nowrap}
   tr.hm-noterow td{background:#FAFBFC;text-align:left;white-space:normal}
   .hm-note{font-size:13px;line-height:1.45;color:var(--ink);padding:6px 4px 8px;max-width:none}
   .hm-note-k{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-top:6px}
@@ -1587,10 +1589,23 @@ const OWNER = "Chris Smith";
 const ENV_ID = "p-6dq4GyJXXEarYflLLsQhUA";
 const APPEAL_URL = id => `https://host.nxt.blackbaud.com/cfa/appeals/${encodeURIComponent(id)}?envid=${ENV_ID}&appeal-active-tab=overview`;
 const RECORD_URL = id => `https://host.nxt.blackbaud.com/constituent/records/${encodeURIComponent(id)}?envid=${ENV_ID}&svcid=renxt`;
+// Open a Raiser's Edge page from inside the Hub. RE runs the Hub in a frame and blocks plain links from replacing
+// the page, so open a new tab (like the Projections panel's button); if the browser blocks that, ask RE to go there.
+function openRE(url) {
+  const w = window.open(url, "_blank");
+  if (w) { try { w.opener = null; } catch (_) {} } else if (typeof client !== "undefined" && client && client.navigate) client.navigate({ url });
+}
+// Any RE link in the Hub (constituent, opportunity, appeal, action) opens that way on a normal click.
+// Right-click → Open in new tab still works, since they're real links.
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="https://host.nxt.blackbaud.com/"]');
+  if (!a || a.id === "dr-open" || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); openRE(a.href);
+});
 // An action's own record page in RE (Action System Record ID)
 const ACTION_URL = id => `https://host.nxt.blackbaud.com/constituent-actions/records/${encodeURIComponent(id)}?envid=${ENV_ID}&svcid=renxt`;
 // The action's type, linked to its RE action record when the ID is there
-const amActLink = (r, text) => r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_top" title="Open this action in Raiser's Edge">${text}</a>` : text;
+const amActLink = (r, text) => r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener" title="Open this action in Raiser's Edge">${text}</a>` : text;
 const PAGE = 100;
 const CONF = "MCPP - Confidential";
 
@@ -5571,7 +5586,7 @@ function opDrawerDraw() {
       <button type="button" class="op-dr-x" id="op-dr-x" aria-label="Close">×</button></div>
     <div class="op-dr-sort">Sort by <div class="segbtn" role="group"><button type="button" data-ops="date" aria-pressed="${d.sort === "date"}">Date</button><button type="button" data-ops="amount" aria-pressed="${d.sort === "amount"}">Amount</button></div></div>
     <div class="op-dr-list">${list.map(o => `<div class="op-dr-item">
-        <div class="op-dr-top"><b>${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_top">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</b><span>${money(amtOf(o) || 0)}</span></div>
+        <div class="op-dr-top"><b>${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</b><span>${money(amtOf(o) || 0)}</span></div>
         <div>${esc(o.name)}</div>
         <div class="op-dr-meta"><span class="op-pill op-${o.group}">${esc(o.group)}</span> ${opDate(dateOf(o))}${o.funded && d.amt !== "funded" ? " · funded " + short(o.funded) : ""} · ${esc(o.fundraisers.join(", ") || "no fundraiser listed")}</div>
       </div>`).join("") || `<p class="op-note">None.</p>`}</div>`;
@@ -5618,7 +5633,7 @@ function opRenderAll() {
     </div>
     <div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr>${th("hh", "Household", "txt")}${th("name", "Opportunity", "txt")}${th("status", "Status")}${th("date", "Asked")}${th("ask", "Amount")}${th("funded", "Funded")}<th class="txt">Fundraisers on it</th>${OP.frs.size ? `<th class="txt">How it's theirs</th>` : `<th class="txt">Assigned</th>`}</tr></thead><tbody>
     ${list.map(o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_top">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}${opIsC4(o) ? " · C4" : ""}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group)}</span>${o.group === "Closed" || o.group === "Committed" ? `<small>${esc(o.status.replace(/^(Closed|Committed)\s*[-–]?\s*/i, "").replace(/[()]/g, ""))}</small>` : ""}</td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}<small>${o.askDate ? "" : "added " + opDate(o.added)}</small></td>
@@ -5688,7 +5703,7 @@ function raActRender() {
     </div>
     ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th><th class="txt">Location</th><th class="txt">Fundraisers</th></tr></thead><tbody>
       ${shown.map(r => { const sid = amSid(r);
-        return `<tr><td>${opDate(r.d)}</td><td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        return `<tr class="am-act" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td>${opDate(r.d)}</td><td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}${r.first ? ' <span class="am-fv">First visit</span>' : ""}</td><td class="txt">${esc(r.loc || "–")}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`; }).join("")}
     </tbody></table></div>${shownAll.length > 200 ? `<p><button type="button" class="btn" id="ra-a-more">${RA.aAll ? "Show the first 200" : `Show all ${shownAll.length.toLocaleString()}`}</button></p>` : ""}`
     : `<div class="notice"><p>No completed ${RA.aCat === "all" ? "actions" : esc((RA_ACAT.find(x => x[0] === RA.aCat) || [, ""])[1].toLowerCase())} in the last ${RA_DAYS} days${RA.aFr ? " for " + esc(RA.aFr) : ""}.</p></div>`}
@@ -5732,7 +5747,7 @@ function raRender() {
   const asked = of(/^Asked/), committed = of(/^Committed/), funded = of(/^Funded/), added = of(/^Added/);
   const shown = RA.show === "all" ? ev : ev.filter(e => e.what.startsWith(RA.show));
   $("ra-asof").textContent = `Last ${RA_DAYS} days (${opDate(from)} – ${opDate(to)})` + (OP.updated ? ` · updated from Raiser's Edge ${opDate(OP.updated.slice(0, 10))}` : "");
-  const hh = o => o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_top">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name);
+  const hh = o => o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name);
   box.innerHTML = `<div class="card-head"><div><h2>Proposals</h2><div class="sub">Asked, committed, funded, or newly added in the last ${RA_DAYS} days, newest first.</div></div></div>
     <div class="stats">
       <div class="stat"><div class="k">Asked</div><div class="v">${asked.length} · ${short(sumOf(asked))}</div></div>
@@ -5786,7 +5801,7 @@ function rgRender() {
   const nameCell = g => {
     const r = byId[String(g.household)];
     if (r) { POOL.push(r); return `<td class="txt name"><button type="button" data-rgi="${POOL.length - 1}">${esc(g.householdName || r.Name)}</button>`; }
-    return `<td class="txt">${g.sys ? `<a href="${RECORD_URL(g.sys)}" target="_top">${esc(g.householdName || g.household)}</a>` : esc(g.householdName || g.household)}`;
+    return `<td class="txt">${g.sys ? `<a href="${RECORD_URL(g.sys)}" target="_blank" rel="noopener">${esc(g.householdName || g.household)}</a>` : esc(g.householdName || g.household)}`;
   };
   const daf = shown.some(g => g.dafPledge);
   box.innerHTML = `<div class="card-head"><div><h2>Gifts</h2><div class="sub">Every gift in the last ${RA_DAYS} days, newest first, by household.</div></div>
@@ -5894,7 +5909,7 @@ function ooRender() {
     </div>
     <p class="op-note" style="margin-top:2px">Every opportunity still open, whatever year it started. ${OO.fr ? `Showing ones ${esc(OO.fr)} is assigned to or listed on.` : ""} ${OP.updated ? "Updated from Raiser's Edge " + opDate(OP.updated.slice(0, 10)) + "." : ""}</p>`;
   const row = o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_top">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}${opIsC4(o) ? " · C4" : ""}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group === "Identification" ? "Not asked yet" : o.group === "Open" ? "Asked" : o.group)}</span></td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}<small>${o.askDate ? "" : "added " + opDate(o.added)}</small></td>
@@ -5912,7 +5927,7 @@ function ooRender() {
   if (OO.chk) $("oo-other").innerHTML = `<div class="card-head"><div><h2>Other opportunities to check</h2><div class="sub">Funded, committed, closed or declined opportunities with something that may need fixing in RE.</div></div></div>
     <div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Funded</th><th class="txt">Assigned</th><th class="chk">Check</th></tr></thead><tbody>
     ${otherList.map(o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_top">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group)}</span></td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}</td>
@@ -6274,6 +6289,55 @@ function amSid(r) {
   }
   return AM.sidMap.get(r.cid) || "";
 }
+// Click an action anywhere (Home, Recent Activity, the Action Management list): the Projections side panel,
+// showing the constituent, the action and its notes, with buttons to open the constituent and the action in RE.
+function amFind(id) {
+  if (!AM.byId || AM.byIdN !== AM.rows.length) { AM.byId = new Map(AM.rows.map(r => [r.id, r])); AM.byIdN = AM.rows.length; }
+  return AM.byId.get(String(id));
+}
+function amOpenAction(r) {
+  if (!r) return;
+  lastFocus = document.activeElement;
+  const sid = amSid(r), today = amNowIso();
+  current = { "System Record ID": sid };                     // what the panel's Open in Raiser's Edge button opens
+  $("dr-name").textContent = r.name || "";
+  $("dr-sub").textContent = [r.cid ? "ID " + r.cid : "", r.frsRaw.join(", ") || "No fundraiser listed"].filter(Boolean).join("  |  ");
+  const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><span>${v}</span></div>`;
+  const n = r.note || {};
+  let html = `<h4>Action</h4>` +
+    kv("Date", esc(opDate(r.d)) + (!r.done && r.d < today ? ' <span class="hm-od">overdue</span>' : "")) +
+    kv("Status", r.done ? "Completed" : "Open" + (r.status ? " · " + esc(r.status) : "")) +
+    kv("Category", esc(r.cat)) + kv("Type", esc(r.type) + (r.first ? ' <span class="am-fv">First visit</span>' : "")) +
+    (r.loc ? kv("Location", esc(r.loc)) : "") + (r.pri ? kv("Priority", esc(r.pri)) : "") +
+    kv("Fundraiser(s)", esc(r.frsRaw.join(", ") || "–")) + (r.c4 ? kv("Organization", esc(r.c4)) : "");
+  if (n.desc || n.body) {
+    html += `<h4>Notes${n.author || n.date ? ` <span class="hm-muted" style="font-weight:400">· ${esc([n.author, n.date ? opDate(n.date) : ""].filter(Boolean).join(", "))}</span>` : ""}</h4>`;
+    if (n.desc) html += `<div class="hm-note-k">Description</div><div class="notes" style="margin-bottom:8px">${esc(n.desc)}</div>`;
+    if (n.body) html += `<div class="hm-note-k">Notes</div><div class="notes">${esc(n.body)}</div>`;
+  } else if (AM.hasNotes) html += `<h4>Notes</h4><p class="hm-muted">No notes on this action.</p>`;
+  if (r.id) html += `<p style="margin-top:16px"><a class="btn" id="dr-act-open" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open action in Raiser's Edge</a></p>`;
+  $("dr-body").innerHTML = html;
+  $("dr-open").hidden = !sid;
+  $("dr-open").href = sid ? RECORD_URL(sid) : "#";
+  $("scrim").hidden = false;
+  visibleArea().then(a => {
+    const d = $("drawer");
+    if (a) { d.style.position = "absolute"; d.style.top = a.top + "px"; d.style.bottom = "auto"; d.style.height = a.height + "px"; }
+    else { d.style.position = ""; d.style.top = ""; d.style.bottom = ""; d.style.height = ""; }
+    if ($("scrim").hidden) return;
+    d.hidden = false; $("dr-close").focus({ preventScroll: true });
+  });
+}
+// Rows and list items carry data-amact="<action id>"; a click on them (not on a link or button inside) opens the panel
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-amact]"); if (!el) return;
+  if (e.target.closest("a, button")) return;
+  amOpenAction(amFind(el.dataset.amact));
+});
+document.addEventListener("keydown", e => {
+  const el = e.target.closest && e.target.closest("[data-amact]");
+  if (el && e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); amOpenAction(amFind(el.dataset.amact)); }
+});
 function amBarOpen(key, part) {
   AM.dr = { key, part: part || "all", sort: AM.dr && AM.dr.key === key && AM.dr.part === (part || "all") ? AM.dr.sort : "date" };
   amDrawerDraw();
@@ -6299,8 +6363,8 @@ function amDrawerDraw() {
       <button type="button" class="op-dr-x" id="am-dr-x" aria-label="Close">×</button></div>
     <div class="op-dr-sort">Sort by <div class="segbtn" role="group">${sb("date", "Date")}${sb("name", "Constituent")}${sb("type", "Type")}</div></div>
     <div class="op-dr-list">${shown.map(r => { const sid = amSid(r);
-      return `<div class="op-dr-item">
-        <div class="op-dr-top"><b>${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
+      return `<div class="op-dr-item am-act" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes">
+        <div class="op-dr-top"><b>${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
         <div>${amActLink(r, esc(r.type))}${r.loc ? ` <span class="hm-muted">· ${esc(r.loc)}</span>` : ""}</div>
         <div class="op-dr-meta"><span class="op-pill ${r.done ? "op-Funded" : "op-Open"}">${r.done ? "Completed" : "Open"}</span> ${esc(opDate(r.d))} · ${esc(r.frsRaw.join(", ") || "no fundraiser listed")}${r.pri ? ` · ${esc(r.pri)} priority` : ""}${r.c4 ? ' · <span class="op-flag">C4</span>' : ""}</div>
       </div>`; }).join("") || `<p class="op-note">None.</p>`}
@@ -7685,8 +7749,8 @@ function homeRender() {
 }
 // ----- Upcoming actions (open RE actions from the Action Management data) -----
 // Show: Upcoming (today on), Overdue (before today, all of it) or All open. Click a header to sort; 25 rows at a time inside
-// a scroll box (like Projections Data). "See notes" opens the action's notes when the RE query sends them (Notes / Summary columns).
-const HMUP = { show: "upcoming", sortK: "date", sortD: 1, n: 25, open: new Set() };
+// a scroll box (like Projections Data). Click a row for the action's details and notes in the side panel (like Projections Data).
+const HMUP = { show: "upcoming", sortK: "date", sortD: 1, n: 25 };
 const amPriRank = p => { const s = String(p || "").toLowerCase(); return /high|urgent/.test(s) ? 0 : /med|normal/.test(s) ? 1 : /low/.test(s) ? 2 : 3; };
 const HMUP_COLS = [["date", "Date"], ["name", "Constituent"], ["type", "Category · Type"], ["pri", "Priority"], ["fr", "Fundraiser(s)"]];
 function homeUpRender() {
@@ -7710,17 +7774,14 @@ function homeUpRender() {
   const shown = list.slice(0, HMUP.n), hasNotes = AM.hasNotes;
   const showBtn = (k, l, n) => `<button type="button" data-hmshow="${k}" aria-pressed="${HMUP.show === k}">${l} <small>${n.toLocaleString()}</small></button>`;
   const th = ([k, l]) => (k === "pri" && !AM.hasPri) ? "" : `<th class="txt hm-sort" data-hmsort="${k}" aria-sort="${HMUP.sortK === k ? (HMUP.sortD > 0 ? "ascending" : "descending") : "none"}">${l}</th>`;
-  box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions (not completed). Click a column header to sort.${od.length ? ` <b class="hm-od">${od.length.toLocaleString()} overdue.</b>` : ""}`) +
+  box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions (not completed). Click a column header to sort, or a row for its details and notes.${od.length ? ` <b class="hm-od">${od.length.toLocaleString()} overdue.</b>` : ""}`) +
     `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${showBtn("upcoming", "Upcoming", up.length)}${showBtn("overdue", "Overdue", od.length)}${showBtn("all", "All open", open.length)}</div></div></div>` +
-    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl hm-uptbl"><thead><tr>${HMUP_COLS.map(th).join("")}${hasNotes ? '<th class="txt"></th>' : ""}</tr></thead><tbody>
-      ${shown.map(r => { const isOd = r.d < today, sid = amSid(r), op = HMUP.open.has(r.id), span = 4 + (AM.hasPri ? 1 : 0) + (hasNotes ? 1 : 0);
-        return `<tr${isOd ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
-        <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl hm-uptbl"><thead><tr>${HMUP_COLS.map(th).join("")}${hasNotes ? '<th class="txt">Notes</th>' : ""}</tr></thead><tbody>
+      ${shown.map(r => { const isOd = r.d < today, sid = amSid(r);
+        return `<tr class="am-act${isOd ? " hm-odrow" : ""}" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
+        <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
-        ${hasNotes ? `<td class="txt">${r.notes || r.noteTitle ? `<button type="button" class="btn sm" data-hmnote="${esc(r.id)}" aria-expanded="${op}">${op ? "Hide notes" : "See notes"}</button>` : '<span class="hm-muted">No notes</span>'}</td>` : ""}</tr>
-        ${op && (r.notes || r.noteTitle) ? `<tr class="hm-noterow"><td class="txt" colspan="${span}"><div class="hm-note">
-          ${r.note.author || r.note.date ? `<div class="hm-muted" style="margin-bottom:4px">Note${r.note.author ? " by " + esc(r.note.author) : ""}${r.note.date ? " · " + esc(opDate(r.note.date)) : ""}</div>` : ""}
-          ${[["Description", r.note.desc], ["Notes", r.note.body]].filter(([, v]) => v).map(([k, v]) => `<div class="hm-note-k">${k}</div><div class="hm-note-v">${esc(v)}</div>`).join("")}</div></td></tr>` : ""}`; }).join("")}
+        ${hasNotes ? `<td class="txt">${r.note.desc || r.note.body ? '<span class="am-hasnote">See notes ›</span>' : '<span class="hm-muted">–</span>'}</td>` : ""}</tr>`; }).join("")}
       </tbody></table></div>
       ${list.length > shown.length ? `<div class="more"><span class="hm-muted">Showing ${shown.length.toLocaleString()} of ${list.length.toLocaleString()}</span><button type="button" class="btn" id="hm-up-more">Show 25 more</button><button type="button" class="btn" id="hm-up-all">Show all</button></div>` : ""}`
       : `<p class="hm-muted">${HMUP.show === "overdue" ? "Nothing overdue." : HMUP.show === "upcoming" ? "No upcoming actions." : "No open actions."}</p>`) +
@@ -7728,7 +7789,6 @@ function homeUpRender() {
   box.querySelectorAll("[data-hmshow]").forEach(b => b.onclick = () => { HMUP.show = b.dataset.hmshow; HMUP.n = 25; homeUpRender(); });
   box.querySelectorAll("[data-hmsort]").forEach(h => h.onclick = () => {
     const k = h.dataset.hmsort; HMUP.sortD = HMUP.sortK === k ? -HMUP.sortD : 1; HMUP.sortK = k; homeUpRender(); });
-  box.querySelectorAll("[data-hmnote]").forEach(b => b.onclick = () => { const id = b.dataset.hmnote; HMUP.open.has(id) ? HMUP.open.delete(id) : HMUP.open.add(id); homeUpRender(); });
   if ($("hm-up-more")) $("hm-up-more").onclick = () => { HMUP.n += 25; homeUpRender(); };
   if ($("hm-up-all")) $("hm-up-all").onclick = () => { HMUP.n = list.length; homeUpRender(); };
 }
