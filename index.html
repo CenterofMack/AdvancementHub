@@ -580,6 +580,8 @@
   .am-keys{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
   .am-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
   .am-chk{gap:6px;font-size:13px;color:var(--ink)}
+  .am-bar{cursor:pointer}.am-bar:hover rect,.am-bar:focus rect{opacity:.8}.am-bar:focus{outline:none}
+  .am-fv{background:#FDEBC8;color:#7A4F00;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600}
   .am-panel{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
   .am-panel h3{margin:0 0 2px;font-size:15px;color:var(--navy-deep);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
   .am-panel h3 span{color:var(--muted);font-weight:500}
@@ -1473,6 +1475,11 @@
     <div class="hm-modalhead"><div><h2 id="rq-modal-t">Request</h2><div class="asof">Preview · nothing is sent yet</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="rq-body"></div>
+  </div>
+  <div class="hm-modal hm-modal-sm" id="am-modal" role="dialog" aria-modal="true" aria-labelledby="am-modal-t" hidden>
+    <div class="hm-modalhead"><div><h2 id="am-modal-t">Actions</h2><div class="asof" id="am-modal-sub"></div></div>
+      <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
+    <div class="hm-modalbody" id="am-modal-body"></div>
   </div>
   <div class="hm-modal hm-modal-sm" id="pi-modal" role="dialog" aria-modal="true" aria-labelledby="pi-modal-t" hidden>
     <div class="hm-modalhead"><div><h2 id="pi-modal-t">Update Philanthropic Interests</h2><div class="asof">Preview · not built yet</div></div>
@@ -6004,7 +6011,7 @@ function amCatSvg(cur, prev, y0, y1) {
 }
 // One year's chart: one bar per period; for Meetings each bar is first visits (gold, bottom) plus other meetings.
 // max is shared by all three years so their bars compare directly. Labels: total on top, first visits inside the gold.
-function amPanelSvg(cats, vals, split, max, title) {
+function amPanelSvg(cats, vals, split, max, title, keyOf) {
   const W = 960, H = 200, L = 46, R = 8, T = 20, B = 26, n = cats.length, step = (W - L - R) / n, bw = Math.min(90, step * 0.6);
   const y = v => T + (H - T - B) * (1 - v / max);
   let g = "";
@@ -6014,7 +6021,7 @@ function amPanelSvg(cats, vals, split, max, title) {
     const x = L + step * i + (step - bw) / 2, cx = x + bw / 2, d = vals[i];
     if (d) {
       const yTop = y(d.tot), yMid = y(split ? d.first : 0), small = bw < 40;
-      g += `<g><title>${esc(title)} ${esc(c)}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}</title>
+      g += `<g class="am-bar" data-amb="${esc(keyOf(i))}" tabindex="0" role="button"><title>${esc(title)} ${esc(c)}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}. Click to see who's included.</title>
         <rect x="${x}" y="${yTop}" width="${bw}" height="${Math.max(0, yMid - yTop)}" fill="#006C85" rx="2"/>`;
       if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${bw}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}"/>`;
       g += `</g><text x="${cx}" y="${yTop - 5}" text-anchor="middle" font-size="${small ? 10.5 : 12.5}" font-weight="700" fill="#1C2533">${d.tot.toLocaleString()}</text>`;
@@ -6084,17 +6091,17 @@ function amRender() {
   if (AM.per === "year") {
     // One chart, one bar per year
     const yv = data.map(v => v[0]);
-    body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), yv, split, max, "By year")}</div>`;
+    body = key + `<div class="chart">${amPanelSvg(yrs.map((y, j) => `${y} (${names[j].toLowerCase()})`), yv, split, max, "By year", i => `${yrs[i]}|0`)}</div>`;
   } else {
     // One chart per year, this year first
     body = key + [2, 1, 0].map(j => {
       const v = data[j], t = tot(v), f = fst(v);
       return `<div class="am-panel"><h3>${names[j]} <span>${esc(yrs[j])}</span><em>${t.toLocaleString()} ${esc(lbl)}${split ? ` · ${f.toLocaleString()} first visits` : ""}${j === 2 && amToToday() ? " so far" : ""}</em></h3>
-        <div class="chart">${amPanelSvg(cats, v, split, max, yrs[j])}</div></div>`;
+        <div class="chart">${amPanelSvg(cats, v, split, max, yrs[j], i => `${yrs[j]}|${i}`)}</div></div>`;
     }).join("");
   }
   $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}</h2>
-      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div></div>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s, all three years on the same scale${amToToday() ? `; this year stops at today` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Click a bar to see who's included.</div></div></div>
     <div class="op-filters"><label class="op-fl"><span>Show</span>${showSel}</label><div class="op-fl"><span>By</span>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
     ${body}`;
 
@@ -6123,6 +6130,36 @@ document.addEventListener("click", e => {
   else if (b.dataset.ams) AM.status = b.dataset.ams;
   amRender();
 });
+// ----- Click a bar: pop-up listing the actions in it -----
+const AMBAR = { key: "", all: false };
+const amIdx = r => AM.per === "month" ? r.m - 1 : AM.per === "quarter" ? Math.floor((r.m - 1) / 3) : 0;
+function amBarOpen(key) {
+  AMBAR.key = key; AMBAR.all = false;
+  amBarDraw();
+  hmModalOpen("am-modal");
+  // Inside RE the Hub is full height, so put the pop-up where the person is looking
+  const m = $("am-modal");
+  visibleArea().then(a => { if (a && !m.hidden) { m.style.position = "absolute"; m.style.top = (a.top + 12) + "px"; m.style.maxHeight = Math.max(320, a.height - 24) + "px"; } });
+}
+function amBarDraw() {
+  const [y, iS] = AMBAR.key.split("|"), i = +iS, [a, b] = amWin(y);
+  const rows = AM.rows.filter(r => r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r) && amIdx(r) === i && (AM.per !== "year" || (r.d >= a && r.d <= b)))
+    .sort((p, q) => p.d.localeCompare(q.d) || p.name.localeCompare(q.name));
+  const per = AM.per === "month" ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i] + " " + y
+    : AM.per === "quarter" ? `Q${i + 1} ${y}` : `${y} (${amWinLabel()})`;
+  const split = AM.cat === "Meeting", nFirst = rows.filter(r => r.first).length;
+  $("am-modal-t").textContent = `${amLabel(AM.cat)}, ${per}`;
+  $("am-modal-sub").innerHTML = `${rows.length.toLocaleString()} ${esc(amStatusWord().toLowerCase())} action${rows.length === 1 ? "" : "s"}${split ? ` · ${nFirst.toLocaleString()} first visits` : ""} · ${PF.fr ? esc(PF.fr) : "all fundraisers"}${split && AM.net ? " · networking events included" : ""}`;
+  const shown = AMBAR.all ? rows : rows.slice(0, 200);
+  $("am-modal-body").innerHTML = rows.length ? `<table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Type</th><th class="txt">Fundraiser(s)</th>${AM.hasPri ? '<th class="txt">Priority</th>' : ""}</tr></thead><tbody>
+      ${shown.map(r => `<tr><td class="txt">${esc(opDate(r.d))}</td><td class="txt">${esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.first ? ' <span class="am-fv">First visit</span>' : ""}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        <td class="txt">${esc(r.type)}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}</tr>`).join("")}
+    </tbody></table>${rows.length > 200 ? `<p><button type="button" class="btn" id="am-modal-more">${AMBAR.all ? "Show the first 200" : `Show all ${rows.length.toLocaleString()}`}</button></p>` : ""}`
+    : `<p class="hm-muted">No actions here.</p>`;
+  const more = $("am-modal-more"); if (more) more.onclick = () => { AMBAR.all = !AMBAR.all; amBarDraw(); };
+}
+document.addEventListener("click", e => { const g = e.target.closest && e.target.closest("#am-cmp [data-amb]"); if (g) amBarOpen(g.dataset.amb); });
+document.addEventListener("keydown", e => { const g = e.target.closest && e.target.closest("#am-cmp [data-amb]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); amBarOpen(g.dataset.amb); } });
 document.addEventListener("change", e => {
   if (!e.target) return;
   if (e.target.id === "am-cat-sel") { AM.cat = e.target.value; amRender(); }
@@ -7539,7 +7576,7 @@ function homeWorth(fr) {
 let hmLastFocus = null;
 function hmModalOpen(id) { hmLastFocus = document.activeElement; const m = $(id); m.hidden = false; $("hm-scrim").hidden = false; document.body.classList.add("hm-noscroll"); const f = m.querySelector("input,button,select,textarea"); if (f) f.focus(); }
 function hmModalClose() {
-  ["ah-modal", "pi-modal", "rq-modal"].forEach(id => { const m = $(id); if (m) m.hidden = true; });
+  ["ah-modal", "pi-modal", "rq-modal", "am-modal"].forEach(id => { const m = $(id); if (m) { m.hidden = true; m.style.position = ""; m.style.top = ""; m.style.maxHeight = ""; } });
   $("hm-scrim").hidden = true; document.body.classList.remove("hm-noscroll");
   if (hmLastFocus && hmLastFocus.focus) hmLastFocus.focus();
 }
