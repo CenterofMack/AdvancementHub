@@ -589,6 +589,7 @@
   .am-panel h3 em{font-style:normal;font-weight:500;font-size:13px;color:var(--ink);margin-left:auto}
   #am-cat .chart{max-width:620px}
   .hm-od{color:var(--red);font-weight:600;font-size:12px}
+  .hm-loadbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0 4px}
   .hm-upwrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
   .hm-upwrap thead th{position:sticky;top:0;z-index:1;background:#F2F5F8}
   th.hm-sort{cursor:pointer;user-select:none;white-space:nowrap}th.hm-sort:hover{text-decoration:underline}
@@ -1019,7 +1020,7 @@
 <header class="bar">
   <div class="brand">Advancement Hub</div>
   <nav class="tabs" role="tablist" aria-label="Reports">
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="*" aria-selected="true" hidden>Home</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="Projections" aria-selected="true" hidden>Home</a>
     <!-- Projections: one menu item; the Overview | Projections Data switch is at the top of each page -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Activity" data-access="Projections" aria-selected="false" hidden>Recent Activity</a>
@@ -3210,6 +3211,8 @@ function rtBet(P) {
    Inside Raiser's Edge the hub grows to its full height and RE does the scrolling,
    so "fixed" panels would land at the top of the hub instead of on screen.
    This finds the part of the hub that's actually visible, so panels open there. */
+// Height of Raiser's Edge's top bar, which covers the top of the window above the Hub
+const RE_TOPBAR = 64;
 function visibleArea() {
   return new Promise(resolve => {
     if (window.parent === window || !("IntersectionObserver" in window)) return resolve(null);
@@ -3217,7 +3220,10 @@ function visibleArea() {
     const finish = v => { if (done) return; done = true; if (io) io.disconnect(); resolve(v); };
     io = new IntersectionObserver(entries => {
       const r = entries[entries.length - 1].intersectionRect;
-      finish(r.height > 60 ? { top: r.top + window.scrollY, height: r.height } : null);
+      // RE's own top bar (search, notifications) sits over the top of the window. Once the Hub is scrolled past
+      // its top, the visible part starts under that bar, so leave room for it (RE_TOPBAR pixels).
+      const cover = r.top > 1 ? RE_TOPBAR : 0;
+      finish(r.height - cover > 60 ? { top: r.top + window.scrollY + cover, height: r.height - cover } : null);
     });
     io.observe(document.body);
     setTimeout(() => finish(null), 400);
@@ -7186,7 +7192,7 @@ if (window.BBSkyAddinClient && window.parent !== window) {
 
 <script>
 /* ===== Action Hub =====
-   Only shown to people with Edit Permissions (Projections) (menu tab data-access).
+   Opened from Home's "Submit an action" button, for anyone with Projections access.
    PREVIEW: Submit builds the email that would go out and shows it; nothing is sent.
    Later: Submit posts the same object (ahCollect) to a "Hub – Submit Action" flow that checks the
    sign-in and access, then emails Reporting (plus Chris for pledges/proposals, plus the
@@ -7673,11 +7679,16 @@ document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = nul
 <script>
 /* ===== Home =====
    PREVIEW: being built. Visible to everyone who can open the Hub.
-   - "Submit an action" (first button in Quick Hub Actions, Edit Permissions (Projections) only) opens the Action Hub in a pop-up.
+   - "Submit an action" (first button in Quick Hub Actions, Projections access) opens the Action Hub in a pop-up.
+   - Home itself follows the Projections column (menu tab data-access); Edit Permissions (Projections) is only for editing Projections data.
    - "Update Philanthropic Interests" opens a constituent search + thumbs; nothing saves yet.
    - "My portfolio" guesses the fundraiser from the sign-in (data.user) and can be changed.
    - The planned sections are mapped out below, each with where its data would come from. */
-const HM = { fr: null };
+// want: which of Home's data cards the person has asked to load (Home doesn't fetch the big action and
+// opportunity files until a Load button is clicked; data already loaded elsewhere in the Hub shows right away)
+const HM = { fr: null, want: { acts: false, ops: false } };
+// A card's Load button
+const hmLoadBtn = (id, label, note) => `<div class="hm-loadbox"><button type="button" class="btn primary" id="${id}">${label}</button><span class="hm-muted">${note}</span></div>`;
 // Whose portfolio to show: the fundraiser whose name appears in the signed-in user, if any
 function homeGuessFr(list) {
   const u = String(($("who") || {}).textContent || "").toLowerCase();
@@ -7726,7 +7737,7 @@ function homeRender() {
       </div>
       <div class="card hm-quick">
         <h2>Quick Hub Actions</h2>
-        ${allowed("Edit Permissions (Projections)") ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
+        ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
         <button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>
@@ -7765,7 +7776,11 @@ function homeUpRender() {
   if (!allowed("Projections")) { box.hidden = true; return; }
   box.hidden = false;
   if (!AM.loaded) {
-    if (!AM.loading && !AM.err && typeof client !== "undefined" && client) amLoad();
+    if (!HM.want.acts && !AM.loading) {
+      box.innerHTML = head(undefined, "Open RE actions for this portfolio: upcoming, overdue or all open.") + "</div>" + hmLoadBtn("hm-up-load", "Load upcoming actions", "Loads the RE action data (takes a few seconds).");
+      $("hm-up-load").onclick = () => { HM.want.acts = true; AM.err = ""; if (!AM.loading) amLoad(); homeUpRender(); homeRecentRender(); };
+      return;
+    }
     box.innerHTML = head(undefined, "Open RE actions for this portfolio.") + "</div>" +
       (AM.err ? `<p class="hm-muted">${esc(AM.err)}.${/demo/i.test(AM.err) ? "" : ` <a href="#" id="hm-up-retry">Try again</a>`}</p>` : `<div class="loading" style="padding:16px 0">Loading actions…</div>`);
     const rt = $("hm-up-retry"); if (rt) rt.onclick = e => { e.preventDefault(); AM.err = ""; amLoad(); homeUpRender(); };
@@ -7808,8 +7823,16 @@ function homeRecentRender() {
   box.hidden = false;
   const fr = HM.fr || "", who = fr ? esc(fr) + "'s" : "Everyone's";
   const head = sub => `<div class="card-head"><div><h2>My recent activity</h2><div class="sub">${sub}</div></div>`;
-  if (!OP.loaded && !OP.loading && !OP.err && typeof client !== "undefined" && client) opLoad();
-  if (!AM.loaded && !AM.loading && !AM.err && typeof client !== "undefined" && client) amLoad();
+  // Needs both the opportunity data (gifts, proposals) and the action data. Until both are in hand, a Load button
+  // fetches whichever is missing; data already loaded elsewhere isn't fetched again.
+  if (!(OP.loaded && AM.loaded) && !(HM.want.acts && HM.want.ops)) {
+    box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days.`) + "</div>" + hmLoadBtn("hm-rc-load", "Load recent activity", "Loads the gift, proposal and action data (takes a few seconds).");
+    $("hm-rc-load").onclick = () => { HM.want.acts = HM.want.ops = true;
+      if (!AM.loaded && !AM.loading) { AM.err = ""; amLoad(); }
+      if (!OP.loaded && !OP.loading) { OP.err = ""; opLoad(); }
+      homeRecentRender(); homeUpRender(); homeOpenRender(); };
+    return;
+  }
   if (!OP.loaded && !AM.loaded) { box.innerHTML = head(`${who} gifts, proposals and actions in the last ${RA_DAYS} days.`) + `</div><div class="loading" style="padding:16px 0">Loading recent activity…</div>`; return; }
   const from = new Date(Date.now() - RA_DAYS * 864e5).toISOString().slice(0, 10), today = amNowIso();
   const ev = [];
@@ -7846,7 +7869,11 @@ function homeOpenRender() {
   const fr = HM.fr || "", who = fr ? esc(fr) + "'s" : "Everyone's";
   const head = sub => `<div class="card-head"><div><h2>Open proposals</h2><div class="sub">${sub}</div></div>`;
   if (!OP.loaded) {
-    if (!OP.loading && !OP.err && typeof client !== "undefined" && client) opLoad();
+    if (!HM.want.ops && !OP.loading) {
+      box.innerHTML = head(`${who} open opportunities, with the quick flags.`) + "</div>" + hmLoadBtn("hm-op-load", "Load open proposals", "Loads the opportunity data (takes a few seconds).");
+      $("hm-op-load").onclick = () => { HM.want.ops = true; OP.err = ""; if (!OP.loading) opLoad(); homeOpenRender(); homeRecentRender(); };
+      return;
+    }
     box.innerHTML = head(`${who} open opportunities.`) + `</div>` + (OP.err ? `<p class="hm-muted">${esc(OP.err)}.</p>` : `<div class="loading" style="padding:16px 0">Loading opportunities…</div>`);
     return;
   }
@@ -7936,7 +7963,7 @@ const HUB_SOURCES = {
     from: "Preview page. The portfolio tiles use the same ProjectionsTable as Projections Data.",
     path: ["Projections workbook › ProjectionsTable", "Hub – Data flow", "Home"],
     related: "Tiles match Projections Data and Portfolio Management for the same fundraiser. The Submit an action and Update Philanthropic Interests pop-ups don't send or save anything yet.",
-    access: "Everyone who can open the Hub (Submit an action: Edit Permissions (Projections))"
+    access: "Projections (Home and Submit an action both follow the Projections column)"
   },
   Overview: {
     from: "The AdvancementHub_Overview table in the Projections workbook (the year marked Main in Projections Settings.xlsx, unless you pick another).",
