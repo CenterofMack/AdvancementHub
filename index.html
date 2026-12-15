@@ -72,9 +72,10 @@
   .hero-pct .big.under{color:var(--red)}
   .pf-views{margin:0 0 16px}
   #panel-Portfolios .pfv > .card{margin-bottom:18px}
-  /* Giving Societies (was the donor pyramid): one row per society, top-down
+  /* Donor pyramid (Advancement Reports) and Giving Societies (Projection Pipeline: one row per society, top-down)
   .pyr svg{display:block;width:100%;height:auto;max-width:980px;margin:0 auto}
   .pyr .t-lvl{font-size:15px;fill:var(--ink)} .pyr .t-amt{font-size:15px;fill:var(--ink);font-variant-numeric:tabular-nums}
+  .pyr .t-n{font-size:22px;fill:#fff;font-weight:600;font-variant-numeric:tabular-nums}
   .pyr .t-hd{font-size:12px;fill:var(--muted);font-weight:600} .pyr .t-rng{font-size:12px;fill:var(--muted)}
   .pyr .t-cnt{font-size:17px;fill:var(--navy-deep);font-weight:700;font-variant-numeric:tabular-nums} .pyr .t-pct{font-size:13px;fill:var(--muted)}
   .pyr .t-tot{font-size:16px;font-weight:700;fill:var(--navy-deep)}
@@ -3254,7 +3255,7 @@ function load(year) {
 
 /* ===== Advancement Reports sub-tabs =====
    Board Slides: the monthly snapshot, with the "Through" month picker.
-   Other Advancement Reports: charts as of the latest Projections update (revenue by month, giving societies);
+   Other Advancement Reports: charts as of the latest Projections update (revenue by month, donor pyramid);
    the picker and the snapshot's "Through" date hide there. */
 const BSV = { view: "Slides" };
 function bsShowView(v) {
@@ -3571,6 +3572,32 @@ function pyrSvg(tiers, rolled, label) {
   return `${svgOpen(W, H, label)}${g}</svg>`;
 }
 
+// Donor pyramid drawing, used on Advancement Reports (Projection Pipeline uses Giving Societies instead).
+// tiers: TD_TIERS with n (households) and amt; rolled: Gifts Under $1k dollars with no household count (0 if none)
+function donorPyrSvg(tiers, rolled, label) {
+  const total = tiers.reduce((a, t) => a + t.amt, 0), listed = tiers.reduce((a, t) => a + t.n, 0);
+  // Drawing: full-width shaded rows, a pyramid in the middle, level on the left, dollars on the right
+  const W = 960, rowH = 64, top = 8, H = top + rowH * 5 + 54, cx = W / 2, baseHalf = 240;
+  let g = "";
+  tiers.forEach((t, i) => {
+    const y0 = top + rowH * i, y1 = y0 + rowH;
+    g += `<rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>`;
+    const w0 = baseHalf * (i / 5), w1 = baseHalf * ((i + 1) / 5);
+    const shade = ["#004B5D", "#00576C", "#006278", "#006C85", "#0B7891"][i];
+    g += `<polygon points="${cx - w0},${y0 + 1} ${cx + w0},${y0 + 1} ${cx + w1},${y1 - 1} ${cx - w1},${y1 - 1}" fill="${shade}"
+      data-tip="${esc(t.label)}: ${t.n.toLocaleString("en-US")}${i === 4 && rolled ? "+" : ""} households, ${esc(money(t.amt))}"/>`;
+    const nTxt = i === 4 && rolled ? (t.n ? t.n.toLocaleString("en-US") + "+" : "many") : t.n.toLocaleString("en-US");
+    g += `<text class="t-n" x="${cx}" y="${y0 + rowH / 2 + (i === 0 ? 14 : 8)}" text-anchor="middle" style="${i === 0 ? "font-size:18px" : ""}">${nTxt}</text>`;
+    g += `<text class="t-lvl" x="24" y="${y0 + rowH / 2 + 5}">${esc(t.label)}</text>`;
+    g += `<text class="t-amt" x="${W - 24}" y="${y0 + rowH / 2 + 5}" text-anchor="end">${esc(ovMoney(t.amt))}</text>`;
+  });
+  const ty = top + rowH * 5 + 34;
+  g += `<text class="t-tot" x="24" y="${ty}">Total</text>
+    <text class="t-tot" x="${cx}" y="${ty}" text-anchor="middle">${listed.toLocaleString("en-US")} households${rolled ? " + gifts under $1K" : ""}</text>
+    <text class="t-tot" x="${W - 24}" y="${ty}" text-anchor="end">${esc(ovMoney(total))}</text>`;
+  return `${svgOpen(W, H, label)}${g}</svg>`;
+}
+
 /* ===== Advancement Reports: Donor Pyramid, all households =====
    Live from the Donor Retention data (the "Hub Retention Export" script), which lists every household at
    every giving level, so there's no Gifts Under $1k roll-up. It does NOT follow the Through (snapshot)
@@ -3579,25 +3606,25 @@ function pyrSvg(tiers, rolled, label) {
 const BSP = { key: "cur" };
 function bsPyrMessage(title, text, retry) {
   const box = $("bs-pyr"); if (!box) return;
-  const head = `<div class="card-head"><div><h2>Giving Societies, All Households</h2></div></div>`;
+  const head = `<div class="card-head"><div><h2>Donor Pyramid, All Households</h2></div></div>`;
   box.innerHTML = head + (text === undefined
     ? `<div class="loading">${esc(title === "Loading retention…" ? "Loading every household's giving…" : title)}</div>`
     : `<div class="notice${retry ? " err" : ""}"><h2>${esc(/access/.test(title) ? "This chart needs Donor Retention access" : title)}</h2><p>${esc(/access/.test(title)
-        ? `The all-households Giving Societies chart uses the Donor Retention data. Ask ${OWNER} to add Retention to your Advancement Hub access.` : text)}</p>${retry ? '<button class="btn" id="bsp-retry">Try again</button>' : ""}</div>`);
+        ? `The all-households pyramid uses the Donor Retention data. Ask ${OWNER} to add Retention to your Advancement Hub access.` : text)}</p>${retry ? '<button class="btn" id="bsp-retry">Try again</button>' : ""}</div>`);
   if (retry) $("bsp-retry").onclick = rtLoad;
 }
 function bsPyrRender() {
   const box = $("bs-pyr"); if (!box || !RT.loaded) return;
   const cur = x => x.m26;
   const opts = [
-    { k: "avg", btn: "3-yr avg", title: "Giving Societies, 3-year average (2024–2026 so far)", v: x => (x.m24 + x.m25 + cur(x)) / 3 },
-    { k: "cur", btn: "2026 so far", title: "2026 Giving Societies (so far)", v: cur },
-    { k: "2025", btn: "2025", title: "2025 Giving Societies", v: x => x.m25 },
-    { k: "2024", btn: "2024", title: "2024 Giving Societies", v: x => x.m24 }];
+    { k: "avg", btn: "3-yr avg", title: "Donor Pyramid, 3-year average (2024–2026 so far)", v: x => (x.m24 + x.m25 + cur(x)) / 3 },
+    { k: "cur", btn: "2026 so far", title: "2026 Donor Pyramid (so far)", v: cur },
+    { k: "2025", btn: "2025", title: "2025 Donor Pyramid", v: x => x.m25 },
+    { k: "2024", btn: "2024", title: "2024 Donor Pyramid", v: x => x.m24 }];
   const o = opts.find(x => x.k === BSP.key) || opts[1];
   // Count households into levels for one year's giving
   const fill = (tiers, f) => RT.rows.forEach(x => { const v = Math.max(0, f(x)); if (!(v > 0)) return; const t = tiers.find(t => v >= t.min); t.n++; t.amt += v; });
-  const tiers = gsTiers().map(t => ({ ...t, n: 0, amt: 0 }));
+  const tiers = TD_TIERS.map(t => ({ ...t, n: 0, amt: 0 }));
   if (o.k === "avg") {
     // The average of the three yearly pyramids: each year's households and dollars per level, averaged.
     // (Averaging each household's giving first would drop a $1M donor who gave in only one year.)
@@ -3606,11 +3633,11 @@ function bsPyrRender() {
   } else fill(tiers, o.v);
   const thruTxt = dataThrough();
   box.innerHTML = `<div class="card-head"><div><h2>${esc(o.title)}, All Households</h2>
-      <div class="sub">Every household that gave, in its giving society, each counted once. Hover a row for exact figures.</div>
+      <div class="sub">Every household that gave, at every giving level, each counted once. Hover a level for exact figures.</div>
 </div>
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Year">${opts.map(x => `<button type="button" data-bspk="${x.k}" aria-pressed="${x.k === o.k}">${esc(x.btn)}</button>`).join("")}</div></div></div>
-    <div class="pyr chart">${pyrSvg(tiers, 0, o.title + ", all households")}</div>
-    <p class="bs-note">This chart doesn't change with the Board Slides Through dropdown: it always shows giving as of the latest Projections update${thruTxt ? " (" + esc(thruTxt.replace(/^\w/, c => c.toLowerCase())) + ")" : ""}. Counted by household, from the same data as Donor Retention; General Anonymous is left out. Money received only; projections aren't included, since smaller households aren't projected.${o.k === "avg" ? " The 3-year average is the average of 2024, 2025 and 2026 so far: each society's households and dollars in each year, averaged and rounded. 2026 is a partial year, so it pulls the average down." : ""}</p>`;
+    <div class="pyr chart">${donorPyrSvg(tiers, 0, o.title + ", all households")}</div>
+    <p class="bs-note">This chart doesn't change with the Board Slides Through dropdown: it always shows giving as of the latest Projections update${thruTxt ? " (" + esc(thruTxt.replace(/^\w/, c => c.toLowerCase())) + ")" : ""}. Counted by household, from the same data as Donor Retention; General Anonymous is left out. Money received only; projections aren't included, since smaller households aren't projected.${o.k === "avg" ? " The 3-year average is the average of the 2024, 2025 and 2026-so-far pyramids: each level's households and dollars in each year, averaged and rounded. 2026 is a partial year, so it pulls the average down." : ""}</p>`;
   box.querySelectorAll("[data-bspk]").forEach(b => b.onclick = () => { BSP.key = b.dataset.bspk; bsPyrRender(); });
 }
 
