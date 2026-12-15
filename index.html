@@ -72,10 +72,11 @@
   .hero-pct .big.under{color:var(--red)}
   .pf-views{margin:0 0 16px}
   #panel-Portfolios .pfv > .card{margin-bottom:18px}
-  /* Donor pyramid */
+  /* Giving Societies (was the donor pyramid): one row per society, top-down
   .pyr svg{display:block;width:100%;height:auto;max-width:980px;margin:0 auto}
   .pyr .t-lvl{font-size:15px;fill:var(--ink)} .pyr .t-amt{font-size:15px;fill:var(--ink);font-variant-numeric:tabular-nums}
-  .pyr .t-n{font-size:22px;fill:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+  .pyr .t-hd{font-size:12px;fill:var(--muted);font-weight:600} .pyr .t-rng{font-size:12px;fill:var(--muted)}
+  .pyr .t-cnt{font-size:17px;fill:var(--navy-deep);font-weight:700;font-variant-numeric:tabular-nums} .pyr .t-pct{font-size:13px;fill:var(--muted)}
   .pyr .t-tot{font-size:16px;font-weight:700;fill:var(--navy-deep)}
   /* Pipeline Report: who's on each level */
   .pr-who{margin-top:18px}
@@ -577,7 +578,10 @@
   .am-up{color:#2E6B47;font-weight:600}.am-dn{color:var(--red);font-weight:600}
   .am-keys{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
   .am-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-  tr.am-pick{cursor:pointer}tr.am-pick:hover td{background:#F2F6FA}
+  .am-chk{gap:6px;font-size:13px;color:var(--ink)}
+  #am-cat .chart{max-width:620px}
+  .hm-od{color:var(--red);font-weight:600;font-size:12px}
+  tr.hm-odrow td{background:#FDF6F5}
   .op-note{font-size:12.5px;color:var(--muted);margin:10px 0 0;max-width:900px}
   .pp-tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:0 0 18px;flex-wrap:wrap}
   .pp-tabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 18px 9px;cursor:pointer;
@@ -1142,12 +1146,12 @@
     <!-- Sub-tabs. The Fundraiser filter above applies to every one of them.
          To add a report later: add a button here with data-pfv="Name" and a <div class="pfv" data-pfv="Name">. -->
     <div class="segbtn pf-views" role="group" aria-label="Report">
-      <button type="button" data-pfv="Portfolios" aria-pressed="true">Portfolios</button>
+      <button type="button" data-pfv="Portfolios" aria-pressed="true">Portfolio</button>
+      <button type="button" data-pfv="Actions" aria-pressed="false">Action Management</button>
       <button type="button" data-pfv="Changes" aria-pressed="false">Donor Changes</button>
       <button type="button" data-pfv="ProjPipe" aria-pressed="false">Projection Pipeline</button>
       <button type="button" data-pfv="Opps" aria-pressed="false">All Opportunities (Asks / Proposals)</button>
       <button type="button" data-pfv="Open" aria-pressed="false">Open Opportunities / Open Pledges</button>
-      <button type="button" data-pfv="Actions" aria-pressed="false">Action Management</button>
     </div>
     <div class="pfv" data-pfv="Portfolios">
       <div class="card" id="pf-summary"></div>
@@ -1166,13 +1170,13 @@
       </div>
       <p class="pp-intro" id="pp-intro"></p>
       <div class="ppv" data-ppv="Donors">
+        <div class="card" id="td-map"></div>
         <div class="card" id="td-pyr"></div>
         <div class="card conc" id="conc"></div>
-        <div class="card" id="td-map"></div>
       </div>
       <div class="ppv" data-ppv="Pipeline" hidden>
-        <div class="card" id="pl-list"></div>
         <div class="card" id="pl-map"></div>
+        <div class="card" id="pl-list"></div>
       </div>
       <div class="ppv" data-ppv="Report" hidden>
         <div class="card" id="pl-pyr"></div>
@@ -1201,16 +1205,15 @@
         <div class="card" id="oo-other" hidden></div>
       </div>
     </div>
-    <!-- Action Management: RE actions via the "Hub – Action Management" flow (ActionManagement.csv) -->
+    <!-- Action Management: RE actions via the "Hub – Action Management" flow (ActionManagement.csv). No inner scroll boxes, so the mouse wheel scrolls the page. -->
     <div class="pfv" data-pfv="Actions" hidden>
       <div id="am-msg"></div>
       <div id="am-body" hidden>
         <div class="card" id="am-bar"></div>
-        <div class="card" id="am-chart"></div>
-        <details class="card op-sec" open><summary><h2>Actions by fundraiser</h2></summary><div id="am-byfr"></div></details>
-        <details class="card op-sec"><summary><h2>Actions by category and type</h2></summary><div id="am-bytype"></div></details>
-        <details class="card op-sec"><summary><h2 id="am-up-h">Upcoming actions</h2></summary><div id="am-up"></div></details>
+        <div class="card" id="am-cat"></div>
+        <div class="card" id="am-cmp"></div>
         <details class="card op-sec"><summary><h2>Custom fields</h2></summary><div id="am-attr"></div></details>
+        <p class="op-note" id="am-note"></p>
       </div>
     </div>
   </section>
@@ -3251,7 +3254,7 @@ function load(year) {
 
 /* ===== Advancement Reports sub-tabs =====
    Board Slides: the monthly snapshot, with the "Through" month picker.
-   Other Advancement Reports: charts as of the latest Projections update (revenue by month, donor pyramid);
+   Other Advancement Reports: charts as of the latest Projections update (revenue by month, giving societies);
    the picker and the snapshot's "Through" date hide there. */
 const BSV = { view: "Slides" };
 function bsShowView(v) {
@@ -3521,42 +3524,49 @@ function renderPyramid() {
   const box = $("td-pyr"); if (!box) return;
   const sw = tdYearSwitch(), key = PF.tdKey, pool = tdPool();
   const yearLbl = (tdYearOptions().find(o => o.key === key) || {}).label || "";
-  const tiers = TD_TIERS.map(t => ({ ...t, n: 0, amt: 0 }));
+  const tiers = gsTiers().map(t => ({ ...t, n: 0, amt: 0 })), last = tiers.length - 1;
   let rolled = 0;
   pool.forEach(r => {
     const v = tdVal(r, key); if (!v) return;
-    if (isUnderLine(r)) { rolled += v; tiers[4].amt += v; return; }
+    if (isUnderLine(r)) { rolled += v; tiers[last].amt += v; return; }
     const t = tiers.find(t => v >= t.min); t.n++; t.amt += v;
   });
-  box.innerHTML = `<div class="card-head"><div><h2>${key === TD_AVG ? "Donor Pyramid, " + esc(yearLbl) : esc(yearLbl.replace(/ if it ends as projected| so far/, "")) + " Donor Pyramid" + (/projected/.test(yearLbl) ? " (as projected)" : / so far/.test(yearLbl) ? " (so far)" : "")}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
-      <div class="sub">Households by giving level for the year. Hover a level for exact figures.</div></div><div class="card-tools">${sw}${tdProjToggle()}</div></div>
-    <div class="pyr chart">${pyrSvg(tiers, rolled, yearLbl + " donor pyramid")}</div>
+  box.innerHTML = `<div class="card-head"><div><h2>${key === TD_AVG ? "Giving Societies, " + esc(yearLbl) : esc(yearLbl.replace(/ if it ends as projected| so far/, "")) + " Giving Societies" + (/projected/.test(yearLbl) ? " (as projected)" : / so far/.test(yearLbl) ? " (so far)" : "")}${PF.fr ? " — " + esc(PF.fr) : ""}</h2>
+      <div class="sub">Households in each giving society for the year, Lifetime at the top, with each society's share of the dollars. Hover a row for exact figures.</div></div><div class="card-tools">${sw}${tdProjToggle()}</div></div>
+    <div class="pyr chart">${pyrSvg(tiers, rolled, yearLbl + " giving societies")}</div>
     ${!PF.incProj ? `<p class="bs-note">Open projections are left out, so ${esc((KEYS.curYear || "").replace("Money In ", ""))} counts money received so far only${key === TD_AVG ? ", and the 3-year average uses that partial year" : ""}.</p>` : ""}
-    ${rolled ? `<p class="bs-note">The $1 – $999 level includes the Gifts Under $1k line (${esc(money(rolled))}). Those donors are rolled into one line in the Projections workbook, so the household count for that level only covers the small donors listed by name, hence the “+”.</p>` : ""}`;
+    ${rolled ? `<p class="bs-note">The Under $1K row includes the Gifts Under $1k line (${esc(money(rolled))}). Those donors are rolled into one line in the Projections workbook, so the household count for that row only covers the small donors listed by name, hence the “+”.</p>` : ""}`;
   tdWireYear(box); tdWireProj(box);
 }
-// Pyramid drawing, shared by Portfolio Management and Advancement Reports.
-// tiers: TD_TIERS with n (households) and amt; rolled: Gifts Under $1k dollars with no household count (0 if none)
+// Giving Societies drawing, shared by Portfolio Management and Advancement Reports (replaced the donor pyramid,
+// whose shape suggested each level should be bigger than the one above it). One row per society, Lifetime at the top:
+// households, then a bar for the society's share of the dollars, then the dollars.
+// tiers: gsTiers() with n (households) and amt; rolled: Gifts Under $1k dollars with no household count (0 if none)
+function gsTiers() {
+  return [{ label: "Lifetime", range: "$1M+", min: 1e6 }, { label: "Patriot", range: "$100K – $999,999", min: 1e5 },
+    { label: "Liberty", range: "$50K – $99,999", min: 5e4 }, { label: "1851", range: "$10K – $49,999", min: 1e4 },
+    { label: "President's", range: "$1K – $9,999", min: 1e3 }, { label: "Under $1K", range: "$1 – $999", min: 0 }];
+}
 function pyrSvg(tiers, rolled, label) {
-  const total = tiers.reduce((a, t) => a + t.amt, 0), listed = tiers.reduce((a, t) => a + t.n, 0);
-  // Drawing: full-width shaded rows, a pyramid in the middle, level on the left, dollars on the right
-  const W = 960, rowH = 64, top = 8, H = top + rowH * 5 + 54, cx = W / 2, baseHalf = 240;
-  let g = "";
+  const total = tiers.reduce((a, t) => a + t.amt, 0), listed = tiers.reduce((a, t) => a + t.n, 0), last = tiers.length - 1;
+  const W = 960, rowH = 52, top = 34, H = top + rowH * tiers.length + 50, bx = 400, bw = 400;
+  let g = `<text class="t-hd" x="24" y="20">Giving society</text><text class="t-hd" x="${bx - 24}" y="20" text-anchor="end">Households</text>
+    <text class="t-hd" x="${bx}" y="20">Share of dollars</text><text class="t-hd" x="${W - 24}" y="20" text-anchor="end">Dollars</text>`;
   tiers.forEach((t, i) => {
-    const y0 = top + rowH * i, y1 = y0 + rowH;
-    g += `<rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>`;
-    const w0 = baseHalf * (i / 5), w1 = baseHalf * ((i + 1) / 5);
-    const shade = ["#004B5D", "#00576C", "#006278", "#006C85", "#0B7891"][i];
-    g += `<polygon points="${cx - w0},${y0 + 1} ${cx + w0},${y0 + 1} ${cx + w1},${y1 - 1} ${cx - w1},${y1 - 1}" fill="${shade}"
-      data-tip="${esc(t.label)}: ${t.n.toLocaleString("en-US")}${i === 4 && rolled ? "+" : ""} households, ${esc(money(t.amt))}"/>`;
-    const nTxt = i === 4 && rolled ? (t.n ? t.n.toLocaleString("en-US") + "+" : "many") : t.n.toLocaleString("en-US");
-    g += `<text class="t-n" x="${cx}" y="${y0 + rowH / 2 + (i === 0 ? 14 : 8)}" text-anchor="middle" style="${i === 0 ? "font-size:18px" : ""}">${nTxt}</text>`;
-    g += `<text class="t-lvl" x="24" y="${y0 + rowH / 2 + 5}">${esc(t.label)}</text>`;
-    g += `<text class="t-amt" x="${W - 24}" y="${y0 + rowH / 2 + 5}" text-anchor="end">${esc(ovMoney(t.amt))}</text>`;
+    const y0 = top + rowH * i, mid = y0 + rowH / 2, share = total ? t.amt / total : 0;
+    const nTxt = i === last && rolled ? (t.n ? t.n.toLocaleString("en-US") + "+" : "many") : t.n.toLocaleString("en-US");
+    g += `<g data-tip="${esc(t.label)} (${esc(t.range)}): ${nTxt} households, ${esc(money(t.amt))}">
+      <rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="${i % 2 ? "#FFFFFF" : "#F1F3F6"}"/>
+      <text class="t-lvl" x="24" y="${mid - 2}">${esc(t.label)}</text><text class="t-rng" x="24" y="${mid + 15}">${esc(t.range)}</text>
+      <text class="t-cnt" x="${bx - 24}" y="${mid + 6}" text-anchor="end">${nTxt}</text>
+      <rect x="${bx}" y="${mid - 9}" width="${bw}" height="18" fill="#E3EAF1" rx="3"/>
+      <rect x="${bx}" y="${mid - 9}" width="${Math.max(share > 0 ? 2 : 0, bw * share)}" height="18" fill="#006C85" rx="3"/>
+      <text class="t-pct" x="${bx + bw + 10}" y="${mid + 5}">${total ? Math.round(share * 100) + "%" : ""}</text>
+      <text class="t-amt" x="${W - 24}" y="${mid + 5}" text-anchor="end">${esc(ovMoney(t.amt))}</text></g>`;
   });
-  const ty = top + rowH * 5 + 34;
+  const ty = top + rowH * tiers.length + 32;
   g += `<text class="t-tot" x="24" y="${ty}">Total</text>
-    <text class="t-tot" x="${cx}" y="${ty}" text-anchor="middle">${listed.toLocaleString("en-US")} households${rolled ? " + gifts under $1K" : ""}</text>
+    <text class="t-tot" x="${bx - 24}" y="${ty}" text-anchor="end">${listed.toLocaleString("en-US")}${rolled ? "+" : ""}</text>
     <text class="t-tot" x="${W - 24}" y="${ty}" text-anchor="end">${esc(ovMoney(total))}</text>`;
   return `${svgOpen(W, H, label)}${g}</svg>`;
 }
@@ -3569,25 +3579,25 @@ function pyrSvg(tiers, rolled, label) {
 const BSP = { key: "cur" };
 function bsPyrMessage(title, text, retry) {
   const box = $("bs-pyr"); if (!box) return;
-  const head = `<div class="card-head"><div><h2>Donor Pyramid, All Households</h2></div></div>`;
+  const head = `<div class="card-head"><div><h2>Giving Societies, All Households</h2></div></div>`;
   box.innerHTML = head + (text === undefined
     ? `<div class="loading">${esc(title === "Loading retention…" ? "Loading every household's giving…" : title)}</div>`
     : `<div class="notice${retry ? " err" : ""}"><h2>${esc(/access/.test(title) ? "This chart needs Donor Retention access" : title)}</h2><p>${esc(/access/.test(title)
-        ? `The all-households pyramid uses the Donor Retention data. Ask ${OWNER} to add Retention to your Advancement Hub access.` : text)}</p>${retry ? '<button class="btn" id="bsp-retry">Try again</button>' : ""}</div>`);
+        ? `The all-households Giving Societies chart uses the Donor Retention data. Ask ${OWNER} to add Retention to your Advancement Hub access.` : text)}</p>${retry ? '<button class="btn" id="bsp-retry">Try again</button>' : ""}</div>`);
   if (retry) $("bsp-retry").onclick = rtLoad;
 }
 function bsPyrRender() {
   const box = $("bs-pyr"); if (!box || !RT.loaded) return;
   const cur = x => x.m26;
   const opts = [
-    { k: "avg", btn: "3-yr avg", title: "Donor Pyramid, 3-year average (2024–2026 so far)", v: x => (x.m24 + x.m25 + cur(x)) / 3 },
-    { k: "cur", btn: "2026 so far", title: "2026 Donor Pyramid (so far)", v: cur },
-    { k: "2025", btn: "2025", title: "2025 Donor Pyramid", v: x => x.m25 },
-    { k: "2024", btn: "2024", title: "2024 Donor Pyramid", v: x => x.m24 }];
+    { k: "avg", btn: "3-yr avg", title: "Giving Societies, 3-year average (2024–2026 so far)", v: x => (x.m24 + x.m25 + cur(x)) / 3 },
+    { k: "cur", btn: "2026 so far", title: "2026 Giving Societies (so far)", v: cur },
+    { k: "2025", btn: "2025", title: "2025 Giving Societies", v: x => x.m25 },
+    { k: "2024", btn: "2024", title: "2024 Giving Societies", v: x => x.m24 }];
   const o = opts.find(x => x.k === BSP.key) || opts[1];
   // Count households into levels for one year's giving
   const fill = (tiers, f) => RT.rows.forEach(x => { const v = Math.max(0, f(x)); if (!(v > 0)) return; const t = tiers.find(t => v >= t.min); t.n++; t.amt += v; });
-  const tiers = TD_TIERS.map(t => ({ ...t, n: 0, amt: 0 }));
+  const tiers = gsTiers().map(t => ({ ...t, n: 0, amt: 0 }));
   if (o.k === "avg") {
     // The average of the three yearly pyramids: each year's households and dollars per level, averaged.
     // (Averaging each household's giving first would drop a $1M donor who gave in only one year.)
@@ -3596,11 +3606,11 @@ function bsPyrRender() {
   } else fill(tiers, o.v);
   const thruTxt = dataThrough();
   box.innerHTML = `<div class="card-head"><div><h2>${esc(o.title)}, All Households</h2>
-      <div class="sub">Every household that gave, at every giving level, each counted once. Hover a level for exact figures.</div>
+      <div class="sub">Every household that gave, in its giving society, each counted once. Hover a row for exact figures.</div>
 </div>
       <div class="card-tools"><div class="segbtn" role="group" aria-label="Year">${opts.map(x => `<button type="button" data-bspk="${x.k}" aria-pressed="${x.k === o.k}">${esc(x.btn)}</button>`).join("")}</div></div></div>
     <div class="pyr chart">${pyrSvg(tiers, 0, o.title + ", all households")}</div>
-    <p class="bs-note">This chart doesn't change with the Board Slides Through dropdown: it always shows giving as of the latest Projections update${thruTxt ? " (" + esc(thruTxt.replace(/^\w/, c => c.toLowerCase())) + ")" : ""}. Counted by household, from the same data as Donor Retention; General Anonymous is left out. Money received only; projections aren't included, since smaller households aren't projected.${o.k === "avg" ? " The 3-year average is the average of the 2024, 2025 and 2026-so-far pyramids: each level's households and dollars in each year, averaged and rounded. 2026 is a partial year, so it pulls the average down." : ""}</p>`;
+    <p class="bs-note">This chart doesn't change with the Board Slides Through dropdown: it always shows giving as of the latest Projections update${thruTxt ? " (" + esc(thruTxt.replace(/^\w/, c => c.toLowerCase())) + ")" : ""}. Counted by household, from the same data as Donor Retention; General Anonymous is left out. Money received only; projections aren't included, since smaller households aren't projected.${o.k === "avg" ? " The 3-year average is the average of 2024, 2025 and 2026 so far: each society's households and dollars in each year, averaged and rounded. 2026 is a partial year, so it pulls the average down." : ""}</p>`;
   box.querySelectorAll("[data-bspk]").forEach(b => b.onclick = () => { BSP.key = b.dataset.bspk; bsPyrRender(); });
 }
 
@@ -4225,7 +4235,7 @@ function renderDonorMap(mode) {
     </div>
     <div class="td-legend">Fewer ${TD_SCALE.map(c => `<i style="background:${c}"></i>`).join("")} More <span style="margin-left:12px">Grey = none</span></div>
     ${reviewHtml}
-    <p class="bs-note">${cb ? "Donors are households with money in or projected for this year. Pipeline is assigned households with neither, as set in the Pipeline view. Shading counts households of both kinds." : noGift ? "Assigned households with nothing given or projected this year. Follows the Both / Prospects / Lapsed donors choice above; the classification can be picked here or in the table above. Amount and Range filter the map only; the ranges are the giving society levels." : "Based on constituents assigned to a fundraiser, or who have donated $1k+. Other donors under $1k aren't on the map, since they're combined into one line with no address."}${unknown.n ? ` ${unknown.n.toLocaleString("en-US")} household${unknown.n === 1 ? " has" : "s have"} no usable state on file${noGift || cb ? "" : ` (${esc(ovMoney(unknown.amt))})`} and ${unknown.n === 1 ? "is" : "are"} left out of the percentages${noAddr.length ? "; pick “No address on file” in the county map's state list to see the ones with no address" : ""}.` : ""} Boundaries: US Census Bureau.</p>`;
+    <p class="bs-note">${cb ? "Donors are households with money in or projected for this year. Pipeline is assigned households with neither, as set in the Pipeline view. Shading counts households of both kinds." : noGift ? "Assigned households with nothing given or projected this year. Follows the Both / Prospects / Lapsed donors choice above; the classification can be picked here or in the table below. Amount and Range filter the map only; the ranges are the giving society levels." : "Based on constituents assigned to a fundraiser, or who have donated $1k+. Other donors under $1k aren't on the map, since they're combined into one line with no address."}${unknown.n ? ` ${unknown.n.toLocaleString("en-US")} household${unknown.n === 1 ? " has" : "s have"} no usable state on file${noGift || cb ? "" : ` (${esc(ovMoney(unknown.amt))})`} and ${unknown.n === 1 ? "is" : "are"} left out of the percentages${noAddr.length ? "; pick “No address on file” in the county map's state list to see the ones with no address" : ""}.` : ""} Boundaries: US Census Bureau.</p>`;
   tdFitCounty(box);
   box.querySelectorAll("[data-tdm]").forEach(b => b.onclick = () => { PF.tdMetric = b.dataset.tdm; renderDonorMap(mode); });
   box.querySelectorAll("[data-tdw]").forEach(b => b.onclick = () => { if (b.disabled) return; PF.tdWho = b.dataset.tdw; PF.tdSel = null; renderDonorMap(mode); });
@@ -5781,25 +5791,29 @@ function ooRender() {
 }
 
 /* ===== Action Management =====
-   RE actions for Portfolio Management › Action Management.
+   RE actions for Portfolio Management › Action Management, and the Upcoming actions snapshot on Home.
    Data: the "Action Management – Scheduled Update" flow runs RE action query "Power Automate - Actions"
    (-698257) nightly and saves Other Reports/Action Management/ActionManagement.csv. The
    "Hub – Action Management" flow checks the RE sign-in and the Projections column in HubAccess, then sends
-   the CSV as text ({ user, csv }). All clean-up happens here:
-   - Completed means RE's Completed checkbox (not Status).
+   the CSV as text ({ user, csv }). All clean-up happens here; columns are found by name, so adding a column
+   to the RE query (like Priority) needs no flow change.
+   - Completed = RE's Completed checkbox (not Status).
+   - Only the five main categories count: Email, Mailing, Meeting, Phone Call, Task/Other (Advocacy and any
+     others are left out).
    - Left out: Type "Media Interview/Comms Speaking Engagement" (its own report later), Type "2022 Projections",
-     Type or Status "Never Completed", blank Type, and actions with no constituent (all on the RE clean-up list).
-   - Networking events (Type "Networking Event") are counted on their own, not as meetings.
-   - Tulip / study meetings stay in as visits. No C3/C4 filter: C4 actions carry a C4 tag.
-   - An action with two fundraisers counts once for the team and once for each fundraiser. */
+     Type or Status "Never Completed", blank Type, and actions with no constituent.
+   - Meetings: Category Meeting. Networking events (Type "Networking Event") are left out of Meetings unless
+     "Include networking events" is on. First visits: Meetings whose Type has "First Visit" in it
+     (First Visit, Study/First Visit, Intern Feasibility Study/First Visit).
+   - Fundraiser filter: actions the fundraiser is listed on (an action with two fundraisers counts for both). */
 const AM_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/52e8298f61704764be45994034fdbdf8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=AvJGpepkmUmpw-yaQARbSHTHp6Sw6dQ815LXcL2aVew";
-const AM = { rows: [], loaded: false, loading: false, left: { media: 0, junk: 0, noCon: 0 },
-  per: "month", year: String(new Date().getFullYear()), grp: "all", upAll: false };
-// Groups, in the order they show. A category not listed here shows under its own name.
-const AM_GROUPS = [["Meeting", "Meetings (visits)"], ["Networking", "Networking events"], ["Phone Call", "Calls"],
-  ["Email", "Emails"], ["Mailing", "Mailings"], ["Task/Other", "Tasks / other"]];
-const AM_YCOL = ["#A7B0BE", "#8FB3E0", "#006C85"];   // two years back, last year, this year
-const amLabel = g => (AM_GROUPS.find(x => x[0] === g) || [g, g])[1];
+const AM = { rows: [], loaded: false, loading: false, err: "", left: { media: 0, junk: 0, noCon: 0, otherCat: 0 },
+  per: "quarter", year: String(new Date().getFullYear()), cat: "Meeting", net: false, status: "done" };
+// The five main categories, in RE's order
+const AM_CATS = [["Email", "Emails"], ["Mailing", "Mailings"], ["Meeting", "Meetings (visits)"], ["Phone Call", "Calls"], ["Task/Other", "Tasks / other"]];
+const AM_YCOL = ["#A7B0BE", "#5FA3D0", "#006C85"];   // two years back, last year, this year
+const AM_FIRST = "#F5B041";                            // first visits
+const amLabel = c => (AM_CATS.find(x => x[0] === c) || [c, c])[1];
 
 // CSV text → rows of fields (handles quotes, commas and line breaks inside quotes)
 function amParseCsv(text) {
@@ -5829,9 +5843,10 @@ function amIso(s) {
 }
 function amBuild(csv) {
   const t = amParseCsv(csv); if (t.length < 2) return null;
-  const h = t[0].map(x => x.trim()), col = n => h.indexOf(n);
-  const ci = { id: col("Action System Record ID"), date: col("Action Date"), done: col("Action Completed"), cat: col("Action Category"),
-    type: col("Action Type"), status: col("Action Status"), loc: col("Action Location"), cid: col("Constituent ID"), name: col("Name") };
+  const h = t[0].map(x => x.trim()), col = n => h.indexOf(n), find = re => h.findIndex(x => re.test(x));
+  const ci = { id: col("Action System Record ID"), date: col("Action Date"), done: col("Action Completed"), status: col("Action Status"),
+    cat: col("Action Category"), type: col("Action Type"), loc: col("Action Location"), cid: col("Constituent ID"), name: col("Name"),
+    pri: find(/priority/i) };
   if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
   const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
   const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
@@ -5840,32 +5855,38 @@ function amBuild(csv) {
     if (c4Cols.includes(i) || /^Media/i.test(x)) return null;
     const m = x.match(/^(.*?)\s+\d+\s+\d+\s+Description$/i); return m ? { i, k: m[1] } : null;
   }).filter(Boolean);
-  const rows = [], left = { media: 0, junk: 0, noCon: 0 };
+  const cats = new Set(AM_CATS.map(c => c[0]));
+  const rows = [], left = { media: 0, junk: 0, noCon: 0, otherCat: 0 };
   for (let r = 1; r < t.length; r++) {
     const v = t[r], g = i => i >= 0 ? String(v[i] ?? "").trim() : "";
-    const type = g(ci.type);
+    const type = g(ci.type), cat = g(ci.cat);
     if (/^Media Interview\/Comms Speaking Engagement$/i.test(type)) { left.media++; continue; }
     // "Never Completed" can be the Type or the Status (RE leaves Completed checked on some of those)
     if (!type || /^(2022 Projections|Never Completed)$/i.test(type) || /^Never Completed$/i.test(g(ci.status))) { left.junk++; continue; }
     if (!g(ci.cid)) { left.noCon++; continue; }
+    if (!cats.has(cat)) { left.otherCat++; continue; }
     const d = amIso(g(ci.date)); if (!d) { left.junk++; continue; }
-    const cat = g(ci.cat), frsRaw = [...new Set(frCols.map(g).filter(Boolean))];
+    const frsRaw = [...new Set(frCols.map(g).filter(Boolean))];
     const attr = {};
     atCols.forEach(a => { const x = g(a.i); if (x) (attr[a.k] = attr[a.k] || []).push(x.replace(/\.0+$/, "")); });
-    rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)),
-      cat, type, grp: /^Networking Event$/i.test(type) ? "Networking" : (cat || "Other"), loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name),
+    rows.push({ id: g(ci.id), d, y: d.slice(0, 4), m: +d.slice(5, 7), done: /^(yes|true)$/i.test(g(ci.done)), status: g(ci.status),
+      cat, type, net: /^Networking Event$/i.test(type), first: cat === "Meeting" && /first visit/i.test(type),
+      loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri),
       frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr });
   }
-  return { rows, left };
+  return { rows, left, hasPri: ci.pri >= 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
 function amMessage(title, text, retry) {
-  $("am-body").hidden = true;
-  $("am-msg").innerHTML = text === undefined
+  AM.err = text === undefined ? "" : title;
+  const m = $("am-msg"), b = $("am-body"); if (!m) return;
+  b.hidden = true;
+  m.innerHTML = text === undefined
     ? `<div class="loading">${esc(title)}</div>`
     : `<div class="notice${retry ? " err" : ""}"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn" id="am-retry">Try again</button>' : ""}</div>`;
   if (retry) $("am-retry").onclick = amLoad;
+  if (typeof homeUpRender === "function") homeUpRender();
 }
 function amLoad() {
   AM.loading = true;
@@ -5874,178 +5895,181 @@ function amLoad() {
     .then(token => fetch(AM_URL, { method: "POST", body: token }))
     .then(async res => {
       let d = null; try { d = await res.json(); } catch (_) {}
-      if (res.status === 404 && d && typeof d.error === "string" && /demo view/i.test(d.error)) { amMessage("Not available in demo view", "Action Management has no made-up data, so it stays hidden while demo view is on.", false); return; }
+      if (res.status === 404 && d && typeof d.error === "string" && /demo view/i.test(d.error)) { amMessage("Not available in demo view", "Actions have no made-up data, so they stay hidden while demo view is on.", false); return; }
       if (res.status === 403) { amMessage("You don't have access to Action Management", `Ask ${OWNER} to add you to the Advancement Hub access list.`, false); return; }
       if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
       const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
       if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
-      AM.rows = b.rows; AM.left = b.left; AM.loaded = true;
+      AM.rows = b.rows; AM.left = b.left; AM.hasPri = b.hasPri; AM.loaded = true; AM.err = "";
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
       amRender();
+      if (typeof homeUpRender === "function") homeUpRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
 }
-document.addEventListener("hub:reset", () => { AM.rows = []; AM.loaded = false; AM.loading = false; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
+document.addEventListener("hub:reset", () => { AM.rows = []; AM.loaded = false; AM.loading = false; AM.err = ""; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
 
 // ----- Helpers -----
 const amNowIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 const amCurYear = () => String(new Date().getFullYear());
-// The window each year is counted over: the full year, or Jan 1 through today's date when the picked year is this year,
-// so every year is compared over the same stretch.
-function amWin(y) {
-  const md = AM.year === amCurYear() ? amNowIso().slice(5) : "12-31";
-  return [`${y}-01-01`, `${y}-${md}`];
-}
-const amWinLabel = () => AM.year === amCurYear() ? `Jan 1 – ${new Date().toLocaleString("en-US", { month: "short", day: "numeric" })}` : "full year";
-const amFr = () => PF.fr ? opNorm(PF.fr) : "";
-const amMine = r => { const f = amFr(); return !f || r.frs.includes(f); };
-const amGrpOk = r => AM.grp === "all" || r.grp === AM.grp;
-// Completed actions in year y's window, for the fundraiser picked at the top
-function amDone(y, all) {
+// Completed actions are counted Jan 1 through today's date when the picked year is this year, so every
+// year is compared over the same dates. Open actions (and "All") count the whole year, since most are in the future.
+const amToToday = () => AM.year === amCurYear() && AM.status === "done";
+function amWin(y) { return [`${y}-01-01`, `${y}-${amToToday() ? amNowIso().slice(5) : "12-31"}`]; }
+const amWinLabel = () => amToToday() ? `Jan 1 – ${new Date().toLocaleString("en-US", { month: "short", day: "numeric" })}` : "full year";
+const amMine = (r, fr) => { const f = fr === undefined ? (PF.fr ? opNorm(PF.fr) : "") : fr; return !f || r.frs.includes(f); };
+const amStatusOk = r => AM.status === "all" || (AM.status === "done") === r.done;
+const amMtgOk = r => r.cat !== "Meeting" || AM.net || !r.net;
+// Actions in year y's window that pass the filters (not the Show dropdown)
+function amPool(y) {
   const [a, b] = amWin(y);
-  return AM.rows.filter(r => r.done && r.y === y && r.d >= a && r.d <= b && (all || amMine(r)));
+  return AM.rows.filter(r => r.y === y && r.d >= a && r.d <= b && amStatusOk(r) && amMine(r) && amMtgOk(r));
 }
 const amYears = () => { const Y = +AM.year; return [String(Y - 2), String(Y - 1), String(Y)]; };
 function amChg(a, b) {
-  if (!b) return a ? `<span class="am-up">new</span>` : "–";
+  if (!b) return a ? "new" : "–";
   const p = Math.round((a - b) / b * 100);
   return `<span class="${p > 0 ? "am-up" : p < 0 ? "am-dn" : ""}">${p > 0 ? "+" : ""}${p}%</span>`;
 }
-// Grouped bars: one group per period, one bar per year
-function amBars(cats, series) {
-  const W = 760, H = 250, L = 46, R = 10, T = 16, B = 30, n = cats.length, step = (W - L - R) / n;
-  const bw = Math.min(26, step * 0.8 / series.length);
-  const top = Math.max(1, ...series.flatMap(s => s.v.filter(x => x !== null)));
-  const max = niceMax(top * 1.1), y = v => T + (H - T - B) * (1 - v / max);
+const amStatusWord = () => AM.status === "done" ? "Completed" : AM.status === "open" ? "Open (not completed)" : "All";
+
+// Category bars: this year solid, last year (same dates) light beside it
+function amCatSvg(cur, prev, y0, y1) {
+  const W = 520, H = 260, L = 44, R = 8, T = 18, B = 42, n = AM_CATS.length, step = (W - L - R) / n, bw = Math.min(34, step * 0.34);
+  const max = niceMax(Math.max(1, ...cur, ...prev) * 1.12), y = v => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#5E6878">${Math.round(v).toLocaleString()}</text>`; }
+  AM_CATS.forEach(([c], i) => {
+    const cx = L + step * i + step / 2;
+    [[prev[i], "#C9D6E3", -1, y1], [cur[i], "#0090C1", 0, y0]].forEach(([v, col, off, yr]) => {
+      const x = cx + off * bw + (off ? -1 : 1);
+      g += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, H - B - y(v))}" fill="${col}" rx="2"><title>${esc(c)}, ${yr}: ${v.toLocaleString()}</title></rect>
+        <text x="${x + bw / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="10.5" fill="${off ? "#8A94A3" : "#1C2533"}" font-weight="${off ? 400 : 600}">${v.toLocaleString()}</text>`;
+    });
+    g += `<text x="${cx}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="#5E6878">${esc(c)}</text>`;
+  });
+  return `<div class="am-keys"><span class="am-key"><i style="background:#0090C1"></i>${esc(y0)}</span><span class="am-key"><i style="background:#C9D6E3"></i>${esc(y1)}, same dates</span></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Actions by category">${g}</svg>`;
+}
+// Comparison bars: one group per period, one bar per year; for Meetings each bar is split into first visits (bottom) and other meetings
+function amCmpSvg(cats, years, data, split, lastIdx) {
+  const W = 960, H = 290, L = 46, R = 8, T = 22, B = 46, n = cats.length, step = (W - L - R) / n;
+  const bw = Math.min(46, step * 0.82 / years.length);
+  const max = niceMax(Math.max(1, ...data.flat().map(d => d ? d.tot : 0)) * 1.12), y = v => T + (H - T - B) * (1 - v / max);
   let g = "";
   for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v);
     g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#EDF0F4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#5E6878">${Math.round(v).toLocaleString()}</text>`; }
   cats.forEach((c, i) => {
-    const x0 = L + step * i + (step - bw * series.length) / 2;
-    series.forEach((s, j) => { const v = s.v[i]; if (v === null || v === undefined) return;
-      g += `<rect x="${x0 + j * bw}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - B - y(v))}" fill="${s.color}" rx="2"><title>${esc(s.name)} ${esc(c)}: ${v.toLocaleString()}</title></rect>`; });
-    g += `<text x="${L + step * i + step / 2}" y="${H - B + 16}" text-anchor="middle" font-size="11.5" fill="#5E6878">${esc(c)}</text>`;
+    const x0 = L + step * i + (step - bw * years.length) / 2;
+    years.forEach((yr, j) => {
+      const d = data[j][i]; if (!d) return;
+      const x = x0 + j * bw, w = bw - 3, other = d.tot - (split ? d.first : 0);
+      const yTop = y(d.tot), yMid = y(split ? d.first : 0);
+      const tip = `${yr} ${c}: ${d.tot.toLocaleString()}${split ? ` (${d.first.toLocaleString()} first visits)` : ""}`;
+      g += `<g><title>${esc(tip)}</title><rect x="${x}" y="${yTop}" width="${w}" height="${Math.max(0, yMid - yTop)}" fill="${AM_YCOL[j]}"/>`;
+      if (split && d.first) g += `<rect x="${x}" y="${yMid}" width="${w}" height="${Math.max(0, H - B - yMid)}" fill="${AM_FIRST}"/>`;
+      g += `</g>`;
+      if (w >= 16) {
+        g += `<text x="${x + w / 2}" y="${yTop - 4}" text-anchor="middle" font-size="${w >= 26 ? 11 : 9.5}" font-weight="700" fill="#1C2533">${d.tot.toLocaleString()}</text>`;
+        if (split && d.first && H - B - yMid >= 13) g += `<text x="${x + w / 2}" y="${(yMid + H - B) / 2 + 4}" text-anchor="middle" font-size="${w >= 26 ? 10.5 : 9}" fill="#1C2533">${d.first}</text>`;
+        if (other && yMid - yTop >= 13 && split) g += `<text x="${x + w / 2}" y="${(yTop + yMid) / 2 + 4}" text-anchor="middle" font-size="${w >= 26 ? 10.5 : 9}" fill="#fff">${other}</text>`;
+      }
+      if (n <= 4 || w >= 22) g += `<text x="${x + w / 2}" y="${H - B + 13}" text-anchor="middle" font-size="9.5" fill="#8A94A3">'${yr.slice(2)}</text>`;
+    });
+    g += `<text x="${L + step * i + step / 2}" y="${H - B + 30}" text-anchor="middle" font-size="12" fill="#1C2533" font-weight="600">${esc(c)}</text>`;
   });
-  const key = series.map(s => `<span class="am-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
-  return `<div class="am-keys">${key}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Completed actions by period">${g}</svg>`;
+  const key = years.map((yr, j) => `<span class="am-key"><i style="background:${AM_YCOL[j]}"></i>${esc(yr)}${split ? " other meetings" : ""}</span>`).join("")
+    + (split ? `<span class="am-key"><i style="background:${AM_FIRST}"></i>First visits</span>` : "");
+  return `<div class="am-keys">${key}</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Actions by period">${g}</svg>`;
 }
 
 // ----- Render -----
 function amRender() {
-  if (!AM.loaded) return;
+  if (!AM.loaded || !$("am-bar")) return;
   const cy = amCurYear(), yrs = amYears(), [y2, y1, y0] = yrs;
   const minY = Math.min(...AM.rows.map(r => +r.y)), yearOpts = [];
   for (let y = minY + 2; y <= +cy; y++) yearOpts.push(String(y));
-  if (!yearOpts.includes(AM.year)) AM.year = cy;
+  if (!yearOpts.includes(AM.year)) { AM.year = cy; return amRender(); }
   const seg = (attr, cur, opts) => `<div class="segbtn" role="group">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${cur === v}">${l}</button>`).join("")}</div>`;
-  const grpsHere = [...AM_GROUPS.map(g => g[0]), ...[...new Set(AM.rows.map(r => r.grp))].filter(g => !AM_GROUPS.some(x => x[0] === g)).sort()];
-  const done = { [y2]: amDone(y2), [y1]: amDone(y1), [y0]: amDone(y0) };
-  const cnt = (list, g) => list.filter(r => r.grp === g).length;
+  const pool = { [y2]: amPool(y2), [y1]: amPool(y1), [y0]: amPool(y0) };
+  const mtg = l => l.filter(r => r.cat === "Meeting"), first = l => l.filter(r => r.first);
   const who = PF.fr ? esc(PF.fr) : "All fundraisers";
 
-  // --- Filter bar + boxes ---
-  const box = (g, lbl) => { const a = g ? cnt(done[y0], g) : done[y0].length, b = g ? cnt(done[y1], g) : done[y1].length;
-    return `<div class="stat"><div class="k">${lbl}</div><div class="v">${a.toLocaleString()}</div><div class="d">${b.toLocaleString()} in ${y1} · ${amChg(a, b)}</div></div>`; };
-  const today = amNowIso(), open = AM.rows.filter(r => !r.done && amMine(r));
-  const upcoming = open.filter(r => r.d >= today).sort((a, b) => a.d.localeCompare(b.d));
-  const pastDue = open.filter(r => r.d < today && r.y >= y2);
-  const c4n = done[y0].filter(r => r.c4).length;
+  // --- Filters + boxes ---
+  const box = (lbl, a, b) => `<div class="stat"><div class="k">${lbl}</div><div class="v">${a.toLocaleString()}</div><div class="d">${b.toLocaleString()} in ${y1} · ${amChg(a, b)}</div></div>`;
   $("am-bar").innerHTML = `<div class="card-head"><div><h2>${who}</h2>
-      <div class="sub">Completed actions, ${esc(amWinLabel())}, each year compared over the same dates. Use the Fundraiser filter at the top to pick one person.</div></div></div>
+      <div class="sub">${esc(amStatusWord())} actions, ${esc(amWinLabel())}${amToToday() ? ", each year compared over the same dates" : ""}. The Fundraiser filter at the top picks one person's actions.</div></div></div>
     <div class="op-filters">
       <div class="op-fl"><span>Year</span>${seg("data-amy", AM.year, yearOpts.map(y => [y, y]))}</div>
-      <div class="op-fl"><span>Compare by</span>${seg("data-amp", AM.per, [["month", "Month"], ["quarter", "Quarter"], ["year", "Year"]])}</div>
-      <label class="op-fl"><span>Show</span><select id="am-grp"><option value="all">All actions</option>${grpsHere.map(g => `<option value="${esc(g)}"${AM.grp === g ? " selected" : ""}>${esc(amLabel(g))}</option>`).join("")}</select></label>
+      <div class="op-fl"><span>Actions</span>${seg("data-ams", AM.status, [["done", "Completed"], ["open", "Open"], ["all", "All"]])}</div>
+      <label class="op-fl am-chk"><input type="checkbox" id="am-net"${AM.net ? " checked" : ""}> Include networking events in Meetings</label>
     </div>
     <div class="pf-stats">
-      ${box("", `All completed, ${y0}`)}${box("Meeting", "Meetings (visits)")}${box("Networking", "Networking events")}${box("Phone Call", "Calls")}${box("Email", "Emails")}
-      <div class="stat"><div class="k">Upcoming (not completed)</div><div class="v">${upcoming.length.toLocaleString()}</div><div class="d">${pastDue.length.toLocaleString()} past due since ${y2}</div></div>
-    </div>
-    <p class="op-note">${c4n ? `${c4n.toLocaleString()} of the ${y0} actions are tagged C4. ` : ""}Completed = RE's Completed checkbox. Networking events are counted on their own, not as meetings. Study (Tulip) meetings count as visits.
-      Left out (to clean up in RE): ${AM.left.media.toLocaleString()} media / speaking actions (their own report is coming), ${AM.left.junk.toLocaleString()} with a blank or “2022 Projections” type, or marked “Never Completed” (as the type or the status), and ${AM.left.noCon.toLocaleString()} with no constituent.</p>`;
+      ${box(`All actions, ${y0}`, pool[y0].length, pool[y1].length)}
+      ${box("Meetings (visits)", mtg(pool[y0]).length, mtg(pool[y1]).length)}
+      ${box("First visits", first(pool[y0]).length, first(pool[y1]).length)}
+      ${box("Calls", pool[y0].filter(r => r.cat === "Phone Call").length, pool[y1].filter(r => r.cat === "Phone Call").length)}
+      ${box("Emails", pool[y0].filter(r => r.cat === "Email").length, pool[y1].filter(r => r.cat === "Email").length)}
+    </div>`;
 
-  // --- Chart ---
-  const pick = list => list.filter(amGrpOk);
-  let cats, series;
-  if (AM.per === "year") {
-    cats = [AM.grp === "all" ? "All actions" : amLabel(AM.grp)];
-    series = yrs.map((y, j) => ({ name: y, color: AM_YCOL[j], v: [pick(done[y]).length] }));
-  } else {
-    const per = AM.per === "month" ? 12 : 4, idx = r => AM.per === "month" ? r.m - 1 : Math.floor((r.m - 1) / 3);
-    cats = AM.per === "month" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] : ["Q1", "Q2", "Q3", "Q4"];
-    // Each bar is the whole month or quarter, except this year, which stops at today
-    const lastIdx = AM.year === cy ? (AM.per === "month" ? new Date().getMonth() : Math.floor(new Date().getMonth() / 3)) : per - 1;
-    series = yrs.map((y, j) => {
-      const v = Array(per).fill(0);
-      AM.rows.forEach(r => { if (r.done && r.y === y && amMine(r) && amGrpOk(r)) v[idx(r)]++; });
-      return { name: y, color: AM_YCOL[j], v: y === AM.year ? v.map((x, i) => i > lastIdx ? null : x) : v };
-    });
-  }
-  $("am-chart").innerHTML = `<div class="card-head"><div><h2>${esc(AM.grp === "all" ? "Completed actions" : amLabel(AM.grp))} by ${AM.per}, ${y2}–${y0}</h2>
-      <div class="sub">${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s${AM.year === cy ? `; ${y0} stops at today, so its last bar is only part of the ${AM.per}` : ""}.`} Hover a bar for its number.</div></div></div>
-    <div class="chart" style="max-width:800px">${amBars(cats, series)}</div>`;
+  // --- Category chart ---
+  const byCat = l => AM_CATS.map(([c]) => l.filter(r => r.cat === c).length);
+  $("am-cat").innerHTML = `<div class="card-head"><div><h2>Actions by category, ${esc(y0)}</h2>
+      <div class="sub">${esc(amStatusWord())}, ${esc(amWinLabel())}. Meetings ${AM.net ? "include" : "leave out"} networking events.</div></div></div>
+    <div class="chart">${amCatSvg(byCat(pool[y0]), byCat(pool[y1]), y0, y1)}</div>`;
 
-  // --- By fundraiser (always the whole team; click a row to pick that fundraiser) ---
-  const frMap = new Map();
-  const add = (y, r) => { const names = r.frsRaw.length ? r.frsRaw : ["No fundraiser"];
-    names.forEach(n => { const k = n === "No fundraiser" ? "~" : opNorm(n);
-      if (!frMap.has(k)) frMap.set(k, { name: n, g: {}, cur: 0, prev: 0 });
-      const e = frMap.get(k); if (y === y0) { e.cur++; e.g[r.grp] = (e.g[r.grp] || 0) + 1; } else e.prev++; }); };
-  amDone(y0, true).forEach(r => add(y0, r)); amDone(y1, true).forEach(r => add(y1, r));
-  const frRows = [...frMap.entries()].sort((a, b) => b[1].cur - a[1].cur || a[1].name.localeCompare(b[1].name));
-  const pfOpts = [...$("pf-fr").options].map(o => o.value).filter(Boolean);
-  const sel = amFr();
-  $("am-byfr").innerHTML = `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Fundraiser</th>
-      ${grpsHere.map(g => `<th>${esc(amLabel(g))}</th>`).join("")}<th class="hl">Total ${y0}</th><th>${y1}</th><th>Change</th></tr></thead><tbody>
-      ${frRows.map(([k, e]) => { const opt = pfOpts.find(o => opNorm(o) === k);
-        return `<tr${opt ? ` class="pick am-pick" data-amfr="${esc(opt)}" title="Show ${esc(opt)} only"` : ""}${k === sel ? ' style="font-weight:600"' : ""}><td class="txt">${esc(e.name)}</td>
-        ${grpsHere.map(g => `<td${e.g[g] ? "" : ' class="dim"'}>${(e.g[g] || 0).toLocaleString()}</td>`).join("")}<td class="hl">${e.cur.toLocaleString()}</td><td>${e.prev.toLocaleString()}</td><td>${amChg(e.cur, e.prev)}</td></tr>`; }).join("")}
-    </tbody></table></div>
-    <p class="op-note">${esc(amWinLabel())} for each year. An action with two fundraisers counts for both here, so the rows add up to more than the team total. ${PF.fr ? "" : "Click a fundraiser (one on the top filter) to show just their numbers."}</p>`;
-
-  // --- By type ---
-  const tMap = new Map();
-  yrs.forEach(y => done[y].forEach(r => { const k = r.grp + "|" + r.type;
-    if (!tMap.has(k)) tMap.set(k, { grp: r.grp, type: r.type, v: {} }); const e = tMap.get(k); e.v[y] = (e.v[y] || 0) + 1; }));
-  const tRows = [...tMap.values()].sort((a, b) => grpsHere.indexOf(a.grp) - grpsHere.indexOf(b.grp) || (b.v[y0] || 0) - (a.v[y0] || 0));
-  $("am-bytype").innerHTML = `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Group</th><th class="txt">Category / type</th>
-      <th>${y2}</th><th>${y1}</th><th class="hl">${y0}</th><th>Change vs ${y1}</th></tr></thead><tbody>
-      ${tRows.map(e => `<tr><td class="txt">${esc(amLabel(e.grp))}</td><td class="txt">${esc(e.type)}</td><td>${(e.v[y2] || 0).toLocaleString()}</td><td>${(e.v[y1] || 0).toLocaleString()}</td>
-        <td class="hl">${(e.v[y0] || 0).toLocaleString()}</td><td>${amChg(e.v[y0] || 0, e.v[y1] || 0)}</td></tr>`).join("")}
-    </tbody></table></div><p class="op-note">${esc(PF.fr || "All fundraisers")}, ${esc(amWinLabel())} for each year.</p>`;
-
-  // --- Upcoming ---
-  const showUp = AM.upAll ? upcoming : upcoming.slice(0, 50);
-  $("am-up").innerHTML = upcoming.length ? `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Category</th><th class="txt">Type</th><th class="txt">Fundraiser(s)</th></tr></thead><tbody>
-      ${showUp.map(r => `<tr><td class="txt">${esc(opDate(r.d))}</td><td class="txt">${esc(r.name)} <span class="dim">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td><td class="txt">${esc(r.cat)}</td><td class="txt">${esc(r.type)}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td></tr>`).join("")}
-    </tbody></table></div>${upcoming.length > 50 ? `<p><button type="button" class="btn" id="am-upmore">${AM.upAll ? "Show the first 50" : `Show all ${upcoming.length.toLocaleString()}`}</button></p>` : ""}`
-    : `<p class="sub">No upcoming actions${PF.fr ? " for " + esc(PF.fr) : ""}.</p>`;
-  $("am-up-h").textContent = `Upcoming actions (${upcoming.length.toLocaleString()})`;
+  // --- Comparison chart (Show dropdown, Year / Quarter / Month) ---
+  const split = AM.cat === "Meeting";
+  const per = AM.per === "month" ? 12 : AM.per === "quarter" ? 4 : 1;
+  const cats = AM.per === "month" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] : AM.per === "quarter" ? ["Q1", "Q2", "Q3", "Q4"] : ["Year"];
+  const idx = r => AM.per === "month" ? r.m - 1 : AM.per === "quarter" ? Math.floor((r.m - 1) / 3) : 0;
+  // Months and quarters are whole periods for every year; this year's completed actions stop at today
+  const lastIdx = amToToday() ? (AM.per === "month" ? new Date().getMonth() : AM.per === "quarter" ? Math.floor(new Date().getMonth() / 3) : 0) : per - 1;
+  const data = yrs.map(y => {
+    const v = Array.from({ length: per }, () => ({ tot: 0, first: 0 }));
+    AM.rows.forEach(r => { if (r.y === y && r.cat === AM.cat && amStatusOk(r) && amMine(r) && amMtgOk(r)) {
+      if (AM.per === "year") { const [a, b] = amWin(y); if (r.d < a || r.d > b) return; }
+      const e = v[idx(r)]; e.tot++; if (r.first) e.first++; } });
+    return y === AM.year ? v.map((x, i) => i > lastIdx ? null : x) : v;
+  });
+  const showSel = `<select id="am-cat-sel" aria-label="Show">${AM_CATS.map(([c]) => `<option value="${esc(c)}"${AM.cat === c ? " selected" : ""}>${esc(amLabel(c))}</option>`).join("")}</select>`;
+  $("am-cmp").innerHTML = `<div class="card-head"><div><h2>${esc(amLabel(AM.cat))}${split ? " and first visits" : ""} by ${AM.per}, ${y2}–${y0}</h2>
+      <div class="sub">${esc(amStatusWord())} actions. ${AM.per === "year" ? `Each year over the same dates (${esc(amWinLabel())}).` : `Whole ${AM.per}s${amToToday() ? `; ${y0} stops at today, so its last bar can be a partial ${AM.per}` : ""}.`}${split ? " The number on top is all meetings; the gold part is first visits." : ""} Hover a bar for its numbers.</div></div>
+      <div class="card-tools"><label class="op-fl"><span>Show</span>${showSel}</label>${seg("data-amp", AM.per, [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]])}</div></div>
+    <div class="chart">${amCmpSvg(cats, yrs, data, split, lastIdx)}</div>`;
 
   // --- Custom fields (attributes) ---
   const aMap = new Map();
-  [y1, y0].forEach(y => done[y].forEach(r => {
+  [y1, y0].forEach(y => pool[y].forEach(r => {
     const vals = Object.entries(r.attr).flatMap(([k, vs]) => vs.map(v => [k, v]));
     if (r.c4) vals.push(["C4 tag (Organization Action Regarding)", r.c4]);
     vals.forEach(([k, v]) => { const key = k + "|" + v; if (!aMap.has(key)) aMap.set(key, { k, v, n: {} }); const e = aMap.get(key); e.n[y] = (e.n[y] || 0) + 1; });
   }));
   const aRows = [...aMap.values()].sort((a, b) => a.k.localeCompare(b.k) || (b.n[y0] || 0) - (a.n[y0] || 0));
-  $("am-attr").innerHTML = aRows.length ? `<div class="tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Custom field</th><th class="txt">Value</th><th>${y1}</th><th class="hl">${y0}</th></tr></thead><tbody>
+  $("am-attr").innerHTML = aRows.length ? `<table class="bs op-tbl"><thead><tr><th class="txt">Custom field</th><th class="txt">Value</th><th>${y1}</th><th class="hl">${y0}</th></tr></thead><tbody>
       ${aRows.map(e => `<tr><td class="txt">${esc(e.k)}</td><td class="txt">${esc(e.v)}</td><td>${(e.n[y1] || 0).toLocaleString()}</td><td class="hl">${(e.n[y0] || 0).toLocaleString()}</td></tr>`).join("")}
-    </tbody></table></div><p class="op-note">Completed actions only, ${esc(amWinLabel())}. Meeting at SPN may become a sub-count of Networking events later.</p>`
+    </tbody></table><p class="op-note">${esc(amStatusWord())} actions, ${esc(amWinLabel())}. Meeting at SPN may become a sub-count of Networking events later.</p>`
     : `<p class="sub">No custom fields filled in for these actions.</p>`;
+
+  const L = AM.left;
+  $("am-note").innerHTML = `Completed = RE's Completed checkbox. First visits = meetings whose type has “First Visit” in it (First Visit, Study/First Visit). Study (Tulip) meetings count as visits.
+    Left out (to clean up in RE): ${L.media.toLocaleString()} media / speaking actions (their own report is coming), ${L.junk.toLocaleString()} with a blank or “2022 Projections” type or marked “Never Completed”, ${L.otherCat.toLocaleString()} outside the five main categories (such as Advocacy), and ${L.noCon.toLocaleString()} with no constituent.`;
 }
 // One click handler for the whole tab
 document.addEventListener("click", e => {
-  const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-amfr], #am-upmore"); if (!b) return;
+  const b = e.target.closest && e.target.closest("#am-body [data-amy], #am-body [data-amp], #am-body [data-ams]"); if (!b) return;
   if (b.dataset.amy) AM.year = b.dataset.amy;
   else if (b.dataset.amp) AM.per = b.dataset.amp;
-  else if (b.dataset.amfr !== undefined) { PF.fr = PF.fr === b.dataset.amfr ? "" : b.dataset.amfr; $("pf-fr").value = PF.fr; renderPortfolios(); return; }
-  else if (b.id === "am-upmore") AM.upAll = !AM.upAll;
+  else if (b.dataset.ams) AM.status = b.dataset.ams;
   amRender();
 });
-document.addEventListener("change", e => { if (e.target && e.target.id === "am-grp") { AM.grp = e.target.value; amRender(); } });
+document.addEventListener("change", e => {
+  if (!e.target) return;
+  if (e.target.id === "am-cat-sel") { AM.cat = e.target.value; amRender(); }
+  if (e.target.id === "am-net") { AM.net = e.target.checked; amRender(); }
+});
 
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
@@ -7334,12 +7358,12 @@ function homeGuessFr(list) {
 // What Home will show, and where each part comes from
 const HOME_PLAN = [
   { t: "My recent activity", d: "Gifts and opportunities (asks / proposals) on my households in the past 30 days.", src: "Recent Activity data (already in the Hub)", st: "Data ready" },
-  { t: "Upcoming actions", d: "My open RE actions, sortable by constituent, priority or date, with overdue ones flagged.", src: "RE actions: needs a new flow (the planned Action Management data)", st: "Needs data" },
+  { t: "Upcoming actions", d: "My open RE actions: overdue from the past 90 days and the next 30 days, sortable by date, priority or constituent.", src: "RE actions (Action Management data, via Hub – Action Management)", st: "Data ready" },
   { t: "Open pledges / proposals", d: "My open opportunities and pledges, with the quick flags (e.g. gift came in, proposal still open).", src: "Opportunities data (in the Hub); open pledges need their own source", st: "Partly ready" },
   { t: "My portfolio snapshot", d: "Money in, projected, speculative and QA / QIA for my households, with the Pipeline Report's stage line.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Submit an action", d: "The Action Hub form: log the action, send tracking items to Reporting.", src: "Preview now; a “Hub – Submit Action” flow will send it", st: "Preview" },
   { t: "Request Invoice / Location List / Donor Profile", d: "Quick request forms that go to Reporting (Donor Profile with a level: L1, L2 or L3; Location List points to the donor map first).", src: "Preview now; will send through the same flow as Submit an action", st: "Preview" },
-  { t: "Does this complete an open action?", d: "In Submit an action: pick which open action on the constituent's record this one completes.", src: "RE actions: needs the same new flow as Upcoming actions", st: "Needs data" },
+  { t: "Does this complete an open action?", d: "In Submit an action: pick which open action on the constituent's record this one completes.", src: "RE actions (Action Management data, now in the Hub)", st: "Data ready" },
   { t: "What is my portfolio worth?", d: "The Pipeline Report's stage line for my own households.", src: "Projections data (already in the Hub)", st: "Data ready" },
   { t: "Update Philanthropic Interests", d: "Search a constituent and mark what they would or wouldn't give to, written straight to RE.", src: "Needs a flow that writes interests to RE", st: "Needs data" },
   { t: "Defaults to me", d: "Opens on my own portfolio from my sign-in, with a picker to look at someone else's.", src: "RE sign-in + Fundraiser list (works now as a guess)", st: "Preview" }
@@ -7381,8 +7405,9 @@ function homeRender() {
         <p class="hm-muted">Previews: these show what each request will send. Nothing is sent or saved yet.</p>
       </div>
     </div>
+    <div class="card" id="hm-up"></div>
     <div class="hm-coming">
-      ${["My recent activity", "Upcoming actions", "Open pledges / proposals"].map(t => { const p = HOME_PLAN.find(x => x.t === t);
+      ${["My recent activity", "Open pledges / proposals"].map(t => { const p = HOME_PLAN.find(x => x.t === t);
         return `<div class="card hm-soon"><div class="hm-soonhead"><h2>${esc(p.t)}</h2><span class="hm-st hm-st-${p.st.replace(/\s+/g, "").toLowerCase()}">${esc(p.st)}</span></div>
           <p>${esc(p.d)}</p>${t === "Upcoming actions" ? `<div class="hm-sortdemo" aria-hidden="true">Sort by <span>Constituent</span><span>Priority</span><span class="on">Date</span></div>` : ""}
           <div class="hm-ph" aria-hidden="true"><i></i><i></i><i></i></div><p class="hm-src">Coming from: ${esc(p.src)}</p></div>`; }).join("")}
@@ -7399,7 +7424,49 @@ function homeRender() {
     </div>`;
   $("hm-fr").onchange = e => { HM.fr = e.target.value; homeRender(); };
   $("hm-pi").onclick = piOpen;
+  homeUpRender();
   box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => rqOpen(b.dataset.rq));
+}
+// ----- Upcoming actions snapshot (open RE actions from the Action Management data) -----
+// Overdue from the past 90 days (not completed, dated before today) plus the next 30 days; older overdue ones are only counted. Sort by date, priority or constituent.
+const HMUP = { sort: "date", all: false };
+const amPriRank = p => { const s = String(p || "").toLowerCase(); return /high|urgent/.test(s) ? 0 : /med|normal/.test(s) ? 1 : /low/.test(s) ? 2 : 3; };
+function homeUpRender() {
+  const box = $("hm-up"); if (!box) return;
+  const head = (n, sub) => `<div class="card-head"><div><h2>Upcoming actions${n !== undefined ? ` (${n.toLocaleString()})` : ""}</h2><div class="sub">${sub}</div></div>`;
+  if (!allowed("Projections")) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!AM.loaded) {
+    if (!AM.loading && !AM.err && typeof client !== "undefined" && client) amLoad();
+    box.innerHTML = head(undefined, "Open RE actions for this portfolio.") + "</div>" +
+      (AM.err ? `<p class="hm-muted">${esc(AM.err)}.${/demo/i.test(AM.err) ? "" : ` <a href="#" id="hm-up-retry">Try again</a>`}</p>` : `<div class="loading" style="padding:16px 0">Loading actions…</div>`);
+    const rt = $("hm-up-retry"); if (rt) rt.onclick = e => { e.preventDefault(); AM.err = ""; amLoad(); homeUpRender(); };
+    return;
+  }
+  const today = amNowIso(), d30 = new Date(); d30.setDate(d30.getDate() + 30);
+  const until = `${d30.getFullYear()}-${String(d30.getMonth() + 1).padStart(2, "0")}-${String(d30.getDate()).padStart(2, "0")}`;
+  const d90 = new Date(); d90.setDate(d90.getDate() - 90);
+  const from = `${d90.getFullYear()}-${String(d90.getMonth() + 1).padStart(2, "0")}-${String(d90.getDate()).padStart(2, "0")}`, fr = HM.fr ? opNorm(HM.fr) : "";
+  const open = AM.rows.filter(r => !r.done && amMine(r, fr));
+  let list = open.filter(r => r.d >= from && r.d <= until);
+  const later = open.filter(r => r.d > until).length, older = open.filter(r => r.d < from).length;
+  const cmp = { date: (a, b) => a.d.localeCompare(b.d),
+    priority: (a, b) => amPriRank(a.pri) - amPriRank(b.pri) || a.d.localeCompare(b.d),
+    constituent: (a, b) => a.name.localeCompare(b.name) || a.d.localeCompare(b.d) }[HMUP.sort];
+  list.sort(cmp);
+  const overdue = list.filter(r => r.d < today).length, shown = HMUP.all ? list : list.slice(0, 10);
+  const sortBtn = (k, l) => `<button type="button" data-hmup="${k}" aria-pressed="${HMUP.sort === k}">${l}</button>`;
+  box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions: overdue from the past 90 days, then the next 30 days.${overdue ? ` <b class="hm-od">${overdue.toLocaleString()} overdue.</b>` : ""}${later ? ` ${later.toLocaleString()} more are scheduled after that.` : ""}${older ? ` ${older.toLocaleString()} older open actions (more than 90 days overdue) aren't listed; they can be seen in Action Management with Actions set to Open.` : ""}`) +
+    `<div class="card-tools"><span class="hm-muted">Sort by</span><div class="segbtn" role="group">${sortBtn("date", "Date")}${AM.hasPri ? sortBtn("priority", "Priority") : ""}${sortBtn("constituent", "Constituent")}</div></div></div>` +
+    (list.length ? `<table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th>${AM.hasPri ? '<th class="txt">Priority</th>' : ""}${HM.fr ? "" : '<th class="txt">Fundraiser(s)</th>'}</tr></thead><tbody>
+      ${shown.map(r => `<tr${r.d < today ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${r.d < today ? ' <span class="hm-od">overdue</span>' : ""}</td>
+        <td class="txt">${esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td><td class="txt">${esc(r.cat)} · ${esc(r.type)}</td>
+        ${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}${HM.fr ? "" : `<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>`}</tr>`).join("")}
+      </tbody></table>${list.length > 10 ? `<p><button type="button" class="btn" id="hm-up-more">${HMUP.all ? "Show the first 10" : `Show all ${list.length.toLocaleString()}`}</button></p>` : ""}`
+      : `<p class="hm-muted">Nothing overdue or coming up in the next 30 days.</p>`) +
+    `<p class="hm-src">From RE actions (the Action Management data), refreshed nightly. Matched on the fundraiser listed on the action.</p>`;
+  box.querySelectorAll("[data-hmup]").forEach(b => b.onclick = () => { HMUP.sort = b.dataset.hmup; homeUpRender(); });
+  const more = $("hm-up-more"); if (more) more.onclick = () => { HMUP.all = !HMUP.all; homeUpRender(); };
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
 function homeWorth(fr) {
