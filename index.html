@@ -5969,11 +5969,13 @@ function amBuild(csv) {
   if (ci.date < 0 || ci.type < 0 || ci.cat < 0) return null;
   const frCols = h.map((x, i) => /^Fundraisers \d+ \d+ Fundraiser Name$/i.test(x) ? i : -1).filter(i => i >= 0);
   const c4Cols = h.map((x, i) => /^Organization Action Regarding/i.test(x) ? i : -1).filter(i => i >= 0);
-  // Action notes and summary, if the query sends them (any column named with Notes / Note / Summary that isn't a custom field)
-  const noteCols = h.map((x, i) => /\b(notes?|summary)\b/i.test(x) && !/Description$/i.test(x) ? i : -1).filter(i => i >= 0);
+  // Action notes, if the query sends them: RE's Notes › All Notes gives "All Notes 1 1 Description" (the note's title)
+  // and "All Notes 1 1 Notes" (the note). Any other Notes / Summary column that isn't a custom field counts as note text too.
+  const noteTitleCols = h.map((x, i) => /^All Notes.*Description$/i.test(x) ? i : -1).filter(i => i >= 0);
+  const noteCols = h.map((x, i) => (/^All Notes.*Notes?$/i.test(x) || (/\b(notes?|summary)\b/i.test(x) && !/^All Notes/i.test(x) && !/Description$/i.test(x))) ? i : -1).filter(i => i >= 0);
   // Every other "... 1 1 Description" column is a custom field (attribute), grouped by its name
   const atCols = h.map((x, i) => {
-    if (c4Cols.includes(i) || /^Media/i.test(x)) return null;
+    if (c4Cols.includes(i) || /^Media/i.test(x) || /^All Notes/i.test(x)) return null;
     const m = x.match(/^(.*?)\s+\d+\s+\d+\s+Description$/i); return m ? { i, k: m[1] } : null;
   }).filter(Boolean);
   const cats = new Set(AM_CATS.map(c => c[0]));
@@ -5994,9 +5996,9 @@ function amBuild(csv) {
       cat, type, net: /^Networking Event$/i.test(type), first: cat === "Meeting" && /first visit/i.test(type),
       loc: g(ci.loc), cid: g(ci.cid), name: g(ci.name), pri: g(ci.pri), sys: g(ci.sys),
       frsRaw, frs: frsRaw.map(opNorm), c4: c4Cols.map(g).filter(Boolean).join("; "), attr,
-      notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n") });
+      noteTitle: noteTitleCols.map(g).filter(Boolean).join(" · "), notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n") });
   }
-  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length > 0 };
+  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length > 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
@@ -7678,8 +7680,8 @@ function homeUpRender() {
         return `<tr${isOd ? ' class="hm-odrow"' : ""}><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
         <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_top">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${esc(r.cat)} · ${esc(r.type)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
-        ${hasNotes ? `<td class="txt">${r.notes ? `<button type="button" class="btn sm" data-hmnote="${esc(r.id)}" aria-expanded="${op}">${op ? "Hide notes" : "See notes"}</button>` : '<span class="hm-muted">No notes</span>'}</td>` : ""}</tr>
-        ${op && r.notes ? `<tr class="hm-noterow"><td colspan="${span}"><div class="hm-note">${esc(r.notes)}</div></td></tr>` : ""}`; }).join("")}
+        ${hasNotes ? `<td class="txt">${r.notes || r.noteTitle ? `<button type="button" class="btn sm" data-hmnote="${esc(r.id)}" aria-expanded="${op}">${op ? "Hide notes" : "See notes"}</button>` : '<span class="hm-muted">No notes</span>'}</td>` : ""}</tr>
+        ${op && (r.notes || r.noteTitle) ? `<tr class="hm-noterow"><td colspan="${span}"><div class="hm-note">${r.noteTitle ? `<b>${esc(r.noteTitle)}</b>${r.notes ? "<br>" : ""}` : ""}${esc(r.notes)}</div></td></tr>` : ""}`; }).join("")}
       </tbody></table></div>
       ${list.length > shown.length ? `<div class="more"><span class="hm-muted">Showing ${shown.length.toLocaleString()} of ${list.length.toLocaleString()}</span><button type="button" class="btn" id="hm-up-more">Show 25 more</button><button type="button" class="btn" id="hm-up-all">Show all</button></div>` : ""}`
       : `<p class="hm-muted">${HMUP.show === "overdue" ? "Nothing overdue." : HMUP.show === "upcoming" ? "No upcoming actions." : "No open actions."}</p>`) +
