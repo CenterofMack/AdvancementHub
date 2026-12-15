@@ -1007,14 +1007,13 @@
     <!-- Projections: one menu item; the Overview | Projections Data switch is at the top of each page -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Activity" data-access="Projections" aria-selected="false" hidden>Recent Activity</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides" aria-selected="false" hidden>Advancement Reports</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention" aria-selected="false" hidden>Advancement Reports</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Retention" data-access="Retention" aria-selected="false" hidden>Donor Retention</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
     <div class="tabmenu" id="other-menu" hidden>
       <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
       <div class="tabpop" id="other-pop" role="menu" hidden>
-        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
         <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Mailing" data-access="Mailing Program" aria-selected="false" hidden>Mailing Program</a>
         <!-- Studies: a group with its own side menu. To add a study, add a link inside the subpop. -->
         <div class="subgroup" hidden>
@@ -1122,10 +1121,11 @@
         <label class="bs-through" for="bs-month">Through <select id="bs-month" aria-label="Report through"></select></label>
       </div>
     </div>
-    <!-- Two sub-tabs: the monthly Board Slides snapshot, and live reports that aren't part of it -->
-    <div class="segbtn pf-views" role="group" aria-label="Report">
-      <button type="button" data-bsv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-bsv="Other" aria-pressed="false">Other Advancement Reports</button>
+    <!-- Advancement Reports: Board Slides and Other Advancement Reports (this page), Donor Retention (its own page, Retention access) -->
+    <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
+      <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
     </div>
     <div class="bsv" data-bsv="Slides">
       <div id="bs-msg"></div>
@@ -1153,8 +1153,8 @@
     <div class="segbtn pf-views" role="group" aria-label="Report">
       <button type="button" data-pfv="Portfolios" aria-pressed="true">Portfolio</button>
       <button type="button" data-pfv="Actions" aria-pressed="false">Action Management</button>
-      <button type="button" data-pfv="Changes" aria-pressed="false">Donor Changes</button>
       <button type="button" data-pfv="ProjPipe" aria-pressed="false">Projection Pipeline</button>
+      <button type="button" data-pfv="Changes" aria-pressed="false">Donor Changes</button>
       <button type="button" data-pfv="Opps" aria-pressed="false">All Opportunities (Asks / Proposals)</button>
       <button type="button" data-pfv="Open" aria-pressed="false">Open Opportunities / Open Pledges</button>
     </div>
@@ -1493,6 +1493,12 @@
         <label class="bs-through" for="rt-fr">Fundraiser <select id="rt-fr"><option value="">All fundraisers</option></select></label>
       </div>
     </div>
+    <!-- Advancement Reports: Board Slides and Other Advancement Reports (this page), Donor Retention (its own page, Retention access) -->
+    <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
+      <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
+    </div>
     <div id="rt-msg"></div>
     <div id="rt-body" hidden>
       <div class="rt-switch">
@@ -1612,9 +1618,18 @@ const allowed = key => String(ACCESS[key] || "").trim().toLowerCase() === "yes";
 // Projections holds two pages, Overview and Projections Data (panel-Households); PROJ_VIEW is the one showing.
 // selectTab("Overview") or selectTab("Households") still works and opens Projections on that page.
 let PROJ_VIEW = "Overview";
+// Advancement Reports holds two pages too: Board Slides / Other (panel-BoardSlides) and Donor Retention (panel-Retention).
+// selectTab("Retention") opens Advancement Reports on Donor Retention. Someone with only one of the two accesses gets that one.
+let ADV_PAGE = "BoardSlides";
 function selectTab(name) {
   if (name === "Overview" || name === "Households") { PROJ_VIEW = name; name = "Projections"; }
-  const page = name === "Projections" ? PROJ_VIEW : name;
+  if (name === "Retention") { ADV_PAGE = "Retention"; name = "BoardSlides"; }
+  if (name === "BoardSlides") {
+    if (!allowed("Board Slides") && allowed("Retention")) ADV_PAGE = "Retention";
+    if (!allowed("Retention")) ADV_PAGE = "BoardSlides";
+  }
+  const page = name === "Projections" ? PROJ_VIEW : name === "BoardSlides" ? ADV_PAGE : name;
+  if (typeof advPressed === "function") advPressed();
   document.querySelectorAll("[data-projv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.projv === PROJ_VIEW));
   document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name));
   document.querySelectorAll(".tabmenu").forEach(m => m.querySelector(".has-menu").setAttribute("aria-selected", !!m.querySelector(`.tabpop [data-tab="${name}"]`)));
@@ -1623,14 +1638,14 @@ function selectTab(name) {
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + page);
   closeDrawer();
   if (page === "Households") requestAnimationFrame(sizeTopScroll);
-  if (name === "BoardSlides" && !BS.month && !BS.loading) loadBoard();
-  if (name === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
+  if (page === "BoardSlides" && !BS.month && !BS.loading) loadBoard();
+  if (page === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
   if (name === "Tulip" && !TU.loaded && !TU.loading) tuLoad();
   if (name === "Intern" && !IN.loaded && !IN.loading) inLoad();
-  if (name === "BoardSlides") bsRevenue();
-  if (name === "Retention" && !RT.loaded && !RT.loading) rtLoad();
+  if (page === "BoardSlides") bsRevenue();
+  if (page === "Retention" && !RT.loaded && !RT.loading) rtLoad();
   if (name === "Home" && typeof homeRender === "function") homeRender();
   if (name === "StrategicPlan") { spRender(); if (!OP.loaded && !OP.loading) opLoad(); }
   if (name === "Activity") { raRender(); if (!OP.loaded && !OP.loading) opLoad(); }
@@ -1671,7 +1686,8 @@ document.querySelectorAll("[data-tab]").forEach(t => {
 });
 function applyAccess(access) {
   ACCESS = access || {};
-  document.querySelectorAll("[data-tab]").forEach(t => t.hidden = !(t.dataset.access === "*" || allowed(t.dataset.access)));   // "*" = everyone (Home)
+  document.querySelectorAll("[data-tab]").forEach(t => t.hidden = !(t.dataset.access === "*" || t.dataset.access.split("|").some(allowed)));   // "*" = everyone (Home); "A|B" = either
+  document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : "Board Slides"));
   // A menu (Other Reports, Studies) only shows if at least one report in it is allowed
   document.querySelectorAll(".subgroup").forEach(g => g.hidden = ![...g.querySelectorAll(".subpop [data-tab]")].some(x => !x.hidden));
   document.querySelectorAll(".tabmenu").forEach(m => m.hidden = ![...m.querySelectorAll(".tabpop [data-tab]")].some(x => !x.hidden));
@@ -3264,10 +3280,8 @@ function load(year) {
 const BSV = { view: "Slides" };
 function bsShowView(v) {
   BSV.view = v;
-  document.querySelectorAll("[data-bsv]").forEach(el => {
-    if (el.tagName === "BUTTON") el.setAttribute("aria-pressed", el.dataset.bsv === v);
-    else el.hidden = el.dataset.bsv !== v;
-  });
+  document.querySelectorAll("[data-bsv]").forEach(el => { el.hidden = el.dataset.bsv !== v; });
+  advPressed();
   $("bs-through-wrap").hidden = v !== "Slides";
   $("bs-asof").hidden = v !== "Slides";
   bsOtherThru();
@@ -3278,7 +3292,12 @@ function bsOtherThru() {
   const t = dataThrough();
   $("bs-other-thru").textContent = t ? `${t} · latest Projections update` : "From the latest Projections update";
 }
-document.querySelectorAll("button[data-bsv]").forEach(b => b.addEventListener("click", () => bsShowView(b.dataset.bsv)));
+// The switch on both pages: Board Slides / Other stay on the Advancement Reports page; Donor Retention opens its page
+function advPressed() { document.querySelectorAll("[data-advv]").forEach(b => b.setAttribute("aria-pressed", ADV_PAGE === "Retention" ? b.dataset.advv === "Retention" : b.dataset.advv === BSV.view)); }
+document.querySelectorAll("button[data-advv]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.advv === "Retention") return selectTab("Retention");
+  ADV_PAGE = "BoardSlides"; bsShowView(b.dataset.advv); selectTab("BoardSlides");
+}));
 document.addEventListener("hub:reset", () => bsShowView("Slides"));
 
 /* ===== Advancement Reports: revenue by month =====
@@ -3290,8 +3309,7 @@ const BSREV = { tried: false };
 function bsRevenue() {
   const box = $("bs-rev"); if (!box) return;
   bsOtherThru();
-  const tab = document.querySelector('[data-tab="Retention"]');
-  if (!tab || tab.hidden) { box.hidden = true; return; }
+  if (!allowed("Retention")) { box.hidden = true; return; }
   box.hidden = false;
   if (!RT.loaded) {
     if (RT.loading || !BSREV.tried) {
