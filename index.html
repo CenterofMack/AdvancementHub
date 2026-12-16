@@ -6215,6 +6215,7 @@ function amLoad() {
       if (typeof homeRecentRender === "function") homeRecentRender();
       if (typeof mdRender === "function") mdRender();
       if (typeof ahOpenActRender === "function") ahOpenActRender();
+      if (typeof HMO !== "undefined" && HMO.cur && !$("drawer").hidden && $("dr-name").textContent === (HMO.cur.householdName || HMO.cur.name)) homeOppPanel(HMO.cur);
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
@@ -6577,6 +6578,7 @@ function drawerShow() {
 }
 // A side panel with one RE button at the top (title, sub line, body html)
 function hubPanel(title, sub, html, btnLabel, btnUrl) {
+  if (!/Constituent in RE/.test(btnLabel || "") && typeof HMO !== "undefined") HMO.cur = null;
   lastFocus = document.activeElement; current = {};
   $("dr-name").textContent = title || ""; $("dr-sub").textContent = sub || "";
   $("dr-body").innerHTML = (btnUrl ? `<p class="dr-actbtn"><a class="btn primary dr-open" href="${esc(btnUrl)}" target="_blank" rel="noopener">${esc(btnLabel)}</a></p>` : "") + html;
@@ -6587,6 +6589,7 @@ const hubKv = (k, v) => `<div class="kv"><span>${esc(k)}</span><span>${v}</span>
 // Constituent quick look: the Projections household panel when the household is on Projections; otherwise what the Hub
 // has on them (open proposals, recent gifts, open and recent actions) with an Open in Raiser's Edge button
 function conPanel(sys, name) {
+  if (typeof HMO !== "undefined") HMO.cur = null;
   sys = String(sys || "").trim();
   const row = sys && typeof ROWS !== "undefined" ? ROWS.find(r => String(r["System Record ID"] || "").trim() === sys) : null;
   if (row) { openDrawer(row); return; }
@@ -6609,7 +6612,7 @@ function conPanel(sys, name) {
   }
   if (!html) html = `<p class="hm-muted">This constituent isn't on the Projections data.</p>`;
   if (!sys) html += `<p class="hm-muted" style="margin-top:10px">The Hub doesn't have this constituent's RE record link (they aren't on this year's Projections). To get to them in RE, open one of their actions and use Open Action in RE.</p>`;
-  hubPanel(name, "Not on this year's Projections", html, "Open in Raiser's Edge", sys ? RECORD_URL(sys) : "");
+  hubPanel(name, "Not on this year's Projections", html, "Open Constituent in RE", sys ? RECORD_URL(sys) : "");
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-con]"); if (!b) return;
@@ -8332,22 +8335,44 @@ function homeOpenRender() {
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
   box.querySelectorAll("[data-hmopp]").forEach(b => b.onclick = () => homeOppPanel(HMO.list[+b.dataset.hmopp]));
 }
-// Open proposal side panel: the proposal, the household's other open proposals, and Open in Raiser's Edge (the household's record;
-// RE's web view has no direct link to an opportunity without its record ID, which the opportunity query doesn't send yet)
+// Open proposal side panel: the proposal, the actions tied to it (the action's Opportunity field), the household's
+// last action and other open proposals, all in one panel. The button opens the constituent in RE: RE's web view needs the
+// opportunity's own record ID to open the proposal itself, and the opportunity query doesn't send it yet.
 function homeOppPanel(o) {
   if (!o) return;
-  const hhName = o.householdName || o.name, d = ooDays(o);
+  HMO.cur = o;
+  const hhName = o.householdName || o.name, d = ooDays(o), today = amNowIso(), lc = x => String(x || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const kvA = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+  const actLine = r => kvA(`<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener" title="Open Action in RE">${esc(opDate(r.d))}</a>`,
+    esc(r.cat + " · " + r.type) + (r.done ? "" : r.d < today ? ' <span class="hm-od">overdue</span>' : ' <span class="hm-muted">open</span>'));
   let html = `<h4>Proposal</h4>` + hubKv("Name", esc(o.name)) +
     hubKv("Status", o.group === "Identification" ? "Not asked yet" : "Asked, waiting") +
     (o.askDate ? hubKv("Asked", esc(opDate(o.askDate))) : "") + hubKv("Amount", o.ask > 1 ? money(o.ask) : "–") +
     (d !== null ? hubKv("Days open", d.toLocaleString()) : "") + (o.purpose ? hubKv("Purpose", esc(o.purpose) + (opIsC4(o) ? " · C4" : "")) : "") +
     hubKv("Fundraiser(s)", esc(o.fundraisers.join(", ") || o.assigned || "–")) + (o.added ? hubKv("Added", esc(opDate(o.added))) : "") +
     (opNeeds(o) ? `<p style="margin-top:8px"><span class="op-flag">${esc(o.flag)}</span></p>` : "");
+  // Actions tied to this proposal, and the household's last completed action
+  if (typeof AM !== "undefined" && AM.loaded) {
+    const tied = AM.rows.filter(r => r.opp && lc(r.opp) === lc(o.name)).sort((a, b) => b.d.localeCompare(a.d));
+    html += `<h4>Actions tied to this proposal</h4>` + (tied.length ? tied.slice(0, 12).map(actLine).join("") + (tied.length > 12 ? `<p class="hm-muted">…and ${tied.length - 12} more.</p>` : "")
+      : `<p class="hm-muted">${AM.rows.some(r => r.opp) ? "No actions have this proposal in their Opportunity field." : "The action data doesn't include the Opportunity field yet."}</p>`);
+    const hhActs = AM.rows.filter(r => r.done && r.d <= today && (o.constituentSys ? amSid(r) === o.constituentSys : lc(r.name) === lc(hhName))).sort((a, b) => b.d.localeCompare(a.d));
+    html += `<h4>Household's last action</h4>` + (hhActs.length ? actLine(hhActs[0]) : `<p class="hm-muted">None found in the action data.</p>`);
+  } else {
+    html += `<h4>Actions</h4><p class="hm-muted">${typeof AM !== "undefined" && AM.err ? "Actions didn't load." : "Loading actions…"}</p>`;
+    if (typeof AM !== "undefined" && !AM.loaded && !AM.loading && !AM.err) amLoad();
+  }
+  // Household snapshot from Projections, if they're on it
+  const row = o.constituentSys && typeof ROWS !== "undefined" ? ROWS.find(r => String(r["System Record ID"] || "").trim() === o.constituentSys) : null;
+  if (row && typeof KEYS !== "undefined" && KEYS.curYear) {
+    const m = k => { const n = num(row[k]); return n ? money(n) : "–"; };
+    html += `<h4>Household</h4>` + hubKv(`Given in ${esc(KEYS.curYear.replace("Money In ", ""))}`, m(KEYS.curYear)) + hubKv("Still projected", m("Outstanding Projected")) +
+      hubKv("Assigned fundraiser", esc(row.Solicitor || "–"));
+  }
   const others = OP.rows.filter(x => x !== o && (x.group === "Open" || x.group === "Identification") &&
     (o.constituentSys ? x.constituentSys === o.constituentSys : (x.householdName || x.name) === hhName));
   if (others.length) html += `<h4>Other open proposals</h4>` + others.map(x => hubKv(x.name, (x.group === "Open" ? "Asked" : "Not asked yet") + (x.ask > 1 ? " · " + money(x.ask) : ""))).join("");
-  if (o.constituentSys) html += `<p style="margin-top:12px"><button type="button" class="btn sm" data-con="${esc(o.constituentSys)}" data-conname="${esc(hhName)}">Household details</button></p>`;
-  hubPanel(hhName, [o.fundraisers.join(", ") || o.assigned].filter(Boolean).join("  |  "), html, "Open in Raiser's Edge", o.constituentSys ? RECORD_URL(o.constituentSys) : "");
+  hubPanel(hhName, [o.fundraisers.join(", ") || o.assigned].filter(Boolean).join("  |  "), html, "Open Constituent in RE", o.constituentSys ? RECORD_URL(o.constituentSys) : "");
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
 function homeWorth(fr) {
