@@ -591,6 +591,8 @@
   .am-tbars{display:flex;flex-direction:column;gap:2px}.am-tbars i{display:block;height:8px;border-radius:2px;min-width:1px}
   .am-tbars i.c{background:#0090C1}.am-tbars i.p{background:#C9D6E3}
   .am-tn{text-align:right;font-variant-numeric:tabular-nums}.am-tn small{display:block;color:var(--muted);font-size:11px}
+  .hm-conbtn{background:none;border:0;padding:0;font:inherit;color:var(--link,#0B5CAD);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
+  .hm-conbtn:hover{color:var(--navy-deep)}
   .am-gapgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start;margin:6px 0 10px}
   @media (max-width:1000px){.am-gapgrid{grid-template-columns:1fr}}
   .am-hb{display:grid;grid-template-columns:48px 1fr 48px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
@@ -925,6 +927,13 @@
   .md-kind.sp{background:#FBEEDB;color:#8A5A00}
   .md-kind.un{background:#EEF0F3;color:#5B6573}
   .md-note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+  .md-kpis{grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}
+  .md-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+  .md-chart svg{display:block;width:100%;height:auto}
+  .md-chart text{font-family:inherit}
+  .md-chart [data-mdbar]{cursor:pointer}
+  .md-chart [data-mdbar]:hover rect{opacity:.85}
+  .md-chart [data-mdbar].sel .md-rowbg{fill:#E3EEF9}
   @media (max-width:900px){.md-kpis{grid-template-columns:1fr 1fr}}
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
@@ -1131,7 +1140,6 @@
         <div class="card" id="am-bar"></div>
         <div class="card" id="am-cat"></div>
         <div class="card" id="am-cmp"></div>
-        <div class="card" id="am-gap"></div>
         <details class="card op-sec"><summary><h2>Custom fields</h2></summary><div id="am-attr"></div></details>
         <p class="op-note" id="am-note"></p>
       </div>
@@ -1409,21 +1417,14 @@
   <section class="panel" id="panel-Media" hidden>
     <div class="head">
       <div><h1>Media / Interviews</h1><div class="asof" id="md-sub">Media interviews and speaking engagements logged as RE actions</div></div>
-      <div class="actions">
-        <div class="segbtn" role="group" aria-label="Media or speaking engagements">
-          <button type="button" data-mdk="Media" aria-pressed="true">Media</button>
-          <button type="button" data-mdk="Speaking" aria-pressed="false">Speaking Engagements</button>
-          <button type="button" data-mdk="All" aria-pressed="false">All</button>
-        </div>
-      </div>
     </div>
     <div id="md-msg"></div>
     <div id="md-body" hidden>
       <div class="md-kpis" id="md-kpis"></div>
-      <div class="card"><h2>Grand totals by year</h2><div id="md-years"></div></div>
+      <div class="card"><h2 id="md-month-h">By month</h2><div class="md-legend" id="md-legend"></div><div id="md-month"></div></div>
       <div class="card"><h2 id="md-staff-h">By staff</h2><div id="md-staff"></div></div>
       <div class="card"><div class="md-listhead"><h2 id="md-list-h">Engagements</h2>
-        <div class="md-tools"><label>Year <select id="md-year"></select></label><label>Staff <select id="md-who"></select></label><input type="search" id="md-q" placeholder="Search organization, reporter, topic" aria-label="Search engagements"></div></div>
+        <div class="md-tools"><label>Show <select id="md-kind"><option value="">Media and speaking</option><option value="Media">Media</option><option value="Speaking">Speaking Engagements</option></select></label><label>Staff <select id="md-who"></select></label><input type="search" id="md-q" placeholder="Search organization, reporter, topic" aria-label="Search engagements"></div></div>
         <div id="md-list"></div></div>
     </div>
   </section>
@@ -5569,7 +5570,8 @@ function spRender() {
       if (loading) return `<tr><td class="txt"><b>${esc(gl.id)})</b> ${esc(gl.text)}${gl.note ? `<span class="sp-note2">${esc(gl.note)}</span>` : ""}</td>
         <td class="c">${esc(gl.pri)}</td><td class="sp-wait">Loading…</td><td class="sp-wait">–</td><td class="txt sp-wait">Loading…</td><td class="txt">${esc(gl.who)}</td></tr>`;
       // Per-row chip only on a plan that mixes live and workbook figures; an all-workbook plan says so once at the top
-      const chip = live ? `<span class="sp-src live">Live</span>` : anyLive ? `<span class="sp-src plan">Plan ${esc(upd)}</span>` : "";
+      // A goal with no live link is kept by hand in the plan workbook: say so
+      const chip = live ? `<span class="sp-src live">Live</span>` : anyLive && !gl.live ? `<span class="sp-src plan" title="Updated by hand in the plan workbook (last ${esc(upd)})">Manually tracked</span>` : anyLive ? `<span class="sp-src plan">Plan ${esc(upd)}</span>` : "";
       const why = !live && gl.live ? (gl.live === "in" || gl.live === "c4" ? "Live figure needs Projections access." : "Live figure didn't load: " + (/^act:/.test(gl.live) ? AM.err : OP.err) + ".") : gl.why || "";
       // Goals with no live link show the plan's own target
       const tgt = live && t ? f(t) : !gl.live && gl.target ? (gl.kind === "count" ? gl.target.toLocaleString("en-US") : short(gl.target)) : "–";
@@ -5859,7 +5861,7 @@ function raRender() {
   const asked = of(/^Asked/), committed = of(/^Committed/), funded = of(/^Funded/), added = of(/^Added/);
   const shown = RA.show === "all" ? ev : ev.filter(e => e.what.startsWith(RA.show));
   $("ra-asof").textContent = `Last ${RA_DAYS} days (${opDate(from)} – ${opDate(to)})` + (OP.updated ? ` · updated from Raiser's Edge ${opDate(OP.updated.slice(0, 10))}` : "");
-  const hh = o => o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name);
+  const hh = o => conBtn(o.constituentSys, o.householdName || o.name);
   box.innerHTML = `<div class="card-head"><div><h2>Proposals</h2><div class="sub">Asked, committed, funded, or newly added in the last ${RA_DAYS} days, newest first.</div></div></div>
     <div class="stats">
       <div class="stat"><div class="k">Asked</div><div class="v">${asked.length} · ${short(sumOf(asked))}</div></div>
@@ -5913,7 +5915,7 @@ function rgRender() {
   const nameCell = g => {
     const r = byId[String(g.household)];
     if (r) { POOL.push(r); return `<td class="txt name"><button type="button" data-rgi="${POOL.length - 1}">${esc(g.householdName || r.Name)}</button>`; }
-    return `<td class="txt">${g.sys ? `<a href="${RECORD_URL(g.sys)}" target="_blank" rel="noopener">${esc(g.householdName || g.household)}</a>` : esc(g.householdName || g.household)}`;
+    return `<td class="txt">${conBtn(g.sys, g.householdName || g.household)}`;
   };
   const daf = shown.some(g => g.dafPledge);
   box.innerHTML = `<div class="card-head"><div><h2>Gifts</h2><div class="sub">Every gift in the last ${RA_DAYS} days, newest first, by household.</div></div>
@@ -6190,6 +6192,7 @@ function amMessage(title, text, retry) {
   if (text !== undefined && typeof raActRender === "function" && typeof RA !== "undefined" && RA.view === "Actions") raActRender();
   if (text !== undefined && typeof spRender === "function") spRender();
   if (typeof mdRender === "function") mdRender();
+  if (text !== undefined && typeof ahOpenActRender === "function") ahOpenActRender();
 }
 function amLoad() {
   AM.loading = true;
@@ -6211,6 +6214,7 @@ function amLoad() {
       if (typeof spRender === "function") spRender();
       if (typeof homeRecentRender === "function") homeRecentRender();
       if (typeof mdRender === "function") mdRender();
+      if (typeof ahOpenActRender === "function") ahOpenActRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
@@ -6394,8 +6398,6 @@ function amRender() {
   // The filters may have changed what's behind the open list, so redraw it (or close it if its bar is gone)
   if (AM.dr) { if (document.querySelector(`#am-cmp [data-amb="${AM.dr.key}"]`)) amDrawerDraw(); else AM.dr = null; }
 
-  amGapRender();
-
   // --- Custom fields (attributes) ---
   const aMap = new Map();
   [y1, y0].forEach(y => pool[y].forEach(r => {
@@ -6559,8 +6561,11 @@ function amOpenAction(r) {
   // The action's own RE button goes first in the panel, styled like the constituent's Open in Raiser's Edge button
   if (r.id) html = `<p class="dr-actbtn"><a class="btn primary dr-open" id="dr-act-open" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open Action in RE</a></p>` + html;
   $("dr-body").innerHTML = html;
-  $("dr-open").hidden = !sid;
-  $("dr-open").href = sid ? RECORD_URL(sid) : "#";
+  $("dr-open").hidden = true;          // only "Open Action in RE" on an action's panel
+  drawerShow();
+}
+// Opens the side panel (#drawer) below RE's top bar; shared by the action, proposal and constituent panels
+function drawerShow() {
   $("scrim").hidden = false;
   visibleArea().then(a => {
     const d = $("drawer");
@@ -6570,6 +6575,47 @@ function amOpenAction(r) {
     d.hidden = false; $("dr-close").focus({ preventScroll: true });
   });
 }
+// A side panel with one RE button at the top (title, sub line, body html)
+function hubPanel(title, sub, html, btnLabel, btnUrl) {
+  lastFocus = document.activeElement; current = {};
+  $("dr-name").textContent = title || ""; $("dr-sub").textContent = sub || "";
+  $("dr-body").innerHTML = (btnUrl ? `<p class="dr-actbtn"><a class="btn primary dr-open" href="${esc(btnUrl)}" target="_blank" rel="noopener">${esc(btnLabel)}</a></p>` : "") + html;
+  $("dr-open").hidden = true;
+  drawerShow();
+}
+const hubKv = (k, v) => `<div class="kv"><span>${esc(k)}</span><span>${v}</span></div>`;
+// Constituent quick look: the Projections household panel when the household is on Projections; otherwise what the Hub
+// has on them (open proposals, recent gifts, open and recent actions) with an Open in Raiser's Edge button
+function conPanel(sys, name) {
+  sys = String(sys || "").trim();
+  const row = sys && typeof ROWS !== "undefined" ? ROWS.find(r => String(r["System Record ID"] || "").trim() === sys) : null;
+  if (row) { openDrawer(row); return; }
+  const lc = x => String(x || "").trim().toLowerCase(), nm = lc(name);
+  const isThem = (s, n) => sys ? String(s || "").trim() === sys : lc(n) === nm;
+  let html = "";
+  if (typeof OP !== "undefined" && OP.loaded) {
+    const ops = OP.rows.filter(o => isThem(o.constituentSys, o.householdName || o.name)).sort((a, b) => String(b.askDate || b.added || "").localeCompare(String(a.askDate || a.added || "")));
+    const open = ops.filter(o => o.group === "Open" || o.group === "Identification");
+    html += `<h4>Open proposals</h4>` + (open.length ? open.map(o => hubKv(o.name, (o.group === "Open" ? "Asked " + (o.askDate ? opDate(o.askDate) : "") : "Not asked yet") + (o.ask > 1 ? " · " + money(o.ask) : ""))).join("") : `<p class="hm-muted">None.</p>`);
+    const gifts = (OP.gifts || []).filter(g => isThem(g.sys, g.householdName || g.household)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    if (gifts.length) html += `<h4>Recent gifts</h4>` + gifts.map(g => hubKv(opDate(g.date), money(g.amount) + (g.fund ? " · " + esc(g.fund) : ""))).join("");
+  }
+  if (typeof AM !== "undefined" && AM.loaded) {
+    const acts = AM.rows.filter(r => sys ? amSid(r) === sys : lc(r.name) === nm);
+    const today = amNowIso(), open = acts.filter(r => !r.done).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 5);
+    const done = acts.filter(r => r.done && r.d <= today).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
+    if (open.length) html += `<h4>Open actions</h4>` + open.map(r => hubKv(opDate(r.d) + (r.d < today ? " (overdue)" : ""), esc(r.cat + " · " + r.type))).join("");
+    if (done.length) html += `<h4>Recent actions</h4>` + done.map(r => hubKv(opDate(r.d), esc(r.cat + " · " + r.type))).join("");
+  }
+  if (!html) html = `<p class="hm-muted">This constituent isn't on the Projections data.</p>`;
+  if (!sys) html += `<p class="hm-muted" style="margin-top:10px">The Hub doesn't have this constituent's RE record link (they aren't on this year's Projections). To get to them in RE, open one of their actions and use Open Action in RE.</p>`;
+  hubPanel(name, "Not on this year's Projections", html, "Open in Raiser's Edge", sys ? RECORD_URL(sys) : "");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-con]"); if (!b) return;
+  e.preventDefault(); conPanel(b.dataset.con, b.dataset.conname || b.textContent);
+});
+const conBtn = (sys, name) => name ? `<button type="button" class="hm-conbtn" data-con="${esc(sys || "")}" data-conname="${esc(name)}" title="Quick look">${esc(name)}</button>` : "";
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-ammore]"); if (b) amOpenAction(amFind(b.dataset.ammore)); });
 // Rows and list items carry data-amact="<action id>"; a click on them (not on a link or button inside) opens the panel
 document.addEventListener("click", e => {
@@ -6637,27 +6683,53 @@ document.addEventListener("change", e => {
 
 /* ===== Media / Interviews (Other Reports) =====
    Media interviews and speaking engagements: RE actions with the type "Media Interview/Comms Speaking Engagement",
-   from the same data as Action Management (AM.media, kept aside by amBuild). Media vs Speaking Engagement is the
-   "Media / Speaking Engagement" custom field; actions where it's blank show as Unspecified (most of 2024 and 2025,
-   before the field was used). An engagement with two staff counts for each of them, on both records and in every
-   total, so the grand totals add up the staff rows. Through the toggle: Media, Speaking Engagements, or All. */
-const MD = { kind: "Media", year: "", who: "", q: "", shown: 50 };
+   from the same data as Action Management (AM.media, kept aside by amBuild). This year only, through today.
+   Media vs Speaking Engagement is the "Media / Speaking Engagement" custom field; blank shows as Unspecified.
+   An engagement with two staff counts once for each of them, on both records and in every total. */
+const MD = { kind: "", who: "", q: "", shown: 50 };
 const MD_KINDS = [["Media", "Media", "#006C85"], ["Speaking", "Speaking Engagements", "#E59A1F"], ["", "Unspecified", "#A7B0BE"]];
 const mdKindName = k => (MD_KINDS.find(x => x[0] === k) || MD_KINDS[2])[1];
-const mdIn = r => MD.kind === "All" || r.kind === MD.kind;
-// An engagement with two staff counts once for each of them, here and in every total (so totals add up the staff rows)
 const mdCredits = list => list.reduce((n, r) => n + Math.max(1, r.staff.length), 0);
-// This year and the two before it (same span as Action Management); anything dated after today isn't counted yet
-const mdYears = () => { const c = +amCurYear(); return [c - 2, c - 1, c].map(String); };
-const mdRows = () => { const t = amNowIso(), ys = mdYears(); return (AM.media || []).filter(r => r.d <= t && ys.includes(r.y)); };
+const MD_NOSTAFF = "(No staff listed)";
+const mdStaffOf = r => r.staff.length ? r.staff : [MD_NOSTAFF];
+const mdRows = () => { const t = amNowIso(), y = amCurYear(); return (AM.media || []).filter(r => r.y === y && r.d <= t); };
 function mdOpen() {
-  if (AM.loaded) mdRender();
-  else { mdRender(); if (!AM.loading) amLoad(); }
+  mdRender();
+  if (!AM.loaded && !AM.loading) amLoad();
+}
+// Horizontal or vertical stacked bars, drawn as SVG. bars: [{ key, label, parts: [n per kind], total }]
+function mdBarsSvg(bars, kinds, vertical, sel) {
+  const max = Math.max(1, ...bars.map(b => b.total)), nice = Math.ceil(max / 5) * 5 || 5;
+  if (vertical) {
+    const W = 900, H = 260, L = 36, B = 28, T = 18, cw = (W - L - 8) / bars.length, bw = Math.min(44, cw * .62);
+    const y = v => T + (H - T - B) * (1 - v / nice);
+    let g = [0, .25, .5, .75, 1].map(f => { const v = Math.round(nice * f), yy = y(v);
+      return `<line x1="${L}" x2="${W - 4}" y1="${yy}" y2="${yy}" stroke="#E4E8EE"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#6B7684">${v}</text>`; }).join("");
+    bars.forEach((b, i) => {
+      const x = L + i * cw + (cw - bw) / 2; let acc = 0;
+      const segs = b.parts.map((n, k) => { if (!n) return ""; const y1 = y(acc + n), h = y(acc) - y1; acc += n;
+        return `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0, h - .5)}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
+      g += `<g>${segs}${b.total ? `<text x="${x + bw / 2}" y="${y(b.total) - 5}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0B2540">${b.total}</text>` : ""}
+        <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11.5" fill="#44505E">${esc(b.label)}</text></g>`;
+    });
+    return `<div class="md-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Engagements by month">${g}</svg></div>`;
+  }
+  const W = 900, rowH = 30, L = 190, R = 50, T = 6, H = T + bars.length * rowH + 4, x = v => L + (W - L - R) * v / nice;
+  let g = "";
+  bars.forEach((b, i) => {
+    const y0 = T + i * rowH; let acc = 0;
+    const segs = b.parts.map((n, k) => { if (!n) return ""; const x1 = x(acc), w = x(acc + n) - x1; acc += n;
+      return `<rect x="${x1}" y="${y0 + 6}" width="${Math.max(0, w - .5)}" height="${rowH - 12}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
+    g += `<g data-mdbar="${esc(b.key)}" class="${sel === b.key ? "sel" : ""}" tabindex="0" role="button" aria-label="${esc(b.label)}: ${b.total}. Show their engagements">
+      <rect class="md-rowbg" x="0" y="${y0}" width="${W}" height="${rowH}" fill="transparent" rx="4"/>
+      <text x="${L - 10}" y="${y0 + rowH / 2 + 4}" text-anchor="end" font-size="12.5" fill="#1F2B38">${esc(b.label)}</text>${segs}
+      <text x="${x(b.total) + 6}" y="${y0 + rowH / 2 + 4}" font-size="12" font-weight="600" fill="#0B2540">${b.total}</text></g>`;
+  });
+  return `<div class="md-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Engagements by staff">${g}</svg></div>`;
 }
 function mdRender() {
   const panel = $("panel-Media"); if (!panel || panel.hidden) return;
   const msg = $("md-msg"), body = $("md-body");
-  document.querySelectorAll("[data-mdk]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mdk === MD.kind));
   if (!AM.loaded) {
     body.hidden = true;
     if (AM.loading || !AM.err) { msg.innerHTML = '<div class="loading">Loading media and speaking engagements…</div>'; return; }
@@ -6666,77 +6738,59 @@ function mdRender() {
     return;
   }
   msg.innerHTML = ""; body.hidden = false;
-  const all = mdRows(), years = mdYears(), cur = amCurYear();
-  if (!MD.year || !years.includes(MD.year)) MD.year = years.includes(cur) ? cur : (years[years.length - 1] || cur);
-  const today = amNowIso();
-  $("md-sub").textContent = `Media interviews and speaking engagements logged as RE actions · ${cur} is through ${fmtDate(today)}`;
+  const all = mdRows(), cur = amCurYear(), today = amNowIso();
+  $("md-sub").textContent = `Media interviews and speaking engagements logged as RE actions · ${cur} through ${fmtDate(today)}`;
+  // Only the kinds that have any this year (Unspecified drops off once every action has the field filled in)
+  const kinds = MD_KINDS.filter(([k], i) => i < 2 || all.some(r => r.kind === k));
+  const tot = k => mdCredits(all.filter(r => r.kind === k));
+  $("md-kpis").style.setProperty("--n", kinds.length + 1);
+  $("md-kpis").innerHTML = kinds.map(([k, label, c]) => `<div class="md-kpi" style="--c:${c}"><span>${esc(label)}</span><b>${tot(k).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`).join("")
+    + `<div class="md-kpi" style="--c:var(--navy-deep)"><span>Media and speaking combined</span><b>${mdCredits(all).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`;
+  $("md-legend").innerHTML = kinds.map(([, l, c]) => `<span><span class="md-sw" style="background:${c}"></span>${esc(l)}</span>`).join("");
 
-  // Headline cards for the picked year: one per kind, plus the total
-  const inY = all.filter(r => r.y === MD.year);
-  const cnt = k => mdCredits(inY.filter(r => r.kind === k));
-  const kp = MD_KINDS.map(([k, label, c]) => {
-    const on = MD.kind === "All" ? false : MD.kind === k;
-    return `<div class="md-kpi${on ? " on" : ""}" style="--c:${c}"><span>${esc(label)}</span><b>${cnt(k).toLocaleString()}</b><small>${MD.year === cur ? "so far in " : "in "}${MD.year}</small></div>`;
-  }).join("") + `<div class="md-kpi${MD.kind === "All" ? " on" : ""}" style="--c:var(--navy-deep)"><span>Grand total</span><b>${mdCredits(inY).toLocaleString()}</b><small>${MD.year === cur ? "so far in " : "in "}${MD.year}</small></div>`;
-  $("md-kpis").innerHTML = kp;
+  // By month, Jan through this month
+  const mNow = +today.slice(5, 7), MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const months = MN.slice(0, mNow).map((l, i) => { const mm = String(i + 1).padStart(2, "0"), inM = all.filter(r => r.d.slice(5, 7) === mm);
+    const parts = kinds.map(([k]) => mdCredits(inM.filter(r => r.kind === k))); return { key: mm, label: l, parts, total: parts.reduce((a, b) => a + b, 0) }; });
+  $("md-month-h").textContent = `${cur} by month`;
+  $("md-month").innerHTML = mdBarsSvg(months, kinds, true);
 
-  // Grand totals by year: one row per kind, plus the total; this year's column also shows the same dates last year
-  const cell = (y, f) => mdCredits(all.filter(r => r.y === y && f(r)));
-  const yHead = years.map(y => `<th class="${y === MD.year ? "cur" : ""}">${y === cur ? y + " so far" : y}</th>`).join("");
-  const row = (label, color, f, cls) => {
-    return `<tr class="${cls || ""}"><td class="txt">${color ? `<span class="md-sw" style="background:${color}"></span>` : ""}${esc(label)}</td>${years.map(y => `<td class="${y === MD.year ? "cur" : ""}">${cell(y, f).toLocaleString()}</td>`).join("")}</tr>`;
-  };
-  $("md-years").innerHTML = `<div class="bs-tablewrap" style="display:inline-block;max-width:100%"><table class="bs md-tbl"><thead><tr><th class="txt">Kind</th>${yHead}</tr></thead><tbody>`
-    + MD_KINDS.map(([k, label, c]) => row(label, c, r => r.kind === k)).join("")
-    + row("Grand total", "", () => true, "tot") + `</tbody></table></div>`
-    + `<p class="md-note">Unspecified means the action's “Media / Speaking Engagement” field is blank in RE. It wasn't used for most of 2024 and 2025, so those years can't be split. An engagement with two staff counts for each of them.</p>`;
-
-  // By staff: counts for the picked kind, one column per year
-  const kAll = all.filter(mdIn);
-  const staff = [...new Set(kAll.flatMap(r => r.staff.length ? r.staff : ["(No staff listed)"]))];
-  const sc = (n, y) => kAll.filter(r => r.y === y && (r.staff.length ? r.staff.includes(n) : n === "(No staff listed)")).length;
-  staff.sort((a, b) => sc(b, MD.year) - sc(a, MD.year) || a.localeCompare(b));
-  const kindLabel = MD.kind === "All" ? "All media and speaking engagements" : mdKindName(MD.kind);
-  $("md-staff-h").textContent = `By staff: ${kindLabel}`;
-  $("md-staff").innerHTML = !kAll.length ? `<p class="empty">No ${esc(kindLabel.toLowerCase())} in these years.</p>`
-    : `<div class="bs-tablewrap" style="display:inline-block;max-width:100%"><table class="bs md-tbl"><thead><tr><th class="txt">Staff</th>${yHead}</tr></thead><tbody>`
-      + staff.map(n => `<tr class="pick${MD.who === n ? " sel" : ""}" data-mdwho="${esc(n)}" title="Show ${esc(n)}'s engagements below"><td class="txt">${esc(n)}</td>${years.map(y => { const v = sc(n, y); return `<td class="${y === MD.year ? "cur" : ""}${v ? "" : " dim"}">${v ? v.toLocaleString() : "–"}</td>`; }).join("")}</tr>`).join("")
-      + `<tr class="tot"><td class="txt">Grand total</td>${years.map(y => `<td class="${y === MD.year ? "cur" : ""}">${mdCredits(kAll.filter(r => r.y === y)).toLocaleString()}</td>`).join("")}</tr></tbody></table></div>`
-      + `<p class="md-note">Click a name to list their engagements below. An engagement with two staff counts for each of them, so it's on both records.</p>`;
-  $("md-staff").querySelectorAll("[data-mdwho]").forEach(tr => tr.onclick = () => {
-    MD.who = MD.who === tr.dataset.mdwho ? "" : tr.dataset.mdwho; MD.year = MD.year; MD.shown = 50; mdRender();
-    const l = $("md-list-h"); if (l && MD.who) l.scrollIntoView({ behavior: "smooth", block: "start" });
+  // By staff, most first
+  const names = [...new Set(all.flatMap(mdStaffOf))];
+  const staff = names.map(n => { const mine = all.filter(r => mdStaffOf(r).includes(n));
+    const parts = kinds.map(([k]) => mine.filter(r => r.kind === k).length); return { key: n, label: n, parts, total: parts.reduce((a, b) => a + b, 0) }; })
+    .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+  $("md-staff-h").textContent = `${cur} by staff`;
+  $("md-staff").innerHTML = staff.length ? mdBarsSvg(staff, kinds, false, MD.who)
+    + `<p class="md-note">Click a name to list their engagements below. An engagement with two staff counts on both records.</p>` : `<p class="empty">Nothing logged yet this year.</p>`;
+  $("md-staff").querySelectorAll("[data-mdbar]").forEach(g => {
+    const go = () => { MD.who = MD.who === g.dataset.mdbar ? "" : g.dataset.mdbar; MD.shown = 50; mdRender(); if (MD.who) $("md-list-h").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    g.onclick = go; g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
   });
 
-  // List
-  const ys = $("md-year"); ys.innerHTML = years.slice().reverse().map(y => `<option${y === MD.year ? " selected" : ""}>${y}</option>`).join("");
-  const ws = $("md-who"), yAll = kAll.filter(r => r.y === MD.year);
-  const names = [...new Set(yAll.flatMap(r => r.staff))].sort((a, b) => a.localeCompare(b));
-  if (MD.who && MD.who !== "(No staff listed)" && !names.includes(MD.who)) names.unshift(MD.who);
-  ws.innerHTML = `<option value="">Everyone</option>` + names.map(n => `<option${n === MD.who ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const ws = $("md-who");
+  ws.innerHTML = `<option value="">Everyone</option>` + names.slice().sort((a, b) => a.localeCompare(b)).map(n => `<option${n === MD.who ? " selected" : ""}>${esc(n)}</option>`).join("");
+  $("md-kind").value = MD.kind;
   if ($("md-q").value !== MD.q) $("md-q").value = MD.q;
   mdList();
 }
 function mdList() {
   const q = MD.q.trim().toLowerCase();
-  const list = mdRows().filter(r => r.y === MD.year && mdIn(r)
-      && (!MD.who || (MD.who === "(No staff listed)" ? !r.staff.length : r.staff.includes(MD.who)))
+  const list = mdRows().filter(r => (!MD.kind || r.kind === MD.kind) && (!MD.who || mdStaffOf(r).includes(MD.who))
       && (!q || [r.org, r.medium, r.market, r.reporter, r.title, r.topic, r.staff.join(" ")].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => b.d.localeCompare(a.d));
-  const kindLabel = MD.kind === "All" ? "Engagements" : mdKindName(MD.kind);
-  $("md-list-h").textContent = `${kindLabel} in ${MD.year}${MD.who ? ` · ${MD.who}` : ""} (${list.length.toLocaleString()})`;
+  $("md-list-h").textContent = `${MD.kind ? mdKindName(MD.kind) : "Engagements"} in ${amCurYear()}${MD.who ? ` · ${MD.who}` : ""} (${list.length.toLocaleString()})`;
   const cls = k => k === "Media" ? "" : k === "Speaking" ? " sp" : " un";
   const shown = list.slice(0, MD.shown);
   $("md-list").className = "md-list";
   $("md-list").innerHTML = !list.length ? `<p class="empty">Nothing matches.</p>`
-    : `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th>${MD.kind === "All" ? "<th>Kind</th>" : ""}<th>Staff</th><th>Organization</th><th>Medium</th><th>Market area</th><th>Reporter</th><th>Title</th><th>Topic</th><th></th></tr></thead><tbody>`
-      + shown.map(r => `<tr><td>${fmtDate(r.d)}</td>${MD.kind === "All" ? `<td><span class="md-kind${cls(r.kind)}">${esc(mdKindName(r.kind))}</span></td>` : ""}<td>${esc(r.staff.join(", "))}</td><td>${esc(r.org)}</td><td>${esc(r.medium)}</td><td>${esc(r.market)}</td><td>${esc(r.reporter)}</td><td>${esc(r.title)}</td><td>${esc(r.topic)}</td><td>${r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open in RE</a>` : ""}</td></tr>`).join("")
+    : `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th>Kind</th><th>Staff</th><th>Organization</th><th>Medium</th><th>Market area</th><th>Reporter</th><th>Title</th><th>Topic</th><th></th></tr></thead><tbody>`
+      + shown.map(r => `<tr><td>${fmtDate(r.d)}</td><td><span class="md-kind${cls(r.kind)}">${esc(r.kind === "Speaking" ? "Speaking" : mdKindName(r.kind))}</span></td><td>${esc(r.staff.join(", "))}</td><td>${esc(r.org)}</td><td>${esc(r.medium)}</td><td>${esc(r.market)}</td><td>${esc(r.reporter)}</td><td>${esc(r.title)}</td><td>${esc(r.topic)}</td><td>${r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open in RE</a>` : ""}</td></tr>`).join("")
       + `</tbody></table></div>`
       + (list.length > shown.length ? `<p style="margin-top:10px"><button type="button" class="btn" id="md-more">Show ${Math.min(50, list.length - shown.length)} more (of ${(list.length - shown.length).toLocaleString()} left)</button></p>` : "");
   const more = $("md-more"); if (more) more.onclick = () => { MD.shown += 50; mdList(); };
 }
-document.querySelectorAll("[data-mdk]").forEach(b => b.addEventListener("click", () => { MD.kind = b.dataset.mdk; MD.who = ""; MD.shown = 50; mdRender(); }));
-$("md-year").addEventListener("change", e => { MD.year = e.target.value; MD.who = ""; MD.shown = 50; mdRender(); });
+$("md-kind").addEventListener("change", e => { MD.kind = e.target.value; MD.shown = 50; mdList(); });
 $("md-who").addEventListener("change", e => { MD.who = e.target.value; MD.shown = 50; mdRender(); });
 $("md-q").addEventListener("input", e => { MD.q = e.target.value; MD.shown = 50; mdList(); });
 
@@ -7545,8 +7599,11 @@ const AH_QUALIFIES = ["First-Time Ask", "Reengaged Ask"];                 // opt
 // Update Projections: what's shown for the chosen constituent, and what can be changed (Projections column names)
 const AH_PJ = [
   { k: "Q1", l: "Q1 projected" }, { k: "Q2", l: "Q2 projected" }, { k: "Q3", l: "Q3 projected" }, { k: "Q4", l: "Q4 projected" },
-  { k: "Speculative", l: "Speculative (Spec)" }, { k: "Qualified Active", l: "Qualified Active (QA)" }, { k: "Qualified Inactive", l: "Qualified Inactive (QIA)" }
+  { k: "Speculative", l: "Speculative (Spec)" },
+  // One "Qualified" line: Now is QA + QIA from Projections; a change is sent to Reporting as "Qualified - Donor Indication"
+  { k: "Qualified - Donor Indication", l: "Qualified", cur: r => num(r["Qualified Active"]) + num(r["Qualified Inactive"]) }
 ];
+const ahPjNow = (x, r) => r ? (x.cur ? x.cur(r) : num(r[x.k])) : 0;
 const AH_GIFT_TYPES = ["Cash", "Gift in Kind", "Other", "Pledge", "Stock"];             // RE gift type
 // Philanthropic interests: thumbs up (will give) or thumbs down (won't give). Map to RE later.
 const AH_INTERESTS = ["Civil Asset Forfeiture", "Criminal Justice", "Education", "Energy", "Environment", "Fiscal Policy",
@@ -7677,8 +7734,8 @@ function ahDraw() {
         ${ahF("ah-date", "Date of action", `<input type="date" id="ah-date" value="${today}">`)}
       </div>
       <div class="ah-coming" style="margin-top:12px"><label class="ah-chip"><input type="checkbox" id="ah-closes"> Does this complete an open action?</label>
-        <select id="ah-closes-sel" disabled aria-label="Open action this completes"><option>Coming later: will list the open actions on this constituent's RE record</option></select>
-        <span class="ah-hint" style="margin:0">Coming later. For now, check it and Reporting will find the open action.</span></div>
+        <select id="ah-closes-sel" disabled aria-label="Open action this completes"><option value="">Pick a constituent above first</option></select>
+        <span class="ah-hint" style="margin:0" id="ah-closes-note"></span></div>
       <div style="margin-top:12px;max-width:520px"><span class="ah-l">Fundraiser(s)</span>${AH.fundraisers.length
         ? `<div class="ah-ms" id="ah-fr"><button type="button" class="ah-ms-btn" id="ah-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ah-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div>`
         : `<input type="text" id="ah-fr-text" placeholder="Fundraiser name(s)">`}</div>
@@ -7706,17 +7763,7 @@ function ahDraw() {
     </div>
   </div>
 
-  <div class="ah-card">${ahHead(5, "Philanthropic interests", "Optional")}
-    <div class="ah-body">
-      <p class="ah-hint" style="margin:0 0 4px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
-      <p class="ah-hint" style="margin:0 0 10px;font-weight:600;color:#004B5D">This section is not monitored by Reporting, and feeds directly into Raiser's Edge.</p>
-      <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
-        <button type="button" class="ah-th t-up" data-v="up" aria-pressed="false" aria-label="${esc(x)}: would give" title="Would give">${AH_THUMB}</button>
-        <button type="button" class="ah-th t-down" data-v="down" aria-pressed="false" aria-label="${esc(x)}: won't give" title="Won't give">${AH_THUMB}</button></div>`).join("")}</div>
-    </div>
-  </div>
-
-  <div class="ah-card">${ahHead(6, "Submit")}
+  <div class="ah-card">${ahHead(5, "Submit")}
     <div class="ah-body">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
@@ -7759,7 +7806,8 @@ function ahPjRender() {
   ahOppRender();
   const ref = $("ah-pj-ref"); if (!ref) return;
   const r = ahPjRow(), yr = ahPjYear(), m = v => { const n = num(v); return n ? money(n) : "–"; };
-  AH_PJ.forEach((x, i) => { $("ah-pj-cur-" + i).textContent = r ? m(r[x.k]) : "–"; });
+  AH_PJ.forEach((x, i) => { $("ah-pj-cur-" + i).textContent = r ? m(ahPjNow(x, r)) : "–"; });
+  ahOpenActRender();
   if (!r) {
     const who = AH.mode === "manual" ? ($("ah-m-name").value.trim() || $("ah-m-id").value.trim()) : (AH.pick && AH.pick.name);
     ref.innerHTML = `<div class="ah-pj-none">${who
@@ -7777,6 +7825,38 @@ function ahPjRender() {
   </div>`;
 }
 
+// Action › "Does this complete an open action?": the chosen constituent's open actions from Action Management's data
+// (not completed, not Never Completed / Cancelled), matched on the constituent ID or RE record. Oldest first, so overdue ones are on top.
+function ahOpenActs() {
+  if (typeof AM === "undefined" || !AM.loaded) return null;
+  const id = AH.mode === "search" ? (AH.pick && AH.pick.id) : (($("ah-m-id") || {}).value || "").trim();
+  const sid = AH.mode === "search" && AH.pick ? AH.pick.sid : "";
+  if (!id && !sid) return [];
+  const lc = x => String(x || "").trim().toLowerCase();
+  return AM.rows.filter(r => !r.done && !/^(Cancell?ed|Never Completed)$/i.test(r.status) &&
+    ((id && lc(r.cid) === lc(id)) || (sid && r.sys && String(r.sys) === sid))).sort((a, b) => a.d.localeCompare(b.d));
+}
+function ahOpenActRender() {
+  const cb = $("ah-closes"), sel = $("ah-closes-sel"), note = $("ah-closes-note"); if (!sel) return;
+  const keep = sel.value, list = ahOpenActs(), on = cb.checked;
+  const who = AH.mode === "search" ? (AH.pick && AH.pick.name) : (($("ah-m-name") || {}).value || "").trim();
+  sel.disabled = true; note.textContent = "";
+  if (list === null) {
+    sel.innerHTML = `<option value="">${typeof AM !== "undefined" && AM.err ? "Open actions didn't load" : "Loading open actions…"}</option>`;
+    if (typeof AM !== "undefined" && AM.err) note.textContent = "Check the box and Reporting will find the open action.";
+    else if (typeof AM !== "undefined" && !AM.loading && typeof amLoad === "function" && typeof client !== "undefined" && client) amLoad();
+    return;
+  }
+  if (!who && !list.length) { sel.innerHTML = `<option value="">Pick a constituent above first</option>`; return; }
+  if (!list.length) { sel.innerHTML = `<option value="">No open actions on ${esc(who || "this constituent")}</option>`; if (on) note.textContent = "Reporting will look for it. Add details in Additional requests for Reporting."; return; }
+  const today = amNowIso();
+  sel.innerHTML = `<option value="">Choose the open action (${list.length})…</option>` + list.map(r => {
+    const t = [fmtDate(r.d) + (r.d < today ? " (overdue)" : ""), r.cat, r.type, r.sum || r.note.desc].filter(Boolean).join(" · ");
+    return `<option value="${esc(r.id)}"${r.id === keep ? " selected" : ""}>${esc(t.length > 120 ? t.slice(0, 117) + "…" : t)}</option>`;
+  }).join("");
+  sel.disabled = !on;
+  if (on && !sel.value) note.textContent = "Pick the one this completes, or leave it and Reporting will find it.";
+}
 // Additional Tracking › open proposal: the chosen constituent's open opportunities (asked and waiting, or not asked yet)
 // from the Hub's Opportunities data. Matched on the household's RE record, or the household name if there's no record.
 function ahOppList() {
@@ -7899,13 +7979,10 @@ function ahWire() {
   $("ah-t-opp-sel").onchange = ahOppRender;
   ahOppRender();
 
-  // Philanthropic interests
-  document.querySelectorAll("[data-ah-int] .ah-th").forEach(b => b.onclick = () => {
-    const name = AH_INTERESTS[+b.closest("[data-ah-int]").dataset.ahInt];
-    if (AH.ints[name] === b.dataset.v) delete AH.ints[name]; else AH.ints[name] = b.dataset.v;
-    ahIntRender();
-  });
-  ahIntRender();
+
+  $("ah-closes").onchange = ahOpenActRender;
+  $("ah-closes-sel").onchange = ahOpenActRender;
+  ahOpenActRender();
 
   $("ah-cat").onchange = () => { $("ah-loc-wrap").hidden = $("ah-cat").value !== "Meeting"; if ($("ah-cat").value !== "Meeting") $("ah-loc").value = ""; };
   const bluf = $("ah-bluf"), n = $("ah-bluf-n");
@@ -7927,7 +8004,7 @@ function ahCollect() {
     specialProject: proj ? proj.name : "",
     projections: (() => { const r = ahPjRow();
       return { year: ahPjYear(), onProjections: !!r, directions: v("ah-projections-dir"),
-        changes: AH_PJ.map((x, i) => ({ field: x.k, label: x.l, now: r ? num(r[x.k]) : 0, to: v("ah-pj-" + i) })).filter(c => c.to !== "") }; })(),
+        changes: AH_PJ.map((x, i) => ({ field: x.k, label: x.l, now: ahPjNow(x, r), to: v("ah-pj-" + i) })).filter(c => c.to !== "") }; })(),
     proposal: { askAmount: v("ah-proposal-amt"), reason: v("ah-proposal-reason"), giftType: v("ah-proposal-type"),
       qualifiesAs: [...document.querySelectorAll("#ah-proposal-qual input:checked")].map(x => x.value).join(""), deadline: v("ah-proposal-deadline"), status: v("ah-proposal-status"),
       campaign: v("ah-proposal-camp"), fund: v("ah-proposal-fund"), grantWriter: !!($("ah-proposal-gw") && $("ah-proposal-gw").checked), directions: v("ah-proposal-dir") },
@@ -7936,10 +8013,10 @@ function ahCollect() {
     gift: { amount: v("ah-gift-amt"), giftType: v("ah-gift-type"), expected: v("ah-gift-when"), directions: v("ah-gift-dir") },
     contact: { address: v("ah-contact-addr"), email: v("ah-contact-email"), phone: v("ah-contact-phone"), directions: v("ah-contact-dir") },
     action: { category: v("ah-cat"), location: v("ah-loc"), date: v("ah-date"), completed: "Yes", fundraisers: frs,
-      completesOpenAction: !!($("ah-closes") && $("ah-closes").checked),   // later: the chosen open action's id
+      completesOpenAction: !!($("ah-closes") && $("ah-closes").checked),
+      openAction: (() => { const sel = $("ah-closes-sel"); if (!$("ah-closes") || !$("ah-closes").checked || !sel || !sel.value) return null;
+        return { id: sel.value, label: sel.options[sel.selectedIndex].text, url: ACTION_URL(sel.value) }; })(),
       metWith: v("ah-who"), summary: v("ah-bluf"), notes: v("ah-notes"), nextSteps: v("ah-next") },
-    interests: {   // name → "up" (would give) or "down" (won't give)
-      up: AH_INTERESTS.filter(x => AH.ints[x] === "up"), down: AH_INTERESTS.filter(x => AH.ints[x] === "down") },
     tracking: (() => { const on = id => !!($(id) && $(id).checked), sel = $("ah-t-opp-sel");
       return { uniqueStewardship: on("ah-t-stew"), salonDinner: on("ah-t-salon"),
         askToAsk: on("ah-t-a2a") ? { amount: v("ah-t-a2a-amt") } : null,
@@ -7983,7 +8060,7 @@ function ahSubmit() {
     body += `\nPROJECTIONS UPDATE${p.year ? " (" + p.year + ")" : ""}\n${p.onProjections ? "" : "Not on the Projections now\n"}`
       + p.changes.map(c => `${c.label}: ${p.onProjections ? money(c.now) : "–"} → ${money(num(c.to))}\n`).join("")
       + line("Why the change / anything else", p.directions); }
-  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}${d.action.completesOpenAction ? "Completes an open action: Yes (find it on the constituent's record)\n" : ""}`;
+  body += `\nACTION\n${line("Category", d.action.category)}${line("Location", d.action.location)}${line("Date of action", d.action.date)}${line("Fundraiser(s)", d.action.fundraisers.join(", "))}${line("Who we met with", d.action.metWith)}${d.action.completesOpenAction ? (d.action.openAction ? `Completes an open action: ${d.action.openAction.label}\n  ${d.action.openAction.url}\n` : "Completes an open action: Yes (find it on the constituent's record)\n") : ""}`;
   body += `\nBLUF/SUMMARY\n${d.action.summary}\n`;
   if (d.action.notes) body += `\nNOTES\n${d.action.notes}\n`;
   if (d.action.nextSteps) body += `\nNEXT STEPS\n${d.action.nextSteps}\n`;
@@ -7994,7 +8071,7 @@ function ahSubmit() {
     if (t.salonDinner) out.push("Came from a salon dinner: Yes");
     if (t.openProposal) out.push("Related to open proposal: " + (t.openProposal.id === "other" ? "Not listed (see Additional requests for Reporting)" : t.openProposal.label));
     if (out.length) body += `\nADDITIONAL TRACKING\n${out.join("\n")}\n`; }
-  if (d.interests.up.length || d.interests.down.length) body += `\nPHILANTHROPIC INTERESTS\n${line("Would give", d.interests.up.join(", "))}${line("Won't give", d.interests.down.join(", "))}`;
+
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
   AH.preview = `To: ${to.join("; ")}\nSubject: ${subject}\n\n${body}`;
@@ -8173,7 +8250,7 @@ function homeUpRender() {
 }
 // ----- Home: My recent activity (last 30 days) and Open proposals, for the fundraiser picked at the top -----
 // Fundraiser match: opportunities assigned to them or listing them; gifts on households assigned to them; actions listing them.
-const HMR = { kind: "all" }, HMO = { st: "" };
+const HMR = { kind: "gift" }, HMO = { st: "Open" };
 const hmFrMatch = (name, fr) => !fr || opNorm(name || "") === opNorm(fr);
 function homeRecentRender() {
   const box = $("hm-recent"); if (!box) return;
@@ -8208,12 +8285,12 @@ function homeRecentRender() {
     ev.push({ d: r.d, k: "act", what: r.first ? "First visit" : r.cat === "Meeting" && !r.net ? "Meeting" : r.cat === "Phone Call" ? "Call" : r.cat, who: r.name, sys: amSid(r), detail: r.type + (r.loc ? " · " + r.loc : "") + (r.opp ? " · Opportunity: " + r.opp : ""), fr: r.frsRaw.join(", "), id: r.id }));
   ev.sort((a, b) => b.d.localeCompare(a.d) || a.who.localeCompare(b.who));
   const n = k => ev.filter(e => e.k === k).length;
-  const shown = HMR.kind === "all" ? ev : ev.filter(e => e.k === HMR.kind);
+  const shown = ev.filter(e => e.k === HMR.kind);
   const kb = (k, l, c) => `<button type="button" data-hmr="${k}" aria-pressed="${HMR.kind === k}">${l} <small>${c}</small></button>`;
   const pill = e => `<span class="op-pill ${e.k === "gift" ? "op-Funded" : e.k === "prop" ? "op-Open" : "op-Identification"}">${esc(e.what)}</span>`;
-  const nm = e => e.sys ? `<a href="${esc(RECORD_URL(e.sys))}" target="_blank" rel="noopener">${esc(e.who)}</a>` : esc(e.who);
-  box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days, newest first. See more on an action shows its summary and notes.`) +
-    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${kb("all", "All", ev.length)}${kb("gift", "Gifts", n("gift"))}${kb("prop", "Proposals", n("prop"))}${kb("act", "Actions", n("act"))}</div></div></div>` +
+  const nm = e => conBtn(e.sys, e.who);
+  box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days, newest first. Click a name for a quick look; See more on an action shows its summary and notes.`) +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${kb("gift", "Gifts", n("gift"))}${kb("prop", "Proposals", n("prop"))}${kb("act", "Actions", n("act"))}</div></div></div>` +
     (shown.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">What</th><th class="txt">Household / constituent</th><th class="txt">Details</th>${fr ? "" : '<th class="txt">Fundraiser(s)</th>'}<th class="txt"></th></tr></thead><tbody>
       ${shown.map(e => `<tr${e.id ? ` class="am-act" data-amact="${esc(e.id)}" tabindex="0" title="Click for the details and notes"` : ""}><td class="txt">${esc(opDate(e.d))}</td><td class="txt">${pill(e)}</td><td class="txt">${nm(e)}</td><td class="txt">${esc(e.detail)}</td>${fr ? "" : `<td class="txt">${esc(e.fr || "–")}</td>`}<td class="txt">${e.id ? `<button type="button" class="btn sm am-more" data-ammore="${esc(e.id)}">See more</button>` : ""}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="hm-muted">Nothing in the last ${RA_DAYS} days.</p>`) +
@@ -8237,20 +8314,40 @@ function homeOpenRender() {
   }
   const mine = o => !fr || hmFrMatch(o.assigned, fr) || o.fundraisers.some(n => hmFrMatch(n, fr));
   const pool = OP.rows.filter(o => (o.group === "Open" || o.group === "Identification") && mine(o));
-  const list = pool.filter(o => !HMO.st || o.group === HMO.st).sort((a, b) => (ooDays(b) || 0) - (ooDays(a) || 0));
+  if (HMO.st !== "Open" && HMO.st !== "Identification") HMO.st = "Open";
+  const list = pool.filter(o => o.group === HMO.st).sort((a, b) => (ooDays(b) || 0) - (ooDays(a) || 0));
+  HMO.list = list;
   const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification"), flagged = pool.filter(opNeeds).length;
   const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l} <small>${c}</small></button>`;
   box.innerHTML = head(`${who} opportunities still open, longest open first.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
-    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("", "All open", pool.length)}${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
     (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Days open</th><th class="txt">Fundraisers</th></tr></thead><tbody>
-      ${list.map(o => `<tr><td class="txt">${o.constituentSys ? `<a href="${esc(RECORD_URL(o.constituentSys))}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      ${list.map((o, i) => `<tr><td class="txt"><button type="button" class="hm-conbtn" data-hmopp="${i}" title="Proposal details">${esc(o.householdName || o.name)}</button></td>
         <td class="txt">${esc(o.name)}${opNeeds(o) ? ` <span class="op-flag">${esc(o.flag)}</span>` : ""}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
         <td><span class="op-pill op-${o.group}">${o.group === "Identification" ? "Not asked yet" : "Asked"}</span></td>
         <td>${o.askDate ? opDate(o.askDate) : "–"}</td><td>${o.ask > 1 ? money(o.ask) : "–"}</td><td>${ooDays(o) === null ? "–" : ooDays(o).toLocaleString()}</td>
         <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td></tr>`).join("")}
-    </tbody></table></div>` : `<p class="hm-muted">No open opportunities.</p>`) +
+    </tbody></table></div>` : `<p class="hm-muted">${HMO.st === "Open" ? "No proposals asked and waiting." : "No proposals waiting to be asked."}</p>`) +
     `<p class="hm-src">From the Opportunities data, the same as Portfolio Management › Open Opportunities. Flags are the same data checks shown there (for example, a gift came in while the proposal is still open).</p>`;
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
+  box.querySelectorAll("[data-hmopp]").forEach(b => b.onclick = () => homeOppPanel(HMO.list[+b.dataset.hmopp]));
+}
+// Open proposal side panel: the proposal, the household's other open proposals, and Open in Raiser's Edge (the household's record;
+// RE's web view has no direct link to an opportunity without its record ID, which the opportunity query doesn't send yet)
+function homeOppPanel(o) {
+  if (!o) return;
+  const hhName = o.householdName || o.name, d = ooDays(o);
+  let html = `<h4>Proposal</h4>` + hubKv("Name", esc(o.name)) +
+    hubKv("Status", o.group === "Identification" ? "Not asked yet" : "Asked, waiting") +
+    (o.askDate ? hubKv("Asked", esc(opDate(o.askDate))) : "") + hubKv("Amount", o.ask > 1 ? money(o.ask) : "–") +
+    (d !== null ? hubKv("Days open", d.toLocaleString()) : "") + (o.purpose ? hubKv("Purpose", esc(o.purpose) + (opIsC4(o) ? " · C4" : "")) : "") +
+    hubKv("Fundraiser(s)", esc(o.fundraisers.join(", ") || o.assigned || "–")) + (o.added ? hubKv("Added", esc(opDate(o.added))) : "") +
+    (opNeeds(o) ? `<p style="margin-top:8px"><span class="op-flag">${esc(o.flag)}</span></p>` : "");
+  const others = OP.rows.filter(x => x !== o && (x.group === "Open" || x.group === "Identification") &&
+    (o.constituentSys ? x.constituentSys === o.constituentSys : (x.householdName || x.name) === hhName));
+  if (others.length) html += `<h4>Other open proposals</h4>` + others.map(x => hubKv(x.name, (x.group === "Open" ? "Asked" : "Not asked yet") + (x.ask > 1 ? " · " + money(x.ask) : ""))).join("");
+  if (o.constituentSys) html += `<p style="margin-top:12px"><button type="button" class="btn sm" data-con="${esc(o.constituentSys)}" data-conname="${esc(hhName)}">Household details</button></p>`;
+  hubPanel(hhName, [o.fundraisers.join(", ") || o.assigned].filter(Boolean).join("  |  "), html, "Open in Raiser's Edge", o.constituentSys ? RECORD_URL(o.constituentSys) : "");
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
 function homeWorth(fr) {
@@ -8373,7 +8470,7 @@ const HUB_SOURCES = {
   Media: {
     from: "RE actions with the type “Media Interview/Comms Speaking Engagement” (the same ActionManagement.csv as Action Management). Media vs Speaking Engagement is the action's “Media / Speaking Engagement” custom field; Organization, Medium, Market Area, Reporter, Title and Topic are the other “Media” custom fields.",
     path: ["RE action query “Power Automate - Actions” (-698257)", "Action Management – Scheduled Update (nightly) › Other Reports/Action Management/ActionManagement.csv", "Hub – Action Management flow"],
-    related: "These actions are left out of Action Management and the Strategic Plan. An engagement with two staff counts once for each, so totals can run a little above an RE query that counts actions. Actions marked Never Completed or Cancelled aren't counted.",
+    related: "This year only, through today. These actions are left out of Action Management and the Strategic Plan. An engagement with two staff counts once for each, so totals can run a little above an RE query that counts actions. Actions marked Never Completed or Cancelled aren't counted.",
     access: "Projections"
   },
   Mailing: {
