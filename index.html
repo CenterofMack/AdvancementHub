@@ -898,6 +898,34 @@
   .ew-t .none{color:#A7AFBD;font-style:italic;font-size:12.5px}
   @media (max-width:980px){ .ew-top{grid-template-columns:1fr} .ew-banner{grid-template-columns:1fr} .ew-btext{padding:4px 20px 20px} }
 
+  /* ===== Media / Interviews (all classes start with "md-") ===== */
+  .md-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .md-kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;border-top:4px solid var(--c,#006C85)}
+  .md-kpi.on{box-shadow:0 0 0 2px var(--c,#006C85)}
+  .md-kpi b{display:block;font-size:30px;line-height:1.1;color:var(--navy-deep)}
+  .md-kpi span{font-size:12.5px;color:var(--muted)}
+  .md-kpi small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .md-tbl{width:auto;min-width:420px}
+  .md-tbl td,.md-tbl th{text-align:right}
+  .md-tbl tr.tot td{border-top:2px solid var(--navy-deep);background:#F7F9FB;font-weight:600}
+  .md-tbl td.cur,.md-tbl th.cur{background:#EEF4FC}
+  .md-tbl tbody tr.pick{cursor:pointer}
+  .md-tbl tbody tr.pick:hover td{background:#F3F7FC}
+  .md-tbl tbody tr.sel td{background:#E3EEF9}
+  .md-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+  .md-listhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+  .md-listhead h2{margin:0}
+  .md-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+  .md-tools select,.md-tools input[type="search"]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;font:inherit}
+  .md-tools input[type="search"]{min-width:230px}
+  .md-tbl th.txt,.md-tbl td.txt{text-align:left}
+  .md-list .op-tbl td,.md-list .op-tbl th{vertical-align:top;text-align:left}
+  .md-list .op-tbl td:first-child,.md-list .op-tbl td:last-child{white-space:nowrap}
+  .md-kind{display:inline-block;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;white-space:nowrap;background:#E7F1F4;color:#00576B}
+  .md-kind.sp{background:#FBEEDB;color:#8A5A00}
+  .md-kind.un{background:#EEF0F3;color:#5B6573}
+  .md-note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+  @media (max-width:900px){.md-kpis{grid-template-columns:1fr 1fr}}
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
   #panel-Mailing .card > .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
@@ -1054,6 +1082,7 @@
       <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
       <div class="tabpop" id="other-pop" role="menu" hidden>
         <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Mailing" data-access="Mailing Program" aria-selected="false" hidden>Mailing Program</a>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Media" data-access="Projections" aria-selected="false" hidden>Media / Interviews</a>
         <!-- Studies: a group with its own side menu. To add a study, add a link inside the subpop. -->
         <div class="subgroup" hidden>
           <button class="tabitem has-sub" type="button" role="menuitem" aria-haspopup="true" aria-expanded="false" aria-selected="false">Studies</button>
@@ -1375,6 +1404,27 @@
     </div>
     <div id="mp-External" hidden>
       <div id="mpx"></div>
+    </div>
+  </section>
+  <section class="panel" id="panel-Media" hidden>
+    <div class="head">
+      <div><h1>Media / Interviews</h1><div class="asof" id="md-sub">Media interviews and speaking engagements logged as RE actions</div></div>
+      <div class="actions">
+        <div class="segbtn" role="group" aria-label="Media or speaking engagements">
+          <button type="button" data-mdk="Media" aria-pressed="true">Media</button>
+          <button type="button" data-mdk="Speaking" aria-pressed="false">Speaking Engagements</button>
+          <button type="button" data-mdk="All" aria-pressed="false">All</button>
+        </div>
+      </div>
+    </div>
+    <div id="md-msg"></div>
+    <div id="md-body" hidden>
+      <div class="md-kpis" id="md-kpis"></div>
+      <div class="card"><h2>Grand totals by year</h2><div id="md-years"></div></div>
+      <div class="card"><h2 id="md-staff-h">By staff</h2><div id="md-staff"></div></div>
+      <div class="card"><div class="md-listhead"><h2 id="md-list-h">Engagements</h2>
+        <div class="md-tools"><label>Year <select id="md-year"></select></label><label>Staff <select id="md-who"></select></label><input type="search" id="md-q" placeholder="Search organization, reporter, topic" aria-label="Search engagements"></div></div>
+        <div id="md-list"></div></div>
     </div>
   </section>
   <section class="panel" id="panel-Tulip" hidden>
@@ -1728,6 +1778,7 @@ function selectTab(name) {
   if (page === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
+  if (name === "Media" && typeof mdOpen === "function") mdOpen();
   if (name === "Tulip" && !TU.loaded && !TU.loading) tuLoad();
   if (name === "Intern" && !IN.loaded && !IN.loading) inLoad();
   if (page === "BoardSlides") bsRevenue();
@@ -6090,11 +6141,24 @@ function amBuild(csv) {
     const m = x.match(/^(.*?)\s+\d+\s+\d+\s+Description$/i); return m ? { i, k: m[1] } : null;
   }).filter(Boolean);
   const cats = new Set(AM_CATS.map(c => c[0]));
-  const rows = [], left = { media: 0, junk: 0, noCon: 0, otherCat: 0 };
+  const rows = [], media = [], left = { media: 0, junk: 0, noCon: 0, otherCat: 0 };
+  // Media / Interviews: media interview and speaking engagement actions, with their "Media" custom fields
+  const mf = re => h.findIndex(x => re.test(x));
+  const mi = { kind: mf(/^Media \/ Speaking Engagement\b/i), org: mf(/^Media: Organization\b/i), medium: mf(/^Media: Medium\b/i),
+    market: mf(/^Media: Market Area\b/i), reporter: mf(/^Media: Reporter\b/i), title: mf(/^Media: Title\b/i), topic: mf(/^Media: Topic\b/i) };
   for (let r = 1; r < t.length; r++) {
     const v = t[r], g = i => i >= 0 ? String(v[i] ?? "").trim() : "";
     const type = g(ci.type), cat = g(ci.cat);
-    if (/^Media Interview\/Comms Speaking Engagement$/i.test(type)) { left.media++; continue; }
+    if (/^Media Interview\/Comms Speaking Engagement$/i.test(type)) {
+      left.media++;
+      const d = amIso(g(ci.date));
+      if (d && !/^(Never Completed|Cancell?ed)$/i.test(g(ci.status))) {
+        const k = g(mi.kind), kind = /^media$/i.test(k) ? "Media" : /speaking/i.test(k) ? "Speaking" : "";
+        media.push({ id: g(ci.id), d, y: d.slice(0, 4), kind, staff: [...new Set(frCols.map(g).filter(Boolean))],
+          org: g(mi.org) || g(ci.name), medium: g(mi.medium), market: g(mi.market), reporter: g(mi.reporter), title: g(mi.title), topic: g(mi.topic) });
+      }
+      continue;
+    }
     // "Never Completed" can be the Type or the Status (RE leaves Completed checked on some of those)
     if (!type || /^(2022 Projections|Never Completed)$/i.test(type) || /^Never Completed$/i.test(g(ci.status))) { left.junk++; continue; }
     if (!g(ci.cid)) { left.noCon++; continue; }
@@ -6110,7 +6174,7 @@ function amBuild(csv) {
       noteTitle: noteTitleCols.map(g).filter(Boolean).join(" · "), notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"),
       note: { desc: g(noteF.desc), body: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"), author: g(noteF.author), date: amIso(g(noteF.date)) } });
   }
-  return { rows, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length + (ci.sum >= 0 ? 1 : 0) > 0 };
+  return { rows, media, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length + (ci.sum >= 0 ? 1 : 0) > 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
@@ -6125,6 +6189,7 @@ function amMessage(title, text, retry) {
   if (typeof homeUpRender === "function") homeUpRender();
   if (text !== undefined && typeof raActRender === "function" && typeof RA !== "undefined" && RA.view === "Actions") raActRender();
   if (text !== undefined && typeof spRender === "function") spRender();
+  if (typeof mdRender === "function") mdRender();
 }
 function amLoad() {
   AM.loading = true;
@@ -6138,18 +6203,19 @@ function amLoad() {
       if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
       const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
       if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
-      AM.rows = b.rows; AM.left = b.left; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
+      AM.rows = b.rows; AM.media = b.media; AM.left = b.left; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
       amRender();
       if (typeof homeUpRender === "function") homeUpRender();
       if (typeof raActRender === "function" && RA.view === "Actions") raActRender();
       if (typeof spRender === "function") spRender();
       if (typeof homeRecentRender === "function") homeRecentRender();
+      if (typeof mdRender === "function") mdRender();
     })
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
 }
-document.addEventListener("hub:reset", () => { AM.rows = []; AM.loaded = false; AM.loading = false; AM.err = ""; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
+document.addEventListener("hub:reset", () => { AM.media = [];  AM.rows = []; AM.loaded = false; AM.loading = false; AM.err = ""; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
 
 // ----- Helpers -----
 const amNowIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
@@ -6345,7 +6411,7 @@ function amRender() {
 
   const L = AM.left;
   $("am-note").innerHTML = `Completed = RE's Completed checkbox. First visits = meetings whose type has “First Visit” in it (First Visit, Study/First Visit). Study (Tulip) meetings count as visits.
-    Left out (to clean up in RE): ${L.media.toLocaleString()} media / speaking actions (their own report is coming), ${L.junk.toLocaleString()} with a blank or “2022 Projections” type or marked “Never Completed”, ${L.otherCat.toLocaleString()} outside the five main categories (such as Advocacy), and ${L.noCon.toLocaleString()} with no constituent.`;
+    Left out (to clean up in RE): ${L.media.toLocaleString()} media / speaking actions (see Other Reports › Media / Interviews), ${L.junk.toLocaleString()} with a blank or “2022 Projections” type or marked “Never Completed”, ${L.otherCat.toLocaleString()} outside the five main categories (such as Advocacy), and ${L.noCon.toLocaleString()} with no constituent.`;
 }
 // One click handler for the whole tab
 document.addEventListener("click", e => {
@@ -6568,6 +6634,111 @@ document.addEventListener("change", e => {
   if (e.target.id === "am-cat-sel") { AM.cat = e.target.value; AM.dr = null; amRender(); }
   if (e.target.id === "am-net") { AM.net = e.target.checked; amRender(); }
 });
+
+/* ===== Media / Interviews (Other Reports) =====
+   Media interviews and speaking engagements: RE actions with the type "Media Interview/Comms Speaking Engagement",
+   from the same data as Action Management (AM.media, kept aside by amBuild). Media vs Speaking Engagement is the
+   "Media / Speaking Engagement" custom field; actions where it's blank show as Unspecified (most of 2024 and 2025,
+   before the field was used). An engagement with two staff counts for each of them, on both records and in every
+   total, so the grand totals add up the staff rows. Through the toggle: Media, Speaking Engagements, or All. */
+const MD = { kind: "Media", year: "", who: "", q: "", shown: 50 };
+const MD_KINDS = [["Media", "Media", "#006C85"], ["Speaking", "Speaking Engagements", "#E59A1F"], ["", "Unspecified", "#A7B0BE"]];
+const mdKindName = k => (MD_KINDS.find(x => x[0] === k) || MD_KINDS[2])[1];
+const mdIn = r => MD.kind === "All" || r.kind === MD.kind;
+// An engagement with two staff counts once for each of them, here and in every total (so totals add up the staff rows)
+const mdCredits = list => list.reduce((n, r) => n + Math.max(1, r.staff.length), 0);
+// This year and the two before it (same span as Action Management); anything dated after today isn't counted yet
+const mdYears = () => { const c = +amCurYear(); return [c - 2, c - 1, c].map(String); };
+const mdRows = () => { const t = amNowIso(), ys = mdYears(); return (AM.media || []).filter(r => r.d <= t && ys.includes(r.y)); };
+function mdOpen() {
+  if (AM.loaded) mdRender();
+  else { mdRender(); if (!AM.loading) amLoad(); }
+}
+function mdRender() {
+  const panel = $("panel-Media"); if (!panel || panel.hidden) return;
+  const msg = $("md-msg"), body = $("md-body");
+  document.querySelectorAll("[data-mdk]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mdk === MD.kind));
+  if (!AM.loaded) {
+    body.hidden = true;
+    if (AM.loading || !AM.err) { msg.innerHTML = '<div class="loading">Loading media and speaking engagements…</div>'; return; }
+    const m = $("am-msg"); msg.innerHTML = m ? m.innerHTML.replace('id="am-retry"', 'id="md-retry"') : "";
+    const r = $("md-retry"); if (r) r.onclick = () => { amLoad(); mdRender(); };
+    return;
+  }
+  msg.innerHTML = ""; body.hidden = false;
+  const all = mdRows(), years = mdYears(), cur = amCurYear();
+  if (!MD.year || !years.includes(MD.year)) MD.year = years.includes(cur) ? cur : (years[years.length - 1] || cur);
+  const today = amNowIso();
+  $("md-sub").textContent = `Media interviews and speaking engagements logged as RE actions · ${cur} is through ${fmtDate(today)}`;
+
+  // Headline cards for the picked year: one per kind, plus the total
+  const inY = all.filter(r => r.y === MD.year);
+  const cnt = k => mdCredits(inY.filter(r => r.kind === k));
+  const kp = MD_KINDS.map(([k, label, c]) => {
+    const on = MD.kind === "All" ? false : MD.kind === k;
+    return `<div class="md-kpi${on ? " on" : ""}" style="--c:${c}"><span>${esc(label)}</span><b>${cnt(k).toLocaleString()}</b><small>${MD.year === cur ? "so far in " : "in "}${MD.year}</small></div>`;
+  }).join("") + `<div class="md-kpi${MD.kind === "All" ? " on" : ""}" style="--c:var(--navy-deep)"><span>Grand total</span><b>${mdCredits(inY).toLocaleString()}</b><small>${MD.year === cur ? "so far in " : "in "}${MD.year}</small></div>`;
+  $("md-kpis").innerHTML = kp;
+
+  // Grand totals by year: one row per kind, plus the total; this year's column also shows the same dates last year
+  const cell = (y, f) => mdCredits(all.filter(r => r.y === y && f(r)));
+  const yHead = years.map(y => `<th class="${y === MD.year ? "cur" : ""}">${y === cur ? y + " so far" : y}</th>`).join("");
+  const row = (label, color, f, cls) => {
+    return `<tr class="${cls || ""}"><td class="txt">${color ? `<span class="md-sw" style="background:${color}"></span>` : ""}${esc(label)}</td>${years.map(y => `<td class="${y === MD.year ? "cur" : ""}">${cell(y, f).toLocaleString()}</td>`).join("")}</tr>`;
+  };
+  $("md-years").innerHTML = `<div class="bs-tablewrap" style="display:inline-block;max-width:100%"><table class="bs md-tbl"><thead><tr><th class="txt">Kind</th>${yHead}</tr></thead><tbody>`
+    + MD_KINDS.map(([k, label, c]) => row(label, c, r => r.kind === k)).join("")
+    + row("Grand total", "", () => true, "tot") + `</tbody></table></div>`
+    + `<p class="md-note">Unspecified means the action's “Media / Speaking Engagement” field is blank in RE. It wasn't used for most of 2024 and 2025, so those years can't be split. An engagement with two staff counts for each of them.</p>`;
+
+  // By staff: counts for the picked kind, one column per year
+  const kAll = all.filter(mdIn);
+  const staff = [...new Set(kAll.flatMap(r => r.staff.length ? r.staff : ["(No staff listed)"]))];
+  const sc = (n, y) => kAll.filter(r => r.y === y && (r.staff.length ? r.staff.includes(n) : n === "(No staff listed)")).length;
+  staff.sort((a, b) => sc(b, MD.year) - sc(a, MD.year) || a.localeCompare(b));
+  const kindLabel = MD.kind === "All" ? "All media and speaking engagements" : mdKindName(MD.kind);
+  $("md-staff-h").textContent = `By staff: ${kindLabel}`;
+  $("md-staff").innerHTML = !kAll.length ? `<p class="empty">No ${esc(kindLabel.toLowerCase())} in these years.</p>`
+    : `<div class="bs-tablewrap" style="display:inline-block;max-width:100%"><table class="bs md-tbl"><thead><tr><th class="txt">Staff</th>${yHead}</tr></thead><tbody>`
+      + staff.map(n => `<tr class="pick${MD.who === n ? " sel" : ""}" data-mdwho="${esc(n)}" title="Show ${esc(n)}'s engagements below"><td class="txt">${esc(n)}</td>${years.map(y => { const v = sc(n, y); return `<td class="${y === MD.year ? "cur" : ""}${v ? "" : " dim"}">${v ? v.toLocaleString() : "–"}</td>`; }).join("")}</tr>`).join("")
+      + `<tr class="tot"><td class="txt">Grand total</td>${years.map(y => `<td class="${y === MD.year ? "cur" : ""}">${mdCredits(kAll.filter(r => r.y === y)).toLocaleString()}</td>`).join("")}</tr></tbody></table></div>`
+      + `<p class="md-note">Click a name to list their engagements below. An engagement with two staff counts for each of them, so it's on both records.</p>`;
+  $("md-staff").querySelectorAll("[data-mdwho]").forEach(tr => tr.onclick = () => {
+    MD.who = MD.who === tr.dataset.mdwho ? "" : tr.dataset.mdwho; MD.year = MD.year; MD.shown = 50; mdRender();
+    const l = $("md-list-h"); if (l && MD.who) l.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // List
+  const ys = $("md-year"); ys.innerHTML = years.slice().reverse().map(y => `<option${y === MD.year ? " selected" : ""}>${y}</option>`).join("");
+  const ws = $("md-who"), yAll = kAll.filter(r => r.y === MD.year);
+  const names = [...new Set(yAll.flatMap(r => r.staff))].sort((a, b) => a.localeCompare(b));
+  if (MD.who && MD.who !== "(No staff listed)" && !names.includes(MD.who)) names.unshift(MD.who);
+  ws.innerHTML = `<option value="">Everyone</option>` + names.map(n => `<option${n === MD.who ? " selected" : ""}>${esc(n)}</option>`).join("");
+  if ($("md-q").value !== MD.q) $("md-q").value = MD.q;
+  mdList();
+}
+function mdList() {
+  const q = MD.q.trim().toLowerCase();
+  const list = mdRows().filter(r => r.y === MD.year && mdIn(r)
+      && (!MD.who || (MD.who === "(No staff listed)" ? !r.staff.length : r.staff.includes(MD.who)))
+      && (!q || [r.org, r.medium, r.market, r.reporter, r.title, r.topic, r.staff.join(" ")].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => b.d.localeCompare(a.d));
+  const kindLabel = MD.kind === "All" ? "Engagements" : mdKindName(MD.kind);
+  $("md-list-h").textContent = `${kindLabel} in ${MD.year}${MD.who ? ` · ${MD.who}` : ""} (${list.length.toLocaleString()})`;
+  const cls = k => k === "Media" ? "" : k === "Speaking" ? " sp" : " un";
+  const shown = list.slice(0, MD.shown);
+  $("md-list").className = "md-list";
+  $("md-list").innerHTML = !list.length ? `<p class="empty">Nothing matches.</p>`
+    : `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th>${MD.kind === "All" ? "<th>Kind</th>" : ""}<th>Staff</th><th>Organization</th><th>Medium</th><th>Market area</th><th>Reporter</th><th>Title</th><th>Topic</th><th></th></tr></thead><tbody>`
+      + shown.map(r => `<tr><td>${fmtDate(r.d)}</td>${MD.kind === "All" ? `<td><span class="md-kind${cls(r.kind)}">${esc(mdKindName(r.kind))}</span></td>` : ""}<td>${esc(r.staff.join(", "))}</td><td>${esc(r.org)}</td><td>${esc(r.medium)}</td><td>${esc(r.market)}</td><td>${esc(r.reporter)}</td><td>${esc(r.title)}</td><td>${esc(r.topic)}</td><td>${r.id ? `<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open in RE</a>` : ""}</td></tr>`).join("")
+      + `</tbody></table></div>`
+      + (list.length > shown.length ? `<p style="margin-top:10px"><button type="button" class="btn" id="md-more">Show ${Math.min(50, list.length - shown.length)} more (of ${(list.length - shown.length).toLocaleString()} left)</button></p>` : "");
+  const more = $("md-more"); if (more) more.onclick = () => { MD.shown += 50; mdList(); };
+}
+document.querySelectorAll("[data-mdk]").forEach(b => b.addEventListener("click", () => { MD.kind = b.dataset.mdk; MD.who = ""; MD.shown = 50; mdRender(); }));
+$("md-year").addEventListener("change", e => { MD.year = e.target.value; MD.who = ""; MD.shown = 50; mdRender(); });
+$("md-who").addEventListener("change", e => { MD.who = e.target.value; MD.shown = 50; mdRender(); });
+$("md-q").addEventListener("input", e => { MD.q = e.target.value; MD.shown = 50; mdList(); });
 
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
@@ -8198,6 +8369,12 @@ const HUB_SOURCES = {
     path: ["RE gifts on campaign 60 › 27-EWMC scoreboard workbook", "27-EWMC – Hub Load flow (edits: 27-EWMC – Hub Save)"],
     related: "Separate from the Projections; EWMC gifts also count in Overview's money in.",
     access: "EWMC"
+  },
+  Media: {
+    from: "RE actions with the type “Media Interview/Comms Speaking Engagement” (the same ActionManagement.csv as Action Management). Media vs Speaking Engagement is the action's “Media / Speaking Engagement” custom field; Organization, Medium, Market Area, Reporter, Title and Topic are the other “Media” custom fields.",
+    path: ["RE action query “Power Automate - Actions” (-698257)", "Action Management – Scheduled Update (nightly) › Other Reports/Action Management/ActionManagement.csv", "Hub – Action Management flow"],
+    related: "These actions are left out of Action Management and the Strategic Plan. An engagement with two staff counts once for each, so totals can run a little above an RE query that counts actions. Actions marked Never Completed or Cancelled aren't counted.",
+    access: "Projections"
   },
   Mailing: {
     from: "Internal: the Internal Mailing Program workbook. External: the External Mailing Program - Live workbook.",
