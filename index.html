@@ -8366,7 +8366,11 @@ function homeOppPanel(o) {
     // Every action on the household, newest first (future and open ones included); the last completed one goes at the top
     const allActs = AM.rows.filter(r => o.constituentSys ? amSid(r) === o.constituentSys : lc(r.name) === lc(hhName)).sort((a, b) => b.d.localeCompare(a.d));
     const last = allActs.find(r => r.done && r.d <= today);
-    top = `<h4>Household's last action</h4>` + (last ? actLine(last) : `<p class="hm-muted">None found in the action data.</p>`);
+    // Next action: the soonest open action from today on; if there's none, the most recent overdue one
+    const openActs = allActs.filter(r => !r.done && !/^(Cancell?ed|Never Completed)$/i.test(r.status || ""));
+    const next = openActs.filter(r => r.d >= today).sort((a, b) => a.d.localeCompare(b.d))[0] || openActs.find(r => r.d < today);
+    top = `<h4>Household's next action</h4>` + (next ? actLine(next) : `<p class="hm-muted">No open actions scheduled.</p>`) +
+      `<h4>Household's last action</h4>` + (last ? actLine(last) : `<p class="hm-muted">None found in the action data.</p>`);
     if (allActs.length) html += `<details class="hm-allacts"><summary>All actions on this household (${allActs.length})</summary><div class="hm-allacts-list">${allActs.map(actLine).join("")}</div></details>`;
   } else {
     html += `<h4>Actions</h4><p class="hm-muted">${typeof AM !== "undefined" && AM.err ? "Actions didn't load." : "Loading actions…"}</p>`;
