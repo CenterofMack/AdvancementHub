@@ -940,6 +940,10 @@
   .md-chart [data-mdbar]{cursor:pointer}
   .md-chart [data-mdbar]:hover rect{opacity:.85}
   .md-chart [data-mdbar].sel .md-rowbg{fill:#E3EEF9}
+  .md-kpi[data-mdkpi]{cursor:pointer}.md-kpi[data-mdkpi]:hover{box-shadow:0 0 0 1px var(--c,#006C85)}
+  .md-dr-org{font-weight:600;color:var(--navy-deep)}
+  .md-dr-what{margin-top:2px}
+  .md-dr-btn{margin-top:6px}
   @media (max-width:900px){.md-kpis{grid-template-columns:1fr 1fr}}
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
@@ -1431,8 +1435,10 @@
     <div id="md-msg"></div>
     <div id="md-body" hidden>
       <div class="md-kpis" id="md-kpis"></div>
-      <div class="card"><h2 id="md-month-h">By month</h2><div class="md-legend" id="md-legend"></div><div id="md-month"></div></div>
+      <div class="op-chartwrap" id="md-chartwrap"><aside class="op-drawer" id="md-drawer" hidden></aside><div>
+      <div class="card"><h2 id="md-month-h">By month</h2><div class="md-legend" id="md-legend"></div><div id="md-month"></div><p class="md-note">Click a bar, or one color in it, to see those engagements on the right.</p></div>
       <div class="card"><h2 id="md-staff-h">By staff</h2><div id="md-staff"></div></div>
+      </div></div>
       <div class="card"><div class="md-listhead"><h2 id="md-list-h">Engagements</h2>
         <div class="md-tools"><label>Show <select id="md-kind"><option value="">Media and speaking</option><option value="Media">Media</option><option value="Speaking">Speaking Engagements</option></select></label><label>Staff <select id="md-who"></select></label><input type="search" id="md-q" placeholder="Search organization, reporter, topic" aria-label="Search engagements"></div></div>
         <div id="md-list"></div></div>
@@ -6710,7 +6716,7 @@ document.addEventListener("change", e => {
    from the same data as Action Management (AM.media, kept aside by amBuild). This year only, through today.
    Media vs Speaking Engagement is the "Media / Speaking Engagement" custom field; blank shows as Unspecified.
    An engagement with two staff counts once for each of them, on both records and in every total. */
-const MD = { kind: "", who: "", q: "", shown: 50 };
+const MD = { kind: "", who: "", q: "", shown: 50, dr: null };
 const MD_KINDS = [["Media", "Media", "#006C85"], ["Speaking", "Speaking Engagements", "#E59A1F"], ["", "Unspecified", "#A7B0BE"]];
 const mdKindName = k => (MD_KINDS.find(x => x[0] === k) || MD_KINDS[2])[1];
 const mdCredits = list => list.reduce((n, r) => n + Math.max(1, r.staff.length), 0);
@@ -6732,8 +6738,9 @@ function mdBarsSvg(bars, kinds, vertical, sel) {
     bars.forEach((b, i) => {
       const x = L + i * cw + (cw - bw) / 2; let acc = 0;
       const segs = b.parts.map((n, k) => { if (!n) return ""; const y1 = y(acc + n), h = y(acc) - y1; acc += n;
-        return `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0, h - .5)}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
-      g += `<g>${segs}${b.total ? `<text x="${x + bw / 2}" y="${y(b.total) - 5}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0B2540">${b.total}</text>` : ""}
+        return `<rect data-mdk="${esc(kinds[k][0] || "none")}" x="${x}" y="${y1}" width="${bw}" height="${Math.max(0, h - .5)}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
+      g += `<g data-mdbar="${esc(b.key)}" class="${sel === b.key ? "sel" : ""}" tabindex="0" role="button" aria-label="${esc(b.label)}: ${b.total}. Show the engagements">
+        <rect class="md-rowbg" x="${L + i * cw + 2}" y="${T - 14}" width="${cw - 4}" height="${H - T - B + 14}" fill="transparent" rx="4"/>${segs}${b.total ? `<text x="${x + bw / 2}" y="${y(b.total) - 5}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0B2540">${b.total}</text>` : ""}
         <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11.5" fill="#44505E">${esc(b.label)}</text></g>`;
     });
     return `<div class="md-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Engagements by month">${g}</svg></div>`;
@@ -6743,7 +6750,7 @@ function mdBarsSvg(bars, kinds, vertical, sel) {
   bars.forEach((b, i) => {
     const y0 = T + i * rowH; let acc = 0;
     const segs = b.parts.map((n, k) => { if (!n) return ""; const x1 = x(acc), w = x(acc + n) - x1; acc += n;
-      return `<rect x="${x1}" y="${y0 + 6}" width="${Math.max(0, w - .5)}" height="${rowH - 12}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
+      return `<rect data-mdk="${esc(kinds[k][0] || "none")}" x="${x1}" y="${y0 + 6}" width="${Math.max(0, w - .5)}" height="${rowH - 12}" fill="${kinds[k][2]}" rx="2"><title>${esc(b.label)}: ${n} ${esc(kinds[k][1])}</title></rect>`; }).join("");
     g += `<g data-mdbar="${esc(b.key)}" class="${sel === b.key ? "sel" : ""}" tabindex="0" role="button" aria-label="${esc(b.label)}: ${b.total}. Show their engagements">
       <rect class="md-rowbg" x="0" y="${y0}" width="${W}" height="${rowH}" fill="transparent" rx="4"/>
       <text x="${L - 10}" y="${y0 + rowH / 2 + 4}" text-anchor="end" font-size="12.5" fill="#1F2B38">${esc(b.label)}</text>${segs}
@@ -6769,8 +6776,8 @@ function mdRender() {
   const kinds = MD_KINDS.filter(([k], i) => i < 2 || all.some(r => r.kind === k));
   const tot = k => mdCredits(all.filter(r => r.kind === k));
   $("md-kpis").style.setProperty("--n", kinds.length + 1);
-  $("md-kpis").innerHTML = kinds.map(([k, label, c]) => `<div class="md-kpi" style="--c:${c}"><span>${esc(label)}</span><b>${tot(k).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`).join("")
-    + `<div class="md-kpi" style="--c:var(--navy-deep)"><span>Media and speaking combined</span><b>${mdCredits(all).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`;
+  $("md-kpis").innerHTML = kinds.map(([k, label, c]) => `<div class="md-kpi${MD.dr && MD.dr.by === "all" && MD.dr.kind === (k || "none") ? " on" : ""}" style="--c:${c}" data-mdkpi="${esc(k || "none")}" tabindex="0" role="button" title="Click to see them on the right"><span>${esc(label)}</span><b>${tot(k).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`).join("")
+    + `<div class="md-kpi${MD.dr && MD.dr.by === "all" && !MD.dr.kind ? " on" : ""}" style="--c:var(--navy-deep)" data-mdkpi="" tabindex="0" role="button" title="Click to see them on the right"><span>Media and speaking combined</span><b>${mdCredits(all).toLocaleString()}</b><small>grand total, ${cur} so far</small></div>`;
   $("md-legend").innerHTML = kinds.map(([, l, c]) => `<span><span class="md-sw" style="background:${c}"></span>${esc(l)}</span>`).join("");
 
   // By month, Jan through this month
@@ -6778,7 +6785,7 @@ function mdRender() {
   const months = MN.slice(0, mNow).map((l, i) => { const mm = String(i + 1).padStart(2, "0"), inM = all.filter(r => r.d.slice(5, 7) === mm);
     const parts = kinds.map(([k]) => mdCredits(inM.filter(r => r.kind === k))); return { key: mm, label: l, parts, total: parts.reduce((a, b) => a + b, 0) }; });
   $("md-month-h").textContent = `${cur} by month`;
-  $("md-month").innerHTML = mdBarsSvg(months, kinds, true);
+  $("md-month").innerHTML = mdBarsSvg(months, kinds, true, MD.dr && MD.dr.by === "month" ? MD.dr.key : "");
 
   // By staff, most first
   const names = [...new Set(all.flatMap(mdStaffOf))];
@@ -6787,12 +6794,19 @@ function mdRender() {
     .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
   MD.exp = { cur, today, kinds, months, staff, all };
   $("md-staff-h").textContent = `${cur} by staff`;
-  $("md-staff").innerHTML = staff.length ? mdBarsSvg(staff, kinds, false, MD.who)
-    + `<p class="md-note">Click a name to list their engagements below. An engagement with two staff counts on both records.</p>` : `<p class="empty">Nothing logged yet this year.</p>`;
-  $("md-staff").querySelectorAll("[data-mdbar]").forEach(g => {
-    const go = () => { MD.who = MD.who === g.dataset.mdbar ? "" : g.dataset.mdbar; MD.shown = 50; mdRender(); if (MD.who) $("md-list-h").scrollIntoView({ behavior: "smooth", block: "start" }); };
-    g.onclick = go; g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  $("md-staff").innerHTML = staff.length ? mdBarsSvg(staff, kinds, false, MD.dr && MD.dr.by === "staff" ? MD.dr.key : "")
+    + `<p class="md-note">Click a name, or one color in their bar, to see their engagements on the right. An engagement with two staff counts on both records.</p>` : `<p class="empty">Nothing logged yet this year.</p>`;
+  // Click a bar (or one color in it) or a total box: the engagements behind it in the side list
+  [["md-month", "month"], ["md-staff", "staff"]].forEach(([id, by]) => $(id).querySelectorAll("[data-mdbar]").forEach(g => {
+    const go = kind => mdDrOpen(by, g.dataset.mdbar, kind);
+    g.onclick = e => { const k = e.target.closest("[data-mdk]"); go(k ? k.dataset.mdk : ""); };
+    g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(""); } };
+  }));
+  $("md-kpis").querySelectorAll("[data-mdkpi]").forEach(b => {
+    b.onclick = () => mdDrOpen("all", "", b.dataset.mdkpi);
+    b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.onclick(); } };
   });
+  mdDrDraw();
 
   const ws = $("md-who");
   ws.innerHTML = `<option value="">Everyone</option>` + names.slice().sort((a, b) => a.localeCompare(b)).map(n => `<option${n === MD.who ? " selected" : ""}>${esc(n)}</option>`).join("");
@@ -6819,6 +6833,39 @@ function mdList() {
 $("md-kind").addEventListener("change", e => { MD.kind = e.target.value; MD.shown = 50; mdList(); });
 $("md-who").addEventListener("change", e => { MD.who = e.target.value; MD.shown = 50; mdRender(); });
 $("md-q").addEventListener("input", e => { MD.q = e.target.value; MD.shown = 50; mdList(); });
+// Side list: by = "month" (key "01".."12"), "staff" (key = name) or "all" (a total box); kind = "Media", "Speaking", "none" (Unspecified) or "" (both)
+function mdDrOpen(by, key, kind) {
+  const same = MD.dr && MD.dr.by === by && MD.dr.key === key && MD.dr.kind === kind;
+  MD.dr = same ? null : { by, key, kind, sort: MD.dr ? MD.dr.sort : "date" };
+  mdRender();
+}
+function mdDrClose() { MD.dr = null; mdRender(); }
+function mdDrDraw() {
+  const el = $("md-drawer"), wrap = $("md-chartwrap"), d = MD.dr; if (!el) return;
+  if (!d) { el.hidden = true; wrap.classList.remove("dr"); return; }
+  const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const kindOk = r => !d.kind || (d.kind === "none" ? !r.kind : r.kind === d.kind);
+  let rows = mdRows().filter(r => kindOk(r) && (d.by === "month" ? r.d.slice(5, 7) === d.key : d.by === "staff" ? mdStaffOf(r).includes(d.key) : true));
+  rows.sort(d.sort === "org" ? (a, b) => (a.org || "").localeCompare(b.org || "") || b.d.localeCompare(a.d) : (a, b) => b.d.localeCompare(a.d) || (a.org || "").localeCompare(b.org || ""));
+  const kindLbl = d.kind ? (d.kind === "none" ? "Unspecified" : mdKindName(d.kind)) : "Media and speaking";
+  const title = d.by === "month" ? `${MN[+d.key - 1]} ${amCurYear()}` : d.by === "staff" ? d.key : `${amCurYear()} so far`;
+  const credits = mdCredits(rows), cls = k => k === "Media" ? "" : k === "Speaking" ? " sp" : " un";
+  const sb = (k, l) => `<button type="button" data-mdsort="${k}" aria-pressed="${d.sort === k}">${l}</button>`;
+  el.innerHTML = `<div class="op-dr-head"><div><h3>${esc(title)}</h3>
+      <div class="sub">${esc(kindLbl)} · ${rows.length.toLocaleString()} engagement${rows.length === 1 ? "" : "s"}${d.by !== "staff" && credits !== rows.length ? ` (${credits.toLocaleString()} counting each staff member, as the chart does)` : ""}</div></div>
+      <button type="button" class="op-dr-x" id="md-dr-x" aria-label="Close">×</button></div>
+    <div class="op-dr-sort">Sort by <div class="segbtn" role="group">${sb("date", "Date")}${sb("org", "Organization")}</div></div>
+    <div class="op-dr-list">${rows.map(r => `<div class="op-dr-item">
+        <div class="op-dr-top"><span class="md-dr-org">${esc(r.org || "(No organization)")}</span><span class="md-kind${cls(r.kind)}">${esc(r.kind === "Speaking" ? "Speaking" : mdKindName(r.kind))}</span></div>
+        ${r.title || r.topic ? `<div class="md-dr-what">${esc(r.title || "")}${r.title && r.topic ? " · " : ""}${r.topic ? `<span class="hm-muted">${esc(r.topic)}</span>` : ""}</div>` : ""}
+        <div class="op-dr-meta">${esc(opDate(r.d))} · ${esc(r.staff.join(", ") || "No staff listed")}${r.medium ? " · " + esc(r.medium) : ""}${r.reporter ? " · " + esc(r.reporter) : ""}${r.market ? " · " + esc(r.market) : ""}</div>
+        ${r.id ? `<div class="md-dr-btn"><a class="btn sm am-more" href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener">Open in RE</a></div>` : ""}
+      </div>`).join("") || `<p class="op-note">None.</p>`}</div>`;
+  el.hidden = false; wrap.classList.add("dr");
+  $("md-dr-x").onclick = mdDrClose;
+  el.querySelectorAll("[data-mdsort]").forEach(b => b.onclick = () => { d.sort = b.dataset.mdsort; mdDrDraw(); });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && MD.dr && !$("panel-Media").hidden) mdDrClose(); });
 // Excel download: Summary tab (the totals and the numbers behind both charts) and an Engagements tab (every engagement this year)
 function mdXlsx() {
   if (!AM.loaded || !MD.exp) throw new Error("Media data not loaded yet");
