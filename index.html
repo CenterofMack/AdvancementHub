@@ -593,7 +593,7 @@
   .am-tn{text-align:right;font-variant-numeric:tabular-nums}.am-tn small{display:block;color:var(--muted);font-size:11px}
   .hm-conbtn{background:none;border:0;padding:0;font:inherit;color:var(--link,#0B5CAD);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
   .hm-conbtn:hover{color:var(--navy-deep)}
-  .hm-allacts{margin-top:14px;border:1px solid var(--line);border-radius:8px;padding:0 12px}
+  .hm-allacts{margin:14px 0 4px;border:1px solid var(--line);border-radius:8px;padding:0 12px}
   .hm-allacts summary{cursor:pointer;padding:9px 0;font-weight:600;color:var(--navy-deep)}
   .hm-allacts[open]{padding-bottom:6px}
   .hm-allacts-list{max-height:340px;overflow-y:auto;padding-right:4px}
@@ -8361,8 +8361,8 @@ function homeOppPanel(o) {
   // Actions tied to this proposal, and the household's last completed action
   if (typeof AM !== "undefined" && AM.loaded) {
     const tied = AM.rows.filter(r => r.opp && lc(r.opp) === lc(o.name)).sort((a, b) => b.d.localeCompare(a.d));
-    html += `<h4>Actions tied to this proposal</h4>` + (tied.length ? tied.slice(0, 12).map(actLine).join("") + (tied.length > 12 ? `<p class="hm-muted">…and ${tied.length - 12} more.</p>` : "")
-      : `<p class="hm-muted">${AM.rows.some(r => r.opp) ? "No actions have this proposal in their Opportunity field." : "The action data doesn't include the Opportunity field yet."}</p>`);
+    const tiedBox = tied.length ? `<details class="hm-allacts"><summary>All actions tied to this proposal (${tied.length})</summary><div class="hm-allacts-list">${tied.map(actLine).join("")}</div></details>`
+      : `<h4>Actions tied to this proposal</h4><p class="hm-muted">${AM.rows.some(r => r.opp) ? "No actions have this proposal in their Opportunity field." : "The action data doesn't include the Opportunity field yet."}</p>`;
     // Every action on the household, newest first (future and open ones included); the last completed one goes at the top
     const allActs = AM.rows.filter(r => o.constituentSys ? amSid(r) === o.constituentSys : lc(r.name) === lc(hhName)).sort((a, b) => b.d.localeCompare(a.d));
     const last = allActs.find(r => r.done && r.d <= today);
@@ -8371,7 +8371,7 @@ function homeOppPanel(o) {
     const next = openActs.filter(r => r.d >= today).sort((a, b) => a.d.localeCompare(b.d))[0] || openActs.find(r => r.d < today);
     top = `<h4>Household's next action</h4>` + (next ? actLine(next) : `<p class="hm-muted">No open actions scheduled.</p>`) +
       `<h4>Household's last action</h4>` + (last ? actLine(last) : `<p class="hm-muted">None found in the action data.</p>`);
-    if (allActs.length) html += `<details class="hm-allacts"><summary>All actions on this household (${allActs.length})</summary><div class="hm-allacts-list">${allActs.map(actLine).join("")}</div></details>`;
+    top += tiedBox;
   } else {
     html += `<h4>Actions</h4><p class="hm-muted">${typeof AM !== "undefined" && AM.err ? "Actions didn't load." : "Loading actions…"}</p>`;
     if (typeof AM !== "undefined" && !AM.loaded && !AM.loading && !AM.err) amLoad();
