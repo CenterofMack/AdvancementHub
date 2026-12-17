@@ -480,6 +480,7 @@
   .segbtn button+button{border-left:1px solid var(--line)}
   .segbtn button[aria-pressed="true"]{background:var(--navy);color:#fff}
   .segbtn button:disabled{cursor:not-allowed;opacity:.45}
+  .segbtn .cnt{font-weight:400;margin-left:3px;opacity:.85}
   .chart svg{display:block;width:100%;height:auto}
   .chart text{font-family:var(--sans);fill:var(--ink)}
   .chart .ax{fill:var(--muted);font-size:11px}
@@ -1422,6 +1423,10 @@
   <section class="panel" id="panel-Media" hidden>
     <div class="head">
       <div><h1>Media / Interviews</h1><div class="asof" id="md-sub">Media interviews and speaking engagements logged as RE actions</div></div>
+      <div class="actions">
+        <span class="fallback" id="md-fb"></span>
+        <button class="btn" id="md-xlsx" disabled>Download Excel</button>
+      </div>
     </div>
     <div id="md-msg"></div>
     <div id="md-body" hidden>
@@ -1715,6 +1720,8 @@ const ACTION_URL = id => `https://host.nxt.blackbaud.com/constituent-actions/rec
 const amActLink = (r, text) => text + (r.opp ? `<small class="am-opp">Opportunity: ${esc(r.opp)}</small>` : "");
 // The See more button on an action row: opens the side panel with the summary, notes and RE buttons
 const amMoreBtn = r => `<button type="button" class="btn sm am-more" data-ammore="${esc(r.id)}">See more</button>`;
+// See more on a proposal row: opens the proposal side panel (homeOppPanel)
+const oppMoreBtn = (attr, i) => `<button type="button" class="btn sm am-more" ${attr}="${i}">See more</button>`;
 const PAGE = 100;
 const CONF = "MCPP - Confidential";
 
@@ -5789,8 +5796,8 @@ function opStats(list) {
    Uses the same Opportunities data as Portfolio Management › Opportunities (the "Hub – Opportunities" flow),
    so it follows the Projections access column. Actions come from the Action Management data (see Recent Activity › Actions). */
 const RA_DAYS = 30;
-const RA = { show: "all", view: "Proposals", gSize: "all", gFr: "", aCat: "all", aFr: "", aAll: false };   // what Recent Activity shows
-const RA_SHOW = [["all", "All"], ["Asked", "Asked"], ["Committed", "Committed"], ["Funded", "Funded"], ["Added", "Not asked yet"]];
+const RA = { show: "Asked", view: "Proposals", gSize: "all", gFr: "", aCat: "all", aFr: "", aAll: false };   // what Recent Activity shows
+const RA_SHOW = [["Asked", "Asked"], ["Committed", "Committed"], ["Funded", "Funded"], ["Added", "Not asked yet"]];
 /* Recent Activity › Actions
    Completed RE actions dated in the last 30 days, from the Action Management data (the "Hub – Action Management" flow,
    same rules as Portfolio Management › Action Management: five main categories, media and junk types left out). */
@@ -5829,7 +5836,7 @@ function raActRender() {
     </div>
     ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">Constituent</th><th class="txt">Category · Type</th><th class="txt">Location</th><th class="txt">Fundraisers</th><th class="txt"></th></tr></thead><tbody>
       ${shown.map(r => { const sid = amSid(r);
-        return `<tr class="am-act" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td>${opDate(r.d)}</td><td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        return `<tr class="am-act" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td>${opDate(r.d)}</td><td class="txt">${esc(r.name)}${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}${r.first ? ' <span class="am-fv">First visit</span>' : ""}</td><td class="txt">${esc(r.loc || "–")}</td><td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td><td class="txt">${amMoreBtn(r)}</td></tr>`; }).join("")}
     </tbody></table></div>${shownAll.length > 200 ? `<p><button type="button" class="btn" id="ra-a-more">${RA.aAll ? "Show the first 200" : `Show all ${shownAll.length.toLocaleString()}`}</button></p>` : ""}`
     : `<div class="notice"><p>No completed ${RA.aCat === "all" ? "actions" : esc((RA_ACAT.find(x => x[0] === RA.aCat) || [, ""])[1].toLowerCase())} in the last ${RA_DAYS} days${RA.aFr ? " for " + esc(RA.aFr) : ""}.</p></div>`}
@@ -5873,7 +5880,8 @@ function raRender() {
   const asked = of(/^Asked/), committed = of(/^Committed/), funded = of(/^Funded/), added = of(/^Added/);
   const shown = RA.show === "all" ? ev : ev.filter(e => e.what.startsWith(RA.show));
   $("ra-asof").textContent = `Last ${RA_DAYS} days (${opDate(from)} – ${opDate(to)})` + (OP.updated ? ` · updated from Raiser's Edge ${opDate(OP.updated.slice(0, 10))}` : "");
-  const hh = o => conBtn(o.constituentSys, o.householdName || o.name);
+  const hh = o => esc(o.householdName || o.name);
+  RA.list = shown;
   box.innerHTML = `<div class="card-head"><div><h2>Proposals</h2><div class="sub">Asked, committed, funded, or newly added in the last ${RA_DAYS} days, newest first.</div></div></div>
     <div class="stats">
       <div class="stat"><div class="k">Asked</div><div class="v">${asked.length} · ${short(sumOf(asked))}</div></div>
@@ -5882,14 +5890,15 @@ function raRender() {
       <div class="stat"><div class="k">Added, not asked yet</div><div class="v">${added.length}</div></div>
     </div>
     <div class="op-filters"><div class="op-fl"><span>Show</span><div class="segbtn" role="group" aria-label="Show">${RA_SHOW.map(([v, l]) => `<button type="button" data-ras="${v}" aria-pressed="${RA.show === v}">${l}</button>`).join("")}</div></div></div>
-    ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">What happened</th><th class="txt">Household</th><th class="txt">Opportunity</th><th>Amount</th><th>Status</th><th class="txt">Fundraisers</th></tr></thead><tbody>
-      ${shown.map(e => `<tr><td>${opDate(e.d)}</td><td class="txt"><b>${esc(e.what)}</b></td><td class="txt">${hh(e.o)}</td>
+    ${shown.length ? `<div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th>Date</th><th class="txt">What happened</th><th class="txt">Household</th><th class="txt">Opportunity</th><th>Amount</th><th>Status</th><th class="txt">Fundraisers</th><th class="txt"></th></tr></thead><tbody>
+      ${shown.map((e, i) => `<tr><td>${opDate(e.d)}</td><td class="txt"><b>${esc(e.what)}</b></td><td class="txt">${hh(e.o)}</td>
         <td class="txt">${esc(e.o.name)}<small>${esc(e.o.purpose || "")}${opIsC4(e.o) ? " · C4" : ""}</small></td>
         <td>${e.amt ? money(e.amt) : "–"}</td><td><span class="op-pill op-${e.o.group}" title="${esc(e.o.status)}">${esc(e.o.group)}</span></td>
-        <td class="txt">${esc(e.o.fundraisers.join(", ") || e.o.assigned || "–")}</td></tr>`).join("")}
+        <td class="txt">${esc(e.o.fundraisers.join(", ") || e.o.assigned || "–")}</td><td class="txt">${oppMoreBtn("data-raopp", i)}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="notice"><p>${RA.show === "all" ? "No proposals were asked, committed, funded or added" : "None " + ({ Asked: "asked", Committed: "committed", Funded: "funded", Added: "added and not yet asked" }[RA.show])} in the last ${RA_DAYS} days.</p></div>`}
     <p class="ra-more"><a href="${esc(HUB_PAGE_URL)}" target="_blank" rel="noopener" id="ra-more">To see more, click here: Home › Proposal Management › Proposal History →</a></p>`;
   box.querySelectorAll("[data-ras]").forEach(b => b.onclick = () => { RA.show = b.dataset.ras; raRender(); });
+  box.querySelectorAll("[data-raopp]").forEach(b => b.onclick = () => homeOppPanel(RA.list[+b.dataset.raopp]));
   // Opens Portfolio Management › Opportunities here; right-click or Ctrl-click opens the Hub in a new tab
   const more = $("ra-more");
   more.addEventListener("mousedown", e => { if (e.button === 1 || e.button === 2 || e.ctrlKey || e.metaKey || e.shiftKey) markTab("Home"); });
@@ -6477,7 +6486,7 @@ function amGapRender() {
   const buckets = [["0", g => g.tot === 0], ["1–2", g => g.tot >= 1 && g.tot <= 2], ["3–5", g => g.tot >= 3 && g.tot <= 5], ["6–10", g => g.tot >= 6 && g.tot <= 10], ["11+", g => g.tot >= 11]];
   const bn = buckets.map(([l, f]) => [l, pick.filter(f).length]), bmax = Math.max(1, ...bn.map(x => x[1]));
   const sorted = pick.slice().sort(AMG.sort === "date" ? (p, q) => q.m.d.localeCompare(p.m.d) : (p, q) => q.tot - p.tot || q.m.d.localeCompare(p.m.d));
-  const kb = (k, l, c) => `<button type="button" data-amgk="${k}" aria-pressed="${AMG.kind === k}">${l} <small>${c}</small></button>`;
+  const kb = (k, l, c) => `<button type="button" data-amgk="${k}" aria-pressed="${AMG.kind === k}">${l}<span class="cnt">(${c.toLocaleString()})</span></button>`;
   const stat = (k, v, d) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
   box.innerHTML = `<div class="card-head"><div><h2>Actions before a meeting, ${esc(AM.year)}</h2>
       <div class="sub">For each completed meeting (${esc(amWinLabel())}), the completed actions with the same constituent since their previous meeting. For a first visit, or any meeting with no earlier one, everything before it counts, back to ${esc(opDate(start))} (the start of the action data). ${PF.fr ? `Meetings ${esc(PF.fr)} is listed on; the actions before can be anyone's.` : "All fundraisers."}</div></div></div>
@@ -6668,7 +6677,7 @@ function amDrawerDraw() {
     <div class="op-dr-sort">Sort by <div class="segbtn" role="group">${sb("date", "Date")}${sb("name", "Constituent")}${sb("type", "Type")}</div></div>
     <div class="op-dr-list">${shown.map(r => { const sid = amSid(r);
       return `<div class="op-dr-item am-act" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes">
-        <div class="op-dr-top"><b>${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
+        <div class="op-dr-top"><b>${esc(r.name)}</b><span>${r.first ? '<span class="am-fv">First visit</span>' : ""}</span></div>
         <div>${amActLink(r, esc(r.type))}${r.loc ? ` <span class="hm-muted">· ${esc(r.loc)}</span>` : ""}</div>
         ${r.opp ? `<div class="hm-muted" style="font-size:12.5px">Opportunity: ${esc(r.opp)}</div>` : ""}
         <div class="op-dr-meta"><span class="op-pill ${r.done ? "op-Funded" : "op-Open"}">${r.done ? "Completed" : "Open"}</span> ${esc(opDate(r.d))} · ${esc(r.frsRaw.join(", ") || "no fundraiser listed")}${r.pri ? ` · ${esc(r.pri)} priority` : ""}${r.c4 ? ' · <span class="op-flag">C4</span>' : ""}</div>
@@ -6745,6 +6754,7 @@ function mdBarsSvg(bars, kinds, vertical, sel) {
 function mdRender() {
   const panel = $("panel-Media"); if (!panel || panel.hidden) return;
   const msg = $("md-msg"), body = $("md-body");
+  $("md-xlsx").disabled = !AM.loaded;
   if (!AM.loaded) {
     body.hidden = true;
     if (AM.loading || !AM.err) { msg.innerHTML = '<div class="loading">Loading media and speaking engagements…</div>'; return; }
@@ -6775,6 +6785,7 @@ function mdRender() {
   const staff = names.map(n => { const mine = all.filter(r => mdStaffOf(r).includes(n));
     const parts = kinds.map(([k]) => mine.filter(r => r.kind === k).length); return { key: n, label: n, parts, total: parts.reduce((a, b) => a + b, 0) }; })
     .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+  MD.exp = { cur, today, kinds, months, staff, all };
   $("md-staff-h").textContent = `${cur} by staff`;
   $("md-staff").innerHTML = staff.length ? mdBarsSvg(staff, kinds, false, MD.who)
     + `<p class="md-note">Click a name to list their engagements below. An engagement with two staff counts on both records.</p>` : `<p class="empty">Nothing logged yet this year.</p>`;
@@ -6808,6 +6819,46 @@ function mdList() {
 $("md-kind").addEventListener("change", e => { MD.kind = e.target.value; MD.shown = 50; mdList(); });
 $("md-who").addEventListener("change", e => { MD.who = e.target.value; MD.shown = 50; mdRender(); });
 $("md-q").addEventListener("input", e => { MD.q = e.target.value; MD.shown = 50; mdList(); });
+// Excel download: Summary tab (the totals and the numbers behind both charts) and an Engagements tab (every engagement this year)
+function mdXlsx() {
+  if (!AM.loaded || !MD.exp) throw new Error("Media data not loaded yet");
+  const { cur, today, kinds, months, staff, all } = MD.exp;
+  const kl = kinds.map(k => k[1]), blank = [];
+  const block = (first, bars) => {
+    const rows = [[first, ...kl, "Total"]].concat(bars.map(b => [b.label, ...b.parts, b.total]));
+    rows.push(["Total", ...kinds.map((_, i) => bars.reduce((t, b) => t + b.parts[i], 0)), bars.reduce((t, b) => t + b.total, 0)]);
+    return rows;
+  };
+  const aoa = [
+    [`Media / Interviews, ${cur} through ${fmtDate(today)}`], blank,
+    ["Grand totals"], ["Kind", "Count"],
+    ...kinds.map(([k, l]) => [l, mdCredits(all.filter(r => r.kind === k))]),
+    ["Media and speaking combined", mdCredits(all)], blank,
+    [`${cur} by month`], ...block("Month", months), blank,
+    [`${cur} by staff`], ...block("Staff", staff), blank,
+    ["An engagement with two staff counts once for each of them, as on the page."]
+  ];
+  const s1 = XLSX.utils.aoa_to_sheet(aoa);
+  s1["!cols"] = [{ wch: 30 }, ...kl.map(l => ({ wch: Math.max(10, l.length + 2) })), { wch: 10 }];
+  const isoDate = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
+  const eng = all.slice().sort((a, b) => b.d.localeCompare(a.d)).map(r => ({
+    Date: isoDate(r.d), Kind: r.kind === "Speaking" ? "Speaking" : mdKindName(r.kind), Staff: r.staff.join(", "),
+    Organization: r.org, Medium: r.medium, "Market area": r.market, Reporter: r.reporter, Title: r.title, Topic: r.topic,
+    "Raiser's Edge": r.id ? "Open in RE" : "" }));
+  const hdr = ["Date", "Kind", "Staff", "Organization", "Medium", "Market area", "Reporter", "Title", "Topic", "Raiser's Edge"];
+  const s2 = XLSX.utils.json_to_sheet(eng.length ? eng : [{ Date: "" }], { header: hdr, dateNF: "m/d/yyyy" });
+  all.slice().sort((a, b) => b.d.localeCompare(a.d)).forEach((r, i) => {
+    const c = s2[XLSX.utils.encode_cell({ r: i + 1, c: 9 })];
+    if (c && r.id) c.l = { Target: ACTION_URL(r.id), Tooltip: "Open this action in Raiser's Edge" };
+  });
+  s2["!cols"] = [{ wch: 11 }, { wch: 12 }, { wch: 26 }, { wch: 30 }, { wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 40 }, { wch: 30 }, { wch: 14 }];
+  s2["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(1, eng.length), c: hdr.length - 1 } }) };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, s1, "Summary");
+  XLSX.utils.book_append_sheet(wb, s2, "Engagements");
+  return wb;
+}
+wire("md-xlsx", mdXlsx, () => `Media and Interviews - ${fileDate()}.xlsx`, "md-fb", "xlsx");
 
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
@@ -8243,14 +8294,14 @@ function homeUpRender() {
   const key = { date: r => r.d, name: r => r.name.toLowerCase(), type: r => (r.cat + " " + r.type).toLowerCase(), pri: r => amPriRank(r.pri), fr: r => r.frsRaw.join(", ").toLowerCase() }[HMUP.sortK];
   list = list.slice().sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * HMUP.sortD || a.d.localeCompare(b.d); });
   const shown = list.slice(0, HMUP.n), hasNotes = AM.hasNotes;
-  const showBtn = (k, l, n) => `<button type="button" data-hmshow="${k}" aria-pressed="${HMUP.show === k}">${l} <small>${n.toLocaleString()}</small></button>`;
+  const showBtn = (k, l, n) => `<button type="button" data-hmshow="${k}" aria-pressed="${HMUP.show === k}">${l}<span class="cnt">(${n.toLocaleString()})</span></button>`;
   const th = ([k, l]) => (k === "pri" && !AM.hasPri) ? "" : `<th class="txt hm-sort" data-hmsort="${k}" aria-sort="${HMUP.sortK === k ? (HMUP.sortD > 0 ? "ascending" : "descending") : "none"}">${l}</th>`;
   box.innerHTML = head(list.length, `${HM.fr ? esc(HM.fr) + "'s" : "Everyone's"} open RE actions (not completed). Click a column header to sort, or See more for an action's summary and notes.${od.length ? ` <b class="hm-od">${od.length.toLocaleString()} overdue.</b>` : ""}`) +
     `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${showBtn("upcoming", "Upcoming", up.length)}${showBtn("overdue", "Overdue", od.length)}${showBtn("all", "All open", open.length)}</div></div></div>` +
     (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl hm-uptbl"><thead><tr>${HMUP_COLS.map(th).join("")}<th class="txt"></th></tr></thead><tbody>
       ${shown.map(r => { const isOd = r.d < today, sid = amSid(r);
         return `<tr class="am-act${isOd ? " hm-odrow" : ""}" data-amact="${esc(r.id)}" tabindex="0" title="Click for the details and notes"><td class="txt">${esc(opDate(r.d))}${isOd ? ' <span class="hm-od">overdue</span>' : ""}</td>
-        <td class="txt">${sid ? `<a href="${esc(RECORD_URL(sid))}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
+        <td class="txt">${esc(r.name)} <span class="hm-muted">(${esc(r.cid)})</span>${r.c4 ? ' <span class="op-flag">C4</span>' : ""}</td>
         <td class="txt">${amActLink(r, `${esc(r.cat)} · ${esc(r.type)}`)}</td>${AM.hasPri ? `<td class="txt">${esc(r.pri || "–")}</td>` : ""}<td class="txt">${esc(r.frsRaw.join(", ") || "–")}</td>
         <td class="txt">${amMoreBtn(r)}${hasNotes && (r.sum || r.note.desc || r.note.body) ? ' <span class="am-hasnote" title="Has a summary or notes">📝</span>' : ""}</td></tr>`; }).join("")}
       </tbody></table></div>
@@ -8290,7 +8341,7 @@ function homeRecentRender() {
     (OP.gifts || []).filter(gf => gf.date >= from && hmFrMatch(gf.fundraiser, fr)).forEach(gf =>
       ev.push({ d: gf.date, k: "gift", what: "Gift", who: gf.householdName || gf.household, sys: gf.sys, detail: money(gf.amount) + (gf.fund ? " · " + gf.fund : ""), fr: gf.fundraiser || "" }));
     OP.rows.filter(o => !fr || hmFrMatch(o.assigned, fr) || o.fundraisers.some(n => hmFrMatch(n, fr))).forEach(o => {
-      const add = (d, what, amt) => ev.push({ d: d.slice(0, 10), k: "prop", what, who: o.householdName || o.name, sys: o.constituentSys, detail: o.name + (amt ? " · " + money(amt) : ""), fr: o.fundraisers.join(", ") || o.assigned || "" });
+      const add = (d, what, amt) => ev.push({ d: d.slice(0, 10), k: "prop", what, who: o.householdName || o.name, sys: o.constituentSys, detail: o.name + (amt ? " · " + money(amt) : ""), fr: o.fundraisers.join(", ") || o.assigned || "", o });
       if (o.askDate && o.group !== "Identification" && o.askDate.slice(0, 10) >= from) add(o.askDate, "Asked", o.ask);
       if (o.funded > 0 && o.fundedDate && o.fundedDate.slice(0, 10) >= from) add(o.fundedDate, o.group === "Committed" ? "Committed" : "Funded", o.funded);
       if (!o.askDate && o.added && o.added.slice(0, 10) >= from) add(o.added, "Added, not asked yet", o.ask > 1 ? o.ask : 0);
@@ -8301,16 +8352,18 @@ function homeRecentRender() {
   ev.sort((a, b) => b.d.localeCompare(a.d) || a.who.localeCompare(b.who));
   const n = k => ev.filter(e => e.k === k).length;
   const shown = ev.filter(e => e.k === HMR.kind);
-  const kb = (k, l, c) => `<button type="button" data-hmr="${k}" aria-pressed="${HMR.kind === k}">${l} <small>${c}</small></button>`;
+  const kb = (k, l, c) => `<button type="button" data-hmr="${k}" aria-pressed="${HMR.kind === k}">${l}<span class="cnt">(${c.toLocaleString()})</span></button>`;
   const pill = e => `<span class="op-pill ${e.k === "gift" ? "op-Funded" : e.k === "prop" ? "op-Open" : "op-Identification"}">${esc(e.what)}</span>`;
-  const nm = e => conBtn(e.sys, e.who);
-  box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days, newest first. Click a name for a quick look; See more on an action shows its summary and notes.`) +
+  const nm = e => e.k === "gift" ? conBtn(e.sys, e.who) : esc(e.who);
+  HMR.list = shown;
+  box.innerHTML = head(`${who} gifts, proposals and completed actions in the last ${RA_DAYS} days, newest first. Click a gift's name for a quick look; See more shows a proposal's or action's details.`) +
     `<div class="card-tools"><div class="segbtn" role="group" aria-label="Show">${kb("gift", "Gifts", n("gift"))}${kb("prop", "Proposals", n("prop"))}${kb("act", "Actions", n("act"))}</div></div></div>` +
     (shown.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Date</th><th class="txt">What</th><th class="txt">Household / constituent</th><th class="txt">Details</th>${fr ? "" : '<th class="txt">Fundraiser(s)</th>'}<th class="txt"></th></tr></thead><tbody>
-      ${shown.map(e => `<tr${e.id ? ` class="am-act" data-amact="${esc(e.id)}" tabindex="0" title="Click for the details and notes"` : ""}><td class="txt">${esc(opDate(e.d))}</td><td class="txt">${pill(e)}</td><td class="txt">${nm(e)}</td><td class="txt">${esc(e.detail)}</td>${fr ? "" : `<td class="txt">${esc(e.fr || "–")}</td>`}<td class="txt">${e.id ? `<button type="button" class="btn sm am-more" data-ammore="${esc(e.id)}">See more</button>` : ""}</td></tr>`).join("")}
+      ${shown.map((e, i) => `<tr${e.id ? ` class="am-act" data-amact="${esc(e.id)}" tabindex="0" title="Click for the details and notes"` : ""}><td class="txt">${esc(opDate(e.d))}</td><td class="txt">${pill(e)}</td><td class="txt">${nm(e)}</td><td class="txt">${esc(e.detail)}</td>${fr ? "" : `<td class="txt">${esc(e.fr || "–")}</td>`}<td class="txt">${e.id ? `<button type="button" class="btn sm am-more" data-ammore="${esc(e.id)}">See more</button>` : e.o ? oppMoreBtn("data-hmropp", i) : ""}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="hm-muted">Nothing in the last ${RA_DAYS} days.</p>`) +
     `<p class="hm-src">Gifts and proposals: the same data as Recent Activity${OP.loaded ? "" : " (still loading)"}. Actions: RE actions${AM.loaded ? "" : " (still loading)"}. Gifts follow the household's assigned fundraiser; proposals and actions count when the fundraiser is assigned or listed.</p>`;
   box.querySelectorAll("[data-hmr]").forEach(b => b.onclick = () => { HMR.kind = b.dataset.hmr; homeRecentRender(); });
+  box.querySelectorAll("[data-hmropp]").forEach(b => b.onclick = () => homeOppPanel(HMR.list[+b.dataset.hmropp]));
 }
 function homeOpenRender() {
   const box = $("hm-open"); if (!box) return;
@@ -8333,15 +8386,15 @@ function homeOpenRender() {
   const list = pool.filter(o => o.group === HMO.st).sort((a, b) => (ooDays(b) || 0) - (ooDays(a) || 0));
   HMO.list = list;
   const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification"), flagged = pool.filter(opNeeds).length;
-  const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l} <small>${c}</small></button>`;
+  const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l}<span class="cnt">(${c.toLocaleString()})</span></button>`;
   box.innerHTML = head(`${who} opportunities still open, longest open first.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
     `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
-    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Days open</th><th class="txt">Fundraisers</th></tr></thead><tbody>
-      ${list.map((o, i) => `<tr><td class="txt"><button type="button" class="hm-conbtn" data-hmopp="${i}" title="Proposal details">${esc(o.householdName || o.name)}</button></td>
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Days open</th><th class="txt">Fundraisers</th><th class="txt"></th></tr></thead><tbody>
+      ${list.map((o, i) => `<tr><td class="txt">${esc(o.householdName || o.name)}</td>
         <td class="txt">${esc(o.name)}${opNeeds(o) ? ` <span class="op-flag">${esc(o.flag)}</span>` : ""}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
         <td><span class="op-pill op-${o.group}">${o.group === "Identification" ? "Not asked yet" : "Asked"}</span></td>
         <td>${o.askDate ? opDate(o.askDate) : "–"}</td><td>${o.ask > 1 ? money(o.ask) : "–"}</td><td>${ooDays(o) === null ? "–" : ooDays(o).toLocaleString()}</td>
-        <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td></tr>`).join("")}
+        <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td><td class="txt">${oppMoreBtn("data-hmopp", i)}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="hm-muted">${HMO.st === "Open" ? "No proposals asked and waiting." : "No proposals waiting to be asked."}</p>`) +
     `<p class="hm-src">From the Opportunities data, the same as Portfolio Management › Open Opportunities. Flags are the same data checks shown there (for example, a gift came in while the proposal is still open).</p>`;
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
@@ -8360,9 +8413,10 @@ function homeOppPanel(o) {
   // Last action first; filled in below once the action data is in
   let top = "";
   let html = `<h4>Proposal</h4>` + hubKv("Name", esc(o.name)) +
-    hubKv("Status", o.group === "Identification" ? "Not asked yet" : "Asked, waiting") +
+    hubKv("Status", o.group === "Identification" ? "Not asked yet" : o.group === "Open" ? "Asked, waiting" : esc(o.group)) +
     (o.askDate ? hubKv("Asked", esc(opDate(o.askDate))) : "") + hubKv("Amount", o.ask > 1 ? money(o.ask) : "–") +
-    (d !== null ? hubKv("Days open", d.toLocaleString()) : "") + (o.purpose ? hubKv("Purpose", esc(o.purpose) + (opIsC4(o) ? " · C4" : "")) : "") +
+    (o.funded > 0 ? hubKv(o.group === "Committed" ? "Committed" : "Funded", money(o.funded) + (o.fundedDate ? " · " + esc(opDate(o.fundedDate)) : "")) : "") +
+    (d !== null && (o.group === "Open" || o.group === "Identification") ? hubKv("Days open", d.toLocaleString()) : "") + (o.purpose ? hubKv("Purpose", esc(o.purpose) + (opIsC4(o) ? " · C4" : "")) : "") +
     hubKv("Fundraiser(s)", esc(o.fundraisers.join(", ") || o.assigned || "–")) + (o.added ? hubKv("Added", esc(opDate(o.added))) : "") +
     (opNeeds(o) ? `<p style="margin-top:8px"><span class="op-flag">${esc(o.flag)}</span></p>` : "");
   // Actions tied to this proposal, and the household's last completed action
