@@ -593,6 +593,11 @@
   .am-tn{text-align:right;font-variant-numeric:tabular-nums}.am-tn small{display:block;color:var(--muted);font-size:11px}
   .hm-conbtn{background:none;border:0;padding:0;font:inherit;color:var(--link,#0B5CAD);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
   .hm-conbtn:hover{color:var(--navy-deep)}
+  .hm-allacts{margin-top:14px;border:1px solid var(--line);border-radius:8px;padding:0 12px}
+  .hm-allacts summary{cursor:pointer;padding:9px 0;font-weight:600;color:var(--navy-deep)}
+  .hm-allacts[open]{padding-bottom:6px}
+  .hm-allacts-list{max-height:340px;overflow-y:auto;padding-right:4px}
+  .hm-allacts[open] summary{border-bottom:1px solid var(--line);margin-bottom:4px}
   .am-gapgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start;margin:6px 0 10px}
   @media (max-width:1000px){.am-gapgrid{grid-template-columns:1fr}}
   .am-hb{display:grid;grid-template-columns:48px 1fr 48px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
@@ -8345,6 +8350,8 @@ function homeOppPanel(o) {
   const kvA = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
   const actLine = r => kvA(`<a href="${esc(ACTION_URL(r.id))}" target="_blank" rel="noopener" title="Open Action in RE">${esc(opDate(r.d))}</a>`,
     esc(r.cat + " · " + r.type) + (r.done ? "" : r.d < today ? ' <span class="hm-od">overdue</span>' : ' <span class="hm-muted">open</span>'));
+  // Last action first; filled in below once the action data is in
+  let top = "";
   let html = `<h4>Proposal</h4>` + hubKv("Name", esc(o.name)) +
     hubKv("Status", o.group === "Identification" ? "Not asked yet" : "Asked, waiting") +
     (o.askDate ? hubKv("Asked", esc(opDate(o.askDate))) : "") + hubKv("Amount", o.ask > 1 ? money(o.ask) : "–") +
@@ -8356,8 +8363,11 @@ function homeOppPanel(o) {
     const tied = AM.rows.filter(r => r.opp && lc(r.opp) === lc(o.name)).sort((a, b) => b.d.localeCompare(a.d));
     html += `<h4>Actions tied to this proposal</h4>` + (tied.length ? tied.slice(0, 12).map(actLine).join("") + (tied.length > 12 ? `<p class="hm-muted">…and ${tied.length - 12} more.</p>` : "")
       : `<p class="hm-muted">${AM.rows.some(r => r.opp) ? "No actions have this proposal in their Opportunity field." : "The action data doesn't include the Opportunity field yet."}</p>`);
-    const hhActs = AM.rows.filter(r => r.done && r.d <= today && (o.constituentSys ? amSid(r) === o.constituentSys : lc(r.name) === lc(hhName))).sort((a, b) => b.d.localeCompare(a.d));
-    html += `<h4>Household's last action</h4>` + (hhActs.length ? actLine(hhActs[0]) : `<p class="hm-muted">None found in the action data.</p>`);
+    // Every action on the household, newest first (future and open ones included); the last completed one goes at the top
+    const allActs = AM.rows.filter(r => o.constituentSys ? amSid(r) === o.constituentSys : lc(r.name) === lc(hhName)).sort((a, b) => b.d.localeCompare(a.d));
+    const last = allActs.find(r => r.done && r.d <= today);
+    top = `<h4>Household's last action</h4>` + (last ? actLine(last) : `<p class="hm-muted">None found in the action data.</p>`);
+    if (allActs.length) html += `<details class="hm-allacts"><summary>All actions on this household (${allActs.length})</summary><div class="hm-allacts-list">${allActs.map(actLine).join("")}</div></details>`;
   } else {
     html += `<h4>Actions</h4><p class="hm-muted">${typeof AM !== "undefined" && AM.err ? "Actions didn't load." : "Loading actions…"}</p>`;
     if (typeof AM !== "undefined" && !AM.loaded && !AM.loading && !AM.err) amLoad();
@@ -8372,6 +8382,7 @@ function homeOppPanel(o) {
   const others = OP.rows.filter(x => x !== o && (x.group === "Open" || x.group === "Identification") &&
     (o.constituentSys ? x.constituentSys === o.constituentSys : (x.householdName || x.name) === hhName));
   if (others.length) html += `<h4>Other open proposals</h4>` + others.map(x => hubKv(x.name, (x.group === "Open" ? "Asked" : "Not asked yet") + (x.ask > 1 ? " · " + money(x.ask) : ""))).join("");
+  html = top + html;
   hubPanel(hhName, [o.fundraisers.join(", ") || o.assigned].filter(Boolean).join("  |  "), html, "Open Constituent in RE", o.constituentSys ? RECORD_URL(o.constituentSys) : "");
 }
 // Home's stage line for one fundraiser (or everyone): same build as the Pipeline Report's Stage line
