@@ -4023,15 +4023,22 @@ function prLevels() {
   ];
 }
 // Rating definitions, shared by the Strategic Plan tab and the Pipeline Report. Edit them here only.
-const PIPE_DEFS = [   // in stage order: Qualified Inactive → Qualified Active → Speculative → Projected
-  { t: "Qualified Inactive", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
-    "However, this is for donors who are not yet responding to us.", "It’s either this, or Qualified Active. A donor should never have both."] },
-  { t: "Qualified Active", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
-    "This rating is for those who are responding to us.", "It’s either this, or Qualified Inactive. A donor should never have both."] },
-  { t: "Speculative", d: ["This is additional money that might come in this year, but you’re not comfortable projecting."] },
-  { t: "Projected", d: ["You are 80% confident this gift is coming in, this year."] }
-];
-const pipeDefsHtml = () => `<dl class="pipe-defs">${PIPE_DEFS.map(x => `<div><dt>${esc(x.t)}</dt>${x.d.map(l => `<dd>${esc(l)}</dd>`).join("")}</div>`).join("")}</dl>`;
+// Qualified (Dec 2026 rule): each household has one Qualified amount, from its newest Qualified rating in this order:
+// Qualified – Donor Indication, then Qualified – Research (iWave ÷ 5), then Qualified – Old (the earlier QA/QIA ratings).
+// It shows as Qualified Active if the household gave in the Projections year or the two before it, otherwise Qualified Inactive.
+function pipeDefs() {
+  const y = +String((typeof KEYS !== "undefined" && KEYS.curYear) || "").replace(/\D/g, "") || new Date().getFullYear();
+  const yrs = `${y - 2}, ${y - 1} or ${y}`, src = "It comes from the household’s Qualified rating: a donor’s own indication first, then our research (iWave ÷ 5), then any older Qualified rating.";
+  return [   // in stage order: Qualified Inactive → Qualified Active → Speculative → Projected
+    { t: "Qualified Inactive", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
+      `For households with no gift in ${yrs}.`, src, "A household is either this or Qualified Active, never both."] },
+    { t: "Qualified Active", d: ["This is what we think the donor could give, someday, if properly engaged and motivated.",
+      `For households that gave in ${yrs}.`, src, "A household is either this or Qualified Inactive, never both."] },
+    { t: "Speculative", d: ["This is additional money that might come in this year, but you’re not comfortable projecting."] },
+    { t: "Projected", d: ["You are 80% confident this gift is coming in, this year."] }
+  ];
+}
+const pipeDefsHtml = () => `<dl class="pipe-defs">${pipeDefs().map(x => `<div><dt>${esc(x.t)}</dt>${x.d.map(l => `<dd>${esc(l)}</dd>`).join("")}</div>`).join("")}</dl>`;
 
 // Donor type, from the giving years the Hub has (this year Y and the two before it, Y-1 and Y-2).
 // Every household falls in exactly one; the Gifts Under $1k line belongs to none (shown only under "All").
