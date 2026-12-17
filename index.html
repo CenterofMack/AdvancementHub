@@ -1430,6 +1430,7 @@
       <div class="actions">
         <span class="fallback" id="md-fb"></span>
         <button class="btn" id="md-xlsx" disabled>Download Excel</button>
+        <button class="btn primary" id="md-pdf" disabled>Download PDF</button>
       </div>
     </div>
     <div id="md-msg"></div>
@@ -6761,7 +6762,7 @@ function mdBarsSvg(bars, kinds, vertical, sel) {
 function mdRender() {
   const panel = $("panel-Media"); if (!panel || panel.hidden) return;
   const msg = $("md-msg"), body = $("md-body");
-  $("md-xlsx").disabled = !AM.loaded;
+  $("md-xlsx").disabled = $("md-pdf").disabled = !AM.loaded;
   if (!AM.loaded) {
     body.hidden = true;
     if (AM.loading || !AM.err) { msg.innerHTML = '<div class="loading">Loading media and speaking engagements…</div>'; return; }
@@ -6906,6 +6907,107 @@ function mdXlsx() {
   return wb;
 }
 wire("md-xlsx", mdXlsx, () => `Media and Interviews - ${fileDate()}.xlsx`, "md-fb", "xlsx");
+// PDF download (letter, landscape): page 1 has the total boxes and both charts, drawn like the page;
+// the pages after it list every engagement this year. Same data as the Excel file (the whole year, not the filters).
+function mdPdf() {
+  if (!AM.loaded || !MD.exp) throw new Error("Media data not loaded yet");
+  const { cur, today, kinds, months, staff, all } = MD.exp;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "letter", compress: true });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 36;
+  const rgb = h => { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const NAVY = [11, 37, 64], MUTED = [107, 118, 132], GRID = [228, 232, 238], TXT = [31, 43, 56];
+  const T = (str, x, y, o) => doc.text(pdfText(str), x, y, o);
+  // Title
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...NAVY);
+  T("Media / Interviews", M, M + 8);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...MUTED);
+  T(`Media interviews and speaking engagements logged as RE actions  |  ${cur} through ${fmtDate(today)}`, M, M + 24);
+  // Total boxes
+  const boxes = kinds.map(([k, l, c]) => [l, mdCredits(all.filter(r => r.kind === k)), rgb(c)]).concat([["Media and speaking combined", mdCredits(all), NAVY]]);
+  const bGap = 12, bW = (W - 2 * M - bGap * (boxes.length - 1)) / boxes.length, bH = 54, bY = M + 40;
+  boxes.forEach(([l, n, c], i) => {
+    const x = M + i * (bW + bGap);
+    doc.setDrawColor(...GRID); doc.setLineWidth(0.8); doc.roundedRect(x, bY, bW, bH, 5, 5, "S");
+    doc.setFillColor(...c); doc.rect(x + 0.5, bY + 0.5, bW - 1, 3.5, "F");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...MUTED); T(l, x + 10, bY + 18);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...NAVY); T(n.toLocaleString(), x + 10, bY + 40);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTED); T(`grand total, ${cur} so far`, x + 10, bY + 49);
+  });
+  // Two chart cards side by side
+  const cY = bY + bH + 16, cH = H - cY - 46, cGap = 16, lW = (W - 2 * M - cGap) * 0.56, rW = W - 2 * M - cGap - lW;
+  const card = (x, w, title) => {
+    doc.setDrawColor(...GRID); doc.setLineWidth(0.8); doc.roundedRect(x, cY, w, cH, 6, 6, "S");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11.5); doc.setTextColor(...NAVY); T(title, x + 12, cY + 20);
+    // Legend
+    let lx = x + 12; doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    kinds.forEach(([, l, c]) => { doc.setFillColor(...rgb(c)); doc.roundedRect(lx, cY + 28, 7, 7, 1, 1, "F"); T(l, lx + 10, cY + 34.5); lx += 18 + doc.getTextWidth(pdfText(l)); });
+  };
+  const nice = bars => { const m = Math.max(1, ...bars.map(b => b.total)); return Math.ceil(m / 5) * 5 || 5; };
+  // By month: stacked columns
+  card(M, lW, `${cur} by month`);
+  {
+    // Gridlines at whole, round steps (1, 2, 5, 10, 20, 25, 50…), four steps to the top
+    const raw = Math.max(1, ...months.map(b => b.total)) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = Math.max(1, [1, 2, 2.5, 5, 10].map(f => f * mag).find(v => v >= raw && Number.isInteger(v)) || 10 * mag);
+    const top = cY + 50, bot = cY + cH - 22, L = M + 30, R = M + lW - 10, mx = step * 4, y = v => bot - (bot - top) * v / mx;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+    [0, 1, 2, 3, 4].forEach(f => { const v = step * f, yy = y(v); doc.setDrawColor(...GRID); doc.setLineWidth(0.6); doc.line(L, yy, R, yy); doc.setTextColor(...MUTED); T(String(v), L - 5, yy + 2.5, { align: "right" }); });
+    const cw = (R - L) / Math.max(1, months.length), bw = Math.min(28, cw * 0.62);
+    months.forEach((b, i) => {
+      const x = L + i * cw + (cw - bw) / 2; let acc = 0;
+      b.parts.forEach((n, k) => { if (!n) return; const y1 = y(acc + n), h = y(acc) - y1; acc += n; doc.setFillColor(...rgb(kinds[k][2])); doc.rect(x, y1, bw, Math.max(0, h - 0.4), "F"); });
+      doc.setFontSize(7.5);
+      if (b.total) { doc.setFont("helvetica", "bold"); doc.setTextColor(...NAVY); T(String(b.total), x + bw / 2, y(b.total) - 3, { align: "center" }); }
+      doc.setFont("helvetica", "normal"); doc.setTextColor(68, 80, 94); T(b.label, x + bw / 2, bot + 11, { align: "center" });
+    });
+  }
+  // By staff: stacked bars, most first; rows shrink to fit the card
+  card(M + lW + cGap, rW, `${cur} by staff`);
+  {
+    const x0 = M + lW + cGap, top = cY + 46, bot = cY + cH - 10, n = Math.max(1, staff.length);
+    const rowH = Math.min(22, (bot - top) / n), fs = Math.max(5.5, Math.min(8.5, rowH * 0.55));
+    doc.setFontSize(fs); doc.setFont("helvetica", "normal");
+    const nameW = Math.min(rW * 0.38, Math.max(40, ...staff.map(b => doc.getTextWidth(pdfText(b.label)))) + 6);
+    const L = x0 + 10 + nameW, R = x0 + rW - 26, mx = nice(staff), xv = v => L + (R - L) * v / mx;
+    if (!staff.length) { doc.setTextColor(...MUTED); T("Nothing logged yet this year.", x0 + 12, top + 14); }
+    staff.forEach((b, i) => {
+      const yy = top + i * rowH, bh = Math.max(2, rowH * 0.6), by = yy + (rowH - bh) / 2; let acc = 0;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(fs); doc.setTextColor(...TXT);
+      T(doc.splitTextToSize(pdfText(b.label), nameW - 4)[0], L - 6, yy + rowH / 2 + fs * 0.35, { align: "right" });
+      b.parts.forEach((v, k) => { if (!v) return; const x1 = xv(acc); acc += v; doc.setFillColor(...rgb(kinds[k][2])); doc.rect(x1, by, Math.max(0, xv(acc) - x1 - 0.4), bh, "F"); });
+      doc.setFont("helvetica", "bold"); doc.setTextColor(...NAVY); T(String(b.total), xv(b.total) + 4, yy + rowH / 2 + fs * 0.35);
+    });
+  }
+  doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+  T("An engagement with two staff counts once for each of them, in the totals and both charts. Every engagement is listed on the pages that follow.", M, cY + cH + 12);
+  // Engagements table
+  doc.addPage();
+  doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...NAVY);
+  T(`Engagements in ${cur} (${all.length.toLocaleString()})`, M, M);
+  const rows = all.slice().sort((a, b) => b.d.localeCompare(a.d));
+  doc.autoTable({
+    startY: M + 12, theme: "plain", showHead: "everyPage",
+    margin: { top: M, left: M, right: M, bottom: 36 },
+    head: [["Date", "Kind", "Staff", "Organization", "Medium", "Market area", "Reporter", "Title", "Topic"]],
+    body: rows.map(r => [fmtDate(r.d), r.kind === "Speaking" ? "Speaking" : mdKindName(r.kind), r.staff.join(", "), r.org, r.medium, r.market, r.reporter, r.title, r.topic].map(pdfText)),
+    styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 3, bottom: 3, left: 4, right: 4 }, textColor: TXT, overflow: "linebreak", valign: "top", lineWidth: 0.4, lineColor: [190, 198, 210] },
+    headStyles: { fillColor: [33, 58, 99], textColor: 255, fontStyle: "bold", lineWidth: 0.4, lineColor: [120, 138, 165] },
+    alternateRowStyles: { fillColor: [247, 249, 252] },
+    columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 52 }, 2: { cellWidth: 80 }, 3: { cellWidth: 100 }, 4: { cellWidth: 52 }, 5: { cellWidth: 58 }, 6: { cellWidth: 70 } },
+    didParseCell: d => { if (d.section === "body" && d.column.index === 1) { const k = rows[d.row.index].kind; d.cell.styles.textColor = k === "Media" ? [0, 87, 107] : k === "Speaking" ? [138, 90, 0] : MUTED; d.cell.styles.fontStyle = "bold"; } }
+  });
+  // Footer on every page
+  const total = doc.internal.getNumberOfPages();
+  for (let pg = 1; pg <= total; pg++) {
+    doc.setPage(pg); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(94, 104, 120);
+    T(`Printed: ${fmtDate(amNowIso())}  |  Data: RE actions, ${cur} through ${fmtDate(today)}`, M, H - 16);
+    T(CONF, W / 2, H - 16, { align: "center" });
+    T(`Page ${pg} of ${total}`, W - M, H - 16, { align: "right" });
+  }
+  return doc;
+}
+wire("md-pdf", mdPdf, () => `Media and Interviews - ${fileDate()}.pdf`, "md-fb", "pdf");
 
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
