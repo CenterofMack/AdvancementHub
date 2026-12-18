@@ -1081,6 +1081,12 @@
   table.hm-plan th,table.hm-plan td{white-space:normal;vertical-align:top}
   table.hm-plan th:nth-child(1){width:20%} table.hm-plan th:nth-child(2){width:38%} table.hm-plan th:nth-child(3){width:30%} table.hm-plan th:nth-child(4){width:12%}
   .ah-submit:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .ah-sent{background:#E8F5EC;border:1px solid #B5DCC0;border-left:4px solid #2E8B57;color:#1D4D2E;border-radius:8px;padding:11px 14px;margin-top:14px;font-size:14px}
+  .ah-fail{background:#FDECEC;border:1px solid #F1C2C2;border-left:4px solid #C0392B;color:#7A1F1F;border-radius:8px;padding:11px 14px;margin-top:14px;font-size:14px}
+  .ah-fail .ah-hint{display:block;margin:4px 0 0}
+  .ah-sentcopy{margin-top:10px}.ah-sentcopy summary{cursor:pointer;font-size:13px;color:#004B5D;font-weight:600;margin-bottom:6px}
+  .ah-draftbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#EAF3F6;border:1px solid #B9D3DC;border-left:4px solid #006C85;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px;color:#123}
+  .ah-draftbar span{flex:1 1 260px}
   @media (max-width:900px){ .hm-grid{grid-template-columns:1fr} }
   .hm-btn2{display:block;width:100%;margin:0 0 8px;text-align:left}
   .hm-worth .prl-col{cursor:default}
@@ -1602,12 +1608,12 @@
   <!-- Pop-ups opened from Home: the Action Hub (keeps id panel-ActionHub so its styles apply) and Update Philanthropic Interests -->
   <div class="hm-scrim" id="hm-scrim" hidden></div>
   <div class="hm-modal" id="ah-modal" role="dialog" aria-modal="true" aria-labelledby="ah-modal-t" hidden>
-    <div class="hm-modalhead"><div><h2 id="ah-modal-t">Submit an action</h2><div class="asof">Log an action and send requests to Reporting. <b>Preview mode:</b> Submit shows the email that would be sent; nothing is sent yet.</div></div>
+    <div class="hm-modalhead"><div><h2 id="ah-modal-t">Submit an action</h2><div class="asof">Log an action and send requests to Reporting. You get a copy of the email. Your answers are saved as a draft as you type.</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="panel-ActionHub"><div id="ah-root" class="ah-wrap"></div></div>
   </div>
   <div class="hm-modal hm-modal-sm" id="rq-modal" role="dialog" aria-modal="true" aria-labelledby="rq-modal-t" hidden>
-    <div class="hm-modalhead"><div><h2 id="rq-modal-t">Request</h2><div class="asof">Preview · nothing is sent yet</div></div>
+    <div class="hm-modalhead"><div><h2 id="rq-modal-t">Request</h2><div class="asof" id="rq-modal-sub">Preview · nothing is sent yet</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="rq-body"></div>
   </div>
@@ -7764,13 +7770,14 @@ if (window.BBSkyAddinClient && window.parent !== window) {
 <script>
 /* ===== Action Hub =====
    Opened from Home's "Submit an action" button, for anyone with Projections access.
-   PREVIEW: Submit builds the email that would go out and shows it; nothing is sent.
-   Later: Submit posts the same object (ahCollect) to a "Hub – Submit Action" flow that checks the
-   sign-in and access, then emails Reporting (plus Chris for pledges/proposals, plus the
-   gift inbox for incoming gifts), with attachments.
+   LIVE: Submit sends the email through the "Hub – Submit Action" flow (hubSend below). The flow checks the
+   sign-in and Projections access, reads who gets what from /Permissions/Hub Action Routing.xlsx
+   (Reporting for every action, plus the rows for the requests ticked), sends it from smith@ with a copy
+   to the sender, and logs it in /Permissions/Hub Action Log.xlsx. Request Invoice and Update Projections
+   (Quick Hub Actions) use the same flow but skip Reporting.
    Every action sent is treated as completed. */
 const AH_ROUTES = {          // fill in the real addresses when the flow is built
-  reporting: "Reporting inbox",
+  reporting: "Reporting@mackinac.org",
   chris: "Chris Smith",
   gifts: "Incoming gifts inbox"
 };
@@ -7810,7 +7817,115 @@ const AH_GROUPS = [
   { q: "Do you need an invoice? Is there an incoming gift?", keys: ["invoice", "gift"] },
   { q: "Is there information to update?", keys: ["contact", "projections"] }
 ];
-const AH = { mode: "search", pick: null, req: [], files: [], preview: "", frs: new Set(), fundraisers: [], ints: {}, dlAuto: true };
+const AH = { mode: "search", pick: null, req: [], files: [], preview: "", frs: new Set(), fundraisers: [], ints: {}, dlAuto: true, ref: null, sent: false };
+
+/* ----- Sending (shared by Submit an action, Request Invoice and Update Projections) ----- */
+const SUBMIT_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/00/workflows/ac69e29a44f143c2a9c7a66c518dba8d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=VGmuOBTg1od-jLTtzxvp75szzN0pPcQSonfDRcLyYzM";
+const HUB_FILE_MAX = 20 * 1024 * 1024;   // attachments: all files together
+// A reference number for each submission, shown in the email subject and the log. A retry reuses it, so the
+// flow can tell a resend from a new submission and never sends the same one twice.
+const hubNewRef = () => { const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `A-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; };
+// The plain email text as simple HTML: section headings (lines in capitals) in bold, links clickable
+function hubTextHtml(text) {
+  return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.45">` + String(text).split("\n").map(l => {
+    const e = esc(l).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+    return /^[A-Z0-9 /&()\u2013-]{3,}$/.test(l.trim()) && /[A-Z]/.test(l) ? `<b style="color:#004B5D">${e}</b>` : e;
+  }).join("<br>") + `</div>`;
+}
+const hubFileB64 = f => new Promise((ok, no) => { const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("Couldn't read " + f.name)); r.readAsDataURL(f); });
+// Sends one submission. Resolves with the flow's answer ({ ok, ref, duplicate }).
+// Rejects with an Error whose kind is "access", "demo", "unsure" (no answer came back) or "failed".
+async function hubSend(p) {
+  const fail = kind => { const e = new Error(kind); e.kind = kind; return e; };
+  if (typeof client === "undefined" || !client) throw fail("failed");
+  const attachments = await Promise.all((p.files || []).map(async f => ({ Name: f.name, ContentBytes: await hubFileB64(f) })));
+  const token = await client.getUserIdentityToken();
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 120000) : null;
+  let res;
+  try {
+    res = await fetch(SUBMIT_URL, { method: "POST", signal: ctl ? ctl.signal : undefined, body: JSON.stringify({
+      token, ref: p.ref, kind: p.kind, requests: p.requests, constituentName: p.constituentName || "", constituentId: p.constituentId || "",
+      subject: p.subject, bodyHtml: hubTextHtml(p.text), attachments }) });
+  } catch (x) { throw fail("unsure"); }
+  finally { if (timer) clearTimeout(timer); }
+  let d = null; try { d = await res.json(); } catch (x) { /* no JSON */ }
+  if (res.ok && d && d.ok) return d;
+  if (res.status === 403) throw fail("access");
+  if (res.status === 404 && d && /demo view/i.test(String(d.error || ""))) throw fail("demo");
+  throw fail("failed");
+}
+const hubSendMsg = e => ({
+  access: "You don't have access to send from the Hub. Ask Chris to check your Hub access.",
+  demo: "Sending is turned off in demo view. Nothing was sent.",
+  unsure: "The connection dropped before we heard back, so it may or may not have gone. Click Try again: it uses the same reference number, so it won't be sent twice.",
+  failed: "It didn't send. Everything you entered is still here. Click Try again."
+})[e && e.kind] || "It didn't send. Everything you entered is still here. Click Try again.";
+
+/* ----- Draft: Submit an action saves itself in this browser as you type (not attachments: browsers can't keep files).
+   Opening Submit an action again offers to restore it. Sending or Clear form removes it. ----- */
+const AH_DRAFT_KEY = "hub.actionDraft.v1";
+function ahDraftClear() { try { localStorage.removeItem(AH_DRAFT_KEY); } catch (x) { /* storage off */ } }
+function ahDraftGet() { try { return JSON.parse(localStorage.getItem(AH_DRAFT_KEY) || "null"); } catch (x) { return null; } }
+function ahDraftSave() {
+  const root = $("ah-root"); if (!root || AH.sent || AH.restoring || !$("ah-q")) return;
+  const f = {}; let any = !!AH.pick || AH.req.length > 0 || AH.frs.size > 0;
+  root.querySelectorAll("input[id], select[id], textarea[id]").forEach(el => {
+    if (el.type === "file") return;
+    if (el.type === "checkbox" || el.type === "radio") { f[el.id] = el.checked; if (el.checked) any = true; return; }
+    f[el.id] = el.value;
+    if (el.value && !["ah-date", "ah-proposal-deadline", "ah-proposal-status", "ah-closes-sel", "ah-t-opp-sel"].includes(el.id)) any = true;
+  });
+  root.querySelectorAll("#ah-proposal-qual input").forEach((el, i) => { f["qual" + i] = el.checked; });
+  const pick = AH.pick ? { name: AH.pick.name, id: AH.pick.id, sid: AH.pick.sid, fr: AH.pick.fr } : null;
+  try {
+    if (any) localStorage.setItem(AH_DRAFT_KEY, JSON.stringify({ at: Date.now(), mode: AH.mode, pick, req: AH.req, frs: [...AH.frs], dlAuto: AH.dlAuto,
+      ref: AH.ref || "", files: (AH.files || []).map(x => x.name), f }));
+    else ahDraftClear();
+  } catch (x) { /* storage full or off: carry on without a draft */ }
+}
+function ahDraftSoon() { clearTimeout(AH.saveT); AH.saveT = setTimeout(ahDraftSave, 500); }
+function ahDraftRestore(dr) {
+  AH.restoring = true;
+  AH.mode = dr.mode === "manual" ? "manual" : "search"; AH.req = Array.isArray(dr.req) ? dr.req : []; AH.dlAuto = dr.dlAuto !== false;
+  AH.ref = dr.ref || null; AH.sent = false; AH.files = [];
+  if (dr.pick) { const rows = typeof ROWS !== "undefined" ? ROWS : [];
+    const row = rows.find(r => dr.pick.sid && String(r["System Record ID"] || "").trim() === dr.pick.sid) || null;
+    AH.pick = Object.assign({}, dr.pick, { row }); } else AH.pick = null;
+  ahDraw();
+  AH.frs = new Set(dr.frs || []); ahFrRender();
+  const f = dr.f || {}, root = $("ah-root");
+  Object.keys(f).forEach(id => { const el = document.getElementById(id); if (!el || !root.contains(el) || el.type === "file") return;
+    if (el.type === "checkbox" || el.type === "radio") el.checked = !!f[id]; else el.value = f[id]; });
+  document.querySelectorAll("#ah-proposal-qual input").forEach((el, i) => { el.checked = !!f["qual" + i]; });
+  // Open whatever the restored answers open
+  document.querySelectorAll("[data-ah-reveal]").forEach(cb => { $(cb.dataset.ahReveal).hidden = !cb.checked; });
+  $("ah-loc-wrap").hidden = $("ah-cat").value !== "Meeting";
+  $("ah-bluf").oninput();
+  $("ah-proposal-gw-wrap").hidden = !$("ah-proposal-reason").value || $("ah-proposal-reason").value === "Standard Ask";
+  if (!AH.dlAuto) $("ah-proposal-dl-note").textContent = "Changed by hand.";
+  ahPjRender();
+  if (f["ah-closes-sel"] && [...$("ah-closes-sel").options].some(o => o.value === f["ah-closes-sel"])) $("ah-closes-sel").value = f["ah-closes-sel"];
+  if (f["ah-t-opp-sel"] && [...$("ah-t-opp-sel").options].some(o => o.value === f["ah-t-opp-sel"])) $("ah-t-opp-sel").value = f["ah-t-opp-sel"];
+  ahOpenActRender(); ahOppRender();
+  if (dr.files && dr.files.length) $("ah-files-list").textContent = `Attach again: ${dr.files.join(", ")} (drafts can't keep files).`;
+  AH.restoring = false;
+}
+// When Submit an action opens on an empty form and there's a saved draft, offer it at the top
+function ahDraftOffer() {
+  const dr = ahDraftGet(), root = $("ah-root"); if (!dr || !root || $("ah-draftbar")) return;
+  if (AH.pick || AH.req.length || ($("ah-bluf") && $("ah-bluf").value) || ($("ah-notes") && $("ah-notes").value)) return;
+  const when = new Date(dr.at || Date.now()), who = dr.pick ? dr.pick.name : (dr.f && (dr.f["ah-m-name"] || dr.f["ah-m-id"])) || "";
+  const bar = document.createElement("div"); bar.className = "ah-draftbar"; bar.id = "ah-draftbar";
+  bar.innerHTML = `<span><b>You have an unsent action</b>${who ? " for " + esc(who) : ""}, saved ${esc(when.toLocaleDateString())} at ${esc(when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}.</span>
+    <button type="button" class="ah-ghost" id="ah-draft-yes">Restore it</button><button type="button" class="ah-ghost" id="ah-draft-no">Discard</button>`;
+  root.prepend(bar);
+  $("ah-draft-yes").onclick = () => ahDraftRestore(dr);
+  $("ah-draft-no").onclick = () => { ahDraftClear(); bar.remove(); };
+}
+window.addEventListener("pagehide", () => { if (typeof ahDraftSave === "function") ahDraftSave(); });
 
 const ahOpt = (v, cur) => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`;
 const ahF = (id, label, input) => `<div><label class="ah-l" for="${id}">${label}</label>${input}</div>`;
@@ -7952,7 +8067,7 @@ function ahDraw() {
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
         <button type="button" class="ah-ghost" id="ah-clear">Clear form</button>
-        <span class="ah-hint" style="margin:0">Preview only: nothing is sent yet.</span>
+        <span class="ah-hint" style="margin:0">Goes to Reporting (plus anyone the requests above need), with a copy to you.</span>
       </div>
       <div class="ah-err" id="ah-err"></div>
       <div id="ah-out"></div>
@@ -7966,7 +8081,7 @@ function ahFrRender() {
   const btn = $("ah-fr-btn"), list = $("ah-fr-list"); if (!btn) return;
   btn.innerHTML = AH.frs.size ? [...AH.frs].map(f => `<span class="tag">${esc(f)}</span>`).join("") : `<span class="ph">Choose one or more…</span>`;
   list.innerHTML = AH.fundraisers.map(f => `<button type="button" role="option" aria-checked="${AH.frs.has(f)}" data-fr="${esc(f)}"><span class="ck">${AH.frs.has(f) ? "✓" : ""}</span>${esc(f)}</button>`).join("");
-  list.querySelectorAll("[data-fr]").forEach(b => b.onclick = e => { e.stopPropagation(); const f = b.dataset.fr; AH.frs.has(f) ? AH.frs.delete(f) : AH.frs.add(f); ahFrRender(); });
+  list.querySelectorAll("[data-fr]").forEach(b => b.onclick = e => { e.stopPropagation(); const f = b.dataset.fr; AH.frs.has(f) ? AH.frs.delete(f) : AH.frs.add(f); ahFrRender(); ahDraftSoon(); });
 }
 
 // Philanthropic interest thumbs: click one to set it, click it again to clear
@@ -8088,7 +8203,7 @@ function ahWire() {
     $("ah-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.name)}</b><div class="ah-hint" style="margin:0">ID ${esc(p.id || "—")}${p.fr ? " · " + esc(p.fr) : ""}</div></div>
       ${p.sid ? `<a href="${esc(RECORD_URL(p.sid))}" target="_blank" rel="noopener">Open in RE</a>` : ""}<button type="button" class="ah-ghost" style="margin-left:auto;padding:4px 10px" id="ah-unpick">Change</button></div>` : "";
     const u = $("ah-unpick"); if (u) u.onclick = () => { AH.pick = null; showPick(); q.value = ""; q.focus(); };
-    ahPjRender();
+    ahPjRender(); ahDraftSoon();
   };
   // Fundraiser(s) is left for the person to fill in; picking a constituent doesn't add anyone
   const choose = r => { AH.pick = r; res.hidden = true; q.value = ""; showPick(); };
@@ -8173,7 +8288,9 @@ function ahWire() {
   bluf.oninput = () => { n.textContent = `${bluf.value.length} / ${AH_SUMMARY_MAX}`; n.className = "ah-count" + (bluf.value.length >= AH_SUMMARY_MAX ? " over" : ""); };
   $("ah-files").onchange = e => { AH.files = [...e.target.files]; $("ah-files-list").textContent = AH.files.length ? AH.files.map(f => `${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)`).join(" · ") : ""; };
   $("ah-go").onclick = ahSubmit;
-  $("ah-clear").onclick = () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; ahDraw(); };
+  $("ah-clear").onclick = () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraftClear(); ahDraw(); };
+  // Draft: save a moment after any typing or change
+  const root = $("ah-root"); root.oninput = root.onchange = e => { if (e && e.target && e.target.type === "file") return; ahDraftSoon(); };
 }
 
 // Gather the form into one object (this is what the flow will receive later)
@@ -8258,17 +8375,32 @@ function ahSubmit() {
 
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
-  AH.preview = `To: ${to.join("; ")}\nSubject: ${subject}\n\n${body}`;
-
-  $("ah-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When the Action Hub goes live, this email goes to: <b>${esc(to.join(", "))}</b>.</div>
-    <div class="ah-email">${esc(AH.preview)}</div>
-    <div style="margin-top:8px"><button type="button" class="ah-ghost" id="ah-copy">Copy email text</button> <span class="sub" id="ah-copied"></span></div>`;
-  $("ah-copy").onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(AH.preview) : Promise.reject()).then(() => $("ah-copied").textContent = "Copied ✓", () => $("ah-copied").textContent = "Couldn't copy here; select the text instead."); };
+  AH.preview = body;
+  // Attachments: 20 MB for all files together
+  const files = AH.files || [], size = files.reduce((t, f) => t + f.size, 0);
+  if (size > HUB_FILE_MAX) { $("ah-err").textContent = `The attachments come to ${(size / 1048576).toFixed(1)} MB. The limit is 20 MB for all files together.`; return; }
+  if (AH.sent) return;
+  if (!AH.ref) { AH.ref = hubNewRef(); ahDraftSave(); }
+  const go = $("ah-go"); go.disabled = true; go.textContent = "Sending…";
+  $("ah-out").innerHTML = files.length ? `<p class="ah-hint">Sending, with ${files.length} attachment${files.length === 1 ? "" : "s"}…</p>` : "";
+  hubSend({ kind: "action", requests: d.requests, ref: AH.ref, constituentName: c.name || "", constituentId: c.id || "",
+    subject: `${subject} · Ref ${AH.ref}`, text: body, files })
+    .then(r => {
+      AH.sent = true; ahDraftClear();
+      go.textContent = "Sent ✓";
+      $("ah-out").innerHTML = `<div class="ah-sent"><b>Sent.</b> Reference <b>${esc(AH.ref)}</b>${r.duplicate ? " (it had already gone through, so it wasn't sent twice)" : ""}. A copy is in your inbox.
+          <div style="margin-top:8px"><button type="button" class="ah-ghost" id="ah-new">Start a new action</button></div></div>
+        <details class="ah-sentcopy"><summary>What was sent</summary><div class="ah-email">${esc(body)}</div></details>`;
+      $("ah-new").onclick = () => $("ah-clear").click();
+    }, e => {
+      go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Submit action" : "Try again";
+      $("ah-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(AH.ref)}</span></div>`;
+    });
 }
 
 // Build the form the first time the tab is opened
 // The Action Hub now opens as a pop-up from Home (ahOpen), not as a tab
-document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; const r = $("ah-root"); if (r) r.innerHTML = ""; });
+document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; const r = $("ah-root"); if (r) r.innerHTML = ""; });
 </script>
 <script>
 /* ===== Home =====
@@ -8331,13 +8463,14 @@ function homeRender() {
         ${homeSnapshot(HM.fr)}
       </div>
       <div class="card hm-quick">
-        <h2>Quick Hub Actions <span class="hm-nyf">Not Yet Functional</span></h2>
+        <h2>Quick Hub Actions</h2>
         ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
         <button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>
+        ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" data-rq="projections">Update Projections</button>' : ""}
         <button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>
         <button type="button" class="hm-btn hm-btn2" id="hm-pi">Update Philanthropic Interests</button>
-        <p class="hm-muted">Previews: these show what each request will send. Nothing is sent or saved yet.</p>
+        <p class="hm-muted">Submit an action, Request Invoice and Update Projections send for real, with a copy to you. Request Location List, Request Donor Profile and Update Philanthropic Interests are still previews: nothing is sent or saved.</p>
       </div>
     </div>
     <div class="card hm-worth">
@@ -8584,7 +8717,7 @@ function hmModalClose() {
   $("hm-scrim").hidden = true; document.body.classList.remove("hm-noscroll");
   if (hmLastFocus && hmLastFocus.focus) hmLastFocus.focus();
 }
-function ahOpen() { if (typeof ahDraw === "function" && !$("ah-q")) ahDraw(); hmModalOpen("ah-modal"); $("panel-ActionHub").scrollTop = 0; }
+function ahOpen() { if (typeof ahDraw === "function" && !$("ah-q")) ahDraw(); hmModalOpen("ah-modal"); $("panel-ActionHub").scrollTop = 0; if (typeof ahDraftOffer === "function") ahDraftOffer(); }
 document.querySelectorAll("[data-hm-close]").forEach(b => b.onclick = hmModalClose);
 $("hm-scrim").onclick = hmModalClose;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hm-scrim").hidden) hmModalClose(); });
@@ -8730,19 +8863,22 @@ const HUB_SOURCES = {
 </script>
 
 <script>
-/* ===== Quick requests from Home (preview) =====
-   Request Invoice, Request Location List, Request Donor Profile. Each shows the email it would send to
-   Reporting; nothing is sent yet. Later they go through the same flow as Submit an action. */
+/* ===== Quick requests from Home =====
+   LIVE (through the "Hub – Submit Action" flow, without Reporting): Request Invoice and Update Projections.
+   PREVIEW (shows the email, nothing is sent): Request Location List, Request Donor Profile. */
 const RQ_TYPES = {
   invoice: { t: "Request Invoice", needsWho: true },
+  projections: { t: "Update Projections", needsWho: true },
   location: { t: "Request Location List", needsWho: false },
   profile: { t: "Request Donor Profile", needsWho: true }
 };
 const RQ_LEVELS = ["L1", "L2", "L3"];   // donor profile depth
-const RQ = { type: "", pick: null };
+const RQ_LIVE = { invoice: true, projections: true };
+const RQ = { type: "", pick: null, ref: null, sent: false };
 function rqOpen(type) {
-  RQ.type = type; RQ.pick = null;
+  RQ.type = type; RQ.pick = null; RQ.ref = null; RQ.sent = false;
   $("rq-modal-t").textContent = RQ_TYPES[type].t;
+  $("rq-modal-sub").textContent = RQ_LIVE[type] ? "Sends by email, with a copy to you" : "Preview · nothing is sent yet";
   rqDraw(); hmModalOpen("rq-modal"); $("rq-body").scrollTop = 0;
 }
 // Constituent search (same look as the Action Hub)
@@ -8753,7 +8889,8 @@ function rqWireSearch() {
   const q = $("rq-q"), res = $("rq-res");
   const show = () => { const p = RQ.pick;
     $("rq-picked").innerHTML = p ? `<div class="ah-pick"><span class="av">${esc(String(p.Name || "?").trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.Name)}</b><div class="ah-hint" style="margin:0">ID ${esc(String(p.ID || "—"))}${p.Solicitor ? " · " + esc(p.Solicitor) : ""}</div></div><button type="button" class="ah-ghost" style="margin-left:auto;padding:4px 10px" id="rq-unpick">Change</button></div>` : "";
-    const u = $("rq-unpick"); if (u) u.onclick = () => { RQ.pick = null; show(); q.focus(); }; };
+    const u = $("rq-unpick"); if (u) u.onclick = () => { RQ.pick = null; show(); q.focus(); };
+    if (RQ.type === "projections") rqPjRender(); };
   q.oninput = () => {
     const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
     const hits = (typeof ROWS !== "undefined" ? ROWS : []).filter(r => String(r.Name || "").toLowerCase().includes(t) || String(r.ID || "").trim().toLowerCase().startsWith(t)).slice(0, 12);
@@ -8770,6 +8907,13 @@ function rqDraw() {
   if (t === "invoice") form = `${rqSearchHtml()}
     <div class="ah-grid2" style="margin-top:12px">${ahF("rq-amt", "Amount", ahMoney("rq-amt"))}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
     ${dir("Additional Directions (who it goes to, what it says, when)")}`;
+  if (t === "projections") form = `${rqSearchHtml()}
+    <div id="rq-pj-ref" style="margin-top:12px"></div>
+    <div class="ah-pj-wrap"><table class="ah-pj"><thead><tr><th></th><th>Now</th><th>Change to</th></tr></thead><tbody>
+    ${AH_PJ.map((x, i) => `<tr${i === 4 ? ' class="gap"' : ""}><th scope="row"><label for="rq-pj-${i}">${esc(x.l)}</label></th><td id="rq-pj-cur-${i}">–</td><td>${ahMoney("rq-pj-" + i)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="ah-hint">Leave “Change to” blank for anything that stays the same. Enter 0 to remove it.</p>
+    ${dir("Why the change / anything else", 2)}`;
   if (t === "location") form = `<div class="rq-tip"><span><b>Did you try looking at this area first?</b> The donor map shows households by state and county, with filters for fundraiser and giving.</span>
       <button type="button" class="ah-ghost" id="rq-map">Look at donors on the map</button></div>
     <div class="ah-grid2">${ahF("rq-area", "Area (city, county, ZIP or region)", ahText("rq-area", "e.g. Grand Rapids, or Kent and Ottawa counties"))}${ahF("rq-state", "State", ahText("rq-state", "e.g. MI"))}</div>
@@ -8780,14 +8924,25 @@ function rqDraw() {
     <div style="margin-top:12px"><span class="ah-l">Profile level</span><div class="rq-levels" role="radiogroup" aria-label="Profile level">${RQ_LEVELS.map(l => `<label class="ah-chip"><input type="radio" name="rq-lvl" value="${l}"> ${l}</label>`).join("")}</div></div>
     <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, visit, event)", ahText("rq-for"))}</div>
     ${dir("Additional Directions")}`;
-  $("rq-body").innerHTML = `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> Send shows the email that would go to Reporting. Nothing is sent yet.</div>
+  const live = !!RQ_LIVE[t];
+  $("rq-body").innerHTML = (live ? "" : `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> Send shows the email that would go to Reporting. Nothing is sent yet.</div>`) + `
     ${form}
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="ah-submit" id="rq-go">Send request</button><span class="ah-hint" style="margin:0">Preview only: nothing is sent yet.</span></div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="ah-submit" id="rq-go">${t === "projections" ? "Send update" : "Send request"}</button><span class="ah-hint" style="margin:0">${live ? "Sends by email to the people set up for this request, with a copy to you." : "Preview only: nothing is sent yet."}</span></div>
     <div class="ah-err" id="rq-err"></div><div id="rq-out"></div>`;
   if ($("rq-q")) rqWireSearch();
+  if (t === "projections") rqPjRender();
   const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Portfolio Management › Projection Pipeline › Donors
     hmModalClose(); PF.view = "ProjPipe"; PF.ppView = "Donors"; selectTab("Portfolios"); pfShowView(); ppShowView(); window.scrollTo(0, 0); };
   $("rq-go").onclick = rqSend;
+}
+// Update Projections: the picked household's numbers now, next to the boxes for the new figures
+function rqPjRender() {
+  const ref = $("rq-pj-ref"); if (!ref) return;
+  const r = RQ.pick, yr = ahPjYear(), m = x => { const n = num(x); return n ? money(n) : "–"; };
+  AH_PJ.forEach((x, i) => { const c = $("rq-pj-cur-" + i); if (c) c.textContent = r ? m(ahPjNow(x, r)) : "–"; });
+  if (!r) { ref.innerHTML = `<div class="ah-pj-none">Pick a household above to see what they've given and what they're projected for. Not on the Projections? Name them in the box at the bottom.</div>`; return; }
+  const tile = (lbl, v) => `<div class="ah-pj-t"><span>${esc(lbl)}</span><b>${v}</b></div>`;
+  ref.innerHTML = `<div class="ah-pj-tiles">${tile(`Given so far${yr ? " in " + yr : ""}`, m(KEYS.curYear && r[KEYS.curYear]))}${tile("Still projected", m(r["Outstanding Projected"]))}${tile("Money in + projected", m(KEYS.total && r[KEYS.total]))}</div>`;
 }
 function rqSend() {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
@@ -8799,14 +8954,31 @@ function rqSend() {
   if (t === "invoice" && !v("rq-dir")) err.push("Add directions for the invoice.");
   if (t === "location" && !v("rq-area") && !v("rq-state")) err.push("Add the area or state.");
   if (t === "profile" && !lvl) err.push("Choose the profile level.");
+  const pjChanges = t === "projections" ? AH_PJ.map((x, i) => ({ label: x.l, now: ahPjNow(x, p), to: v("rq-pj-" + i) })).filter(c => c.to !== "") : [];
+  if (t === "projections" && !pjChanges.length && !v("rq-dir")) err.push("Add at least one change, or say what should change.");
   $("rq-err").textContent = err.join(" ");
   if (err.length) { $("rq-out").innerHTML = ""; return; }
   let body = "";
   if (who) body += `CONSTITUENT\n${line("Name", p.Name)}${line("Constituent ID", String(p.ID || ""))}${line("Fundraiser on record", p.Solicitor)}\n`;
   if (t === "invoice") body += `INVOICE REQUEST\n${line("Amount", money2(v("rq-amt")))}${line("Needed by", v("rq-when"))}${line("Additional Directions", v("rq-dir"))}`;
   if (t === "location") body += `LOCATION LIST REQUEST\n${line("Area", v("rq-area"))}${line("State", v("rq-state"))}${line("Include", [...document.querySelectorAll("#rq-inc input:checked")].map(x => x.value).join(", "))}${line("Minimum giving", money2(v("rq-min")))}${line("Needed by", v("rq-when"))}${line("What it's for / Additional Directions", v("rq-dir"))}`;
+  if (t === "projections") body += `PROJECTIONS UPDATE${ahPjYear() ? " (" + ahPjYear() + ")" : ""}\n${p ? "" : "Not on the Projections now\n"}`
+    + pjChanges.map(c => `${c.label}: ${p ? money(c.now) : "–"} → ${money(num(c.to))}\n`).join("") + line("Why the change / anything else", v("rq-dir"));
   if (t === "profile") body += `DONOR PROFILE REQUEST\n${line("Profile level", lvl)}${line("Needed by", v("rq-when"))}${line("For", v("rq-for"))}${line("Additional Directions", v("rq-dir"))}`;
-  const subject = `${RQ_TYPES[t].t}${who ? ": " + who : t === "location" ? ": " + [v("rq-area"), v("rq-state")].filter(Boolean).join(", ") : ""}${t === "profile" ? " (" + lvl + ")" : ""}`;
+  const subject = `${t === "projections" ? "Projections update" : RQ_TYPES[t].t}${who ? ": " + who : t === "location" ? ": " + [v("rq-area"), v("rq-state")].filter(Boolean).join(", ") : ""}${t === "profile" ? " (" + lvl + ")" : ""}`;
+  if (RQ_LIVE[t]) {
+    if (RQ.sent) return;
+    if (!RQ.ref) RQ.ref = hubNewRef();
+    const go = $("rq-go"); go.disabled = true; go.textContent = "Sending…"; $("rq-out").innerHTML = "";
+    hubSend({ kind: t, requests: [t], ref: RQ.ref, constituentName: p ? String(p.Name || "") : "", constituentId: p ? String(p.ID || "").trim() : "",
+      subject: `${subject} · Ref ${RQ.ref}`, text: body })
+      .then(r => { RQ.sent = true; go.textContent = "Sent ✓";
+        $("rq-out").innerHTML = `<div class="ah-sent"><b>Sent.</b> Reference <b>${esc(RQ.ref)}</b>${r.duplicate ? " (it had already gone through, so it wasn't sent twice)" : ""}. A copy is in your inbox.</div>
+          <details class="ah-sentcopy"><summary>What was sent</summary><div class="ah-email">${esc(body)}</div></details>`; },
+        e => { go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Send request" : "Try again";
+          $("rq-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(RQ.ref)}</span></div>`; });
+    return;
+  }
   const text = `To: ${AH_ROUTES.reporting}\nSubject: ${subject}\n\n${body}`;
   $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to: <b>${esc(AH_ROUTES.reporting)}</b>.</div><div class="ah-email">${esc(text)}</div>`;
 }
