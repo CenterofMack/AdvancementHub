@@ -1091,6 +1091,14 @@
   @media (max-width:900px){ .hm-grid{grid-template-columns:1fr} }
   .hm-btn2{display:block;width:100%;margin:0 0 8px;text-align:left}
   /* Quick Hub Actions: red = not functional yet (still opens a preview) */
+  /* Required fields: a red star on the label, a red outline on anything still missing after Submit */
+  /* "Sent" note after a Quick Hub Action: stays until closed */
+  .hub-toast{position:fixed;right:20px;bottom:20px;z-index:1000;max-width:420px;display:flex;gap:12px;align-items:flex-start;background:#E8F5EC;border:1px solid #B5DCC0;border-left:5px solid #2E8B57;color:#1D4D2E;border-radius:10px;padding:12px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+  .hub-toast b{color:#145A32}
+  .hub-toast button{margin-left:auto;background:none;border:0;font-size:20px;line-height:1;color:#1D4D2E;cursor:pointer;padding:0 2px}
+  .ah-star{color:#B3261E;font-weight:700;margin-left:3px}
+  .ah-reqnote{font-size:12.5px;color:var(--muted)}
+  :is(#panel-ActionHub,#rq-body) .ah-miss{outline:2px solid #B3261E;outline-offset:1px;border-radius:8px}
   .hm-btn.hm-off{background:#B3261E;box-shadow:0 2px 6px rgba(179,38,30,.2)}
   .hm-btn.hm-off:hover{background:#951F19}
   .hm-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:12.5px;color:var(--muted)}
@@ -1615,7 +1623,7 @@
   <!-- Pop-ups opened from Home: the Action Hub (keeps id panel-ActionHub so its styles apply) and Update Philanthropic Interests -->
   <div class="hm-scrim" id="hm-scrim" hidden></div>
   <div class="hm-modal" id="ah-modal" role="dialog" aria-modal="true" aria-labelledby="ah-modal-t" hidden>
-    <div class="hm-modalhead"><div><h2 id="ah-modal-t">Submit an action</h2><div class="asof">Log an action and send requests to Reporting. You get a copy of the email. Your answers are saved as a draft as you type.</div></div>
+    <div class="hm-modalhead"><div><h2 id="ah-modal-t">Submit an action</h2><div class="asof">Log an action and send requests to Reporting. You get a copy of the email. Your answers are saved as a draft as you type. Fields marked <span class="ah-star">*</span> are required.</div></div>
       <button type="button" class="hm-x" data-hm-close aria-label="Close">×</button></div>
     <div class="hm-modalbody" id="panel-ActionHub"><div id="ah-root" class="ah-wrap"></div></div>
   </div>
@@ -7819,8 +7827,9 @@ const AH_PROJECTS = [
 ];
 const AH_PROPOSAL_MONTHS = 3;  // default proposal deadline: this many months after the date of action
 const AH_DIR = "Additional Directions";
+const STAR = '<span class="ah-star" aria-hidden="true">*</span>';   // marks a required field
 const AH_REQ = {   // the tracking items you can add
-  proposal: "Proposal", pg: "Pledge / Incoming gift", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info", projections: "Update Projections"
+  proposal: "Proposal", pg: "Pledge / Incoming gift", pledge: "Pledge", invoice: "Invoice request", gift: "Incoming gift", contact: "Update contact info", projections: "Update Current Year Projections"
 };
 // Tracking Items, in sub-sections: the question, then the items it covers
 const AH_GROUPS = [
@@ -7867,6 +7876,16 @@ async function hubSend(p) {
   if (res.status === 403) throw fail("access");
   if (res.status === 404 && d && /demo view/i.test(String(d.error || ""))) throw fail("demo");
   throw fail("failed");
+}
+// After a send: close the pop-up and leave a green "Sent" note on the page until it's closed
+function hubSentToast(what, ref, dup) {
+  const old = $("hub-toast"); if (old) old.remove();
+  const t = document.createElement("div"); t.className = "hub-toast"; t.id = "hub-toast"; t.setAttribute("role", "status");
+  t.innerHTML = `<div><b>Sent.</b> ${esc(what)} · Reference <b>${esc(ref)}</b>${dup ? " (it had already gone through, so it wasn't sent twice)" : ""}.<br>A copy is in your inbox.</div>
+    <button type="button" aria-label="Close">×</button>`;
+  t.querySelector("button").onclick = () => t.remove();
+  document.body.appendChild(t);
+  if (typeof hmModalClose === "function") hmModalClose();
 }
 const hubSendMsg = e => ({
   access: "You don't have access to send from the Hub. Ask Chris to check your Hub access.",
@@ -7962,7 +7981,7 @@ function ahReqFields(key) {
   if (key === "proposal") return `<div class="ah-grid2">
       ${ahF("ah-proposal-amt", "Ask amount", ahMoney("ah-proposal-amt"))}
       ${ahF("ah-proposal-reason", "Reason", ahSel("ah-proposal-reason", AH_REASONS))}
-      ${ahF("ah-proposal-type", "Type of gift requested", ahSel("ah-proposal-type", AH_GIFT_TYPES))}
+      ${ahF("ah-proposal-type", "Type of gift requested", `<select id="ah-proposal-type">${AH_GIFT_TYPES.filter(t => t !== "Pledge").map(t => ahOpt(t, "Cash")).join("")}</select>`)}
       <div><span class="ah-l">Does this qualify as a: <span class="ah-opt">optional</span></span><div class="ah-chips" id="ah-proposal-qual">${AH_QUALIFIES.map(x => `<label class="ah-chip"><input type="checkbox" value="${esc(x)}"> ${esc(x)}</label>`).join("")}</div></div>
       <div>${ahF("ah-proposal-deadline", "Deadline", `<input type="date" id="ah-proposal-deadline">`)}<div class="ah-hint" id="ah-proposal-dl-note">${AH_PROPOSAL_MONTHS} months after the date of action. Change it if needed.</div></div>
       ${ahF("ah-proposal-status", "Status", ahSel("ah-proposal-status", ["Open", "Declined"], false))}
@@ -7971,10 +7990,9 @@ function ahReqFields(key) {
       <div class="ah-full" id="ah-proposal-gw-wrap" hidden><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="ah-chip"><input type="checkbox" id="ah-proposal-gw"> Needs the grant writer</label>
         <input type="text" id="ah-proposal-gwname" placeholder="Grant writer's name" aria-label="Grant writer's name" style="flex:1 1 220px;max-width:340px" hidden></div></div>
       ${ahDir("proposal")}</div>`;
-  if (key === "pg") return `<div class="ah-full" style="margin-bottom:10px"><span class="ah-l">Which is it?</span><div class="ah-chips" id="ah-pg-kind">
+  if (key === "pg") return `<div class="ah-full" style="margin-bottom:10px"><span class="ah-l">Which is it?${STAR}</span><div class="ah-chips" id="ah-pg-kind">
         <label class="ah-chip"><input type="radio" name="ah-pg-kind" id="ah-pg-k-pledge" value="pledge"> Pledge (paid later)</label>
-        <label class="ah-chip"><input type="radio" name="ah-pg-kind" id="ah-pg-k-gift" value="gift"> Incoming gift</label>
-        <label class="ah-chip"><input type="radio" name="ah-pg-kind" id="ah-pg-k-both" value="both"> Both</label></div></div>
+        <label class="ah-chip"><input type="radio" name="ah-pg-kind" id="ah-pg-k-gift" value="gift"> Incoming gift</label></div></div>
       <div class="ah-grid2">
       ${ahF("ah-pg-amt", "Amount", ahMoney("ah-pg-amt"))}
       ${ahF("ah-pg-type", "Gift type", ahSel("ah-pg-type", AH_GIFT_TYPES))}
@@ -7982,9 +8000,9 @@ function ahReqFields(key) {
       ${ahF("ah-pg-fund", "Fund", ahText("ah-pg-fund"))}
       ${ahF("ah-pg-when", "Expected", `<input type="date" id="ah-pg-when">`)}
       ${ahDir("pg")}</div>`;
-  if (key === "invoice") return `<div class="ah-grid2">${ahF("ah-invoice-amt", "Amount", ahMoney("ah-invoice-amt"))}${ahDir("invoice")}</div>`;
+  if (key === "invoice") return `<div class="ah-grid2">${ahF("ah-invoice-amt", "Amount", ahMoney("ah-invoice-amt"))}</div>`;
   if (key === "contact") return `<div class="ah-grid2">
-      <div class="ah-full">${ahF("ah-contact-addr", "New address", `<textarea id="ah-contact-addr" rows="2"></textarea>`)}</div>
+      <div class="ah-full">${ahF("ah-contact-addr", `New address <span class="ah-reqnote">(at least one of address, email or phone)${STAR}</span>`, `<textarea id="ah-contact-addr" rows="2"></textarea>`)}</div>
       ${ahF("ah-contact-email", "New email", `<input type="text" id="ah-contact-email">`)}
       ${ahF("ah-contact-phone", "New phone", `<input type="text" id="ah-contact-phone">`)}
       ${ahDir("contact")}</div>`;
@@ -8008,7 +8026,7 @@ function ahDraw() {
   const today = ahToday();
   root.innerHTML = `
   <div class="ah-top">
-    <div class="ah-card">${ahHead(1, "Constituent")}
+    <div class="ah-card">${ahHead(1, `Constituent${STAR}`)}
       <div class="ah-body">
         <div class="ah-mode" role="group" aria-label="How to find the constituent"${pj ? "" : " hidden"}>
           <button type="button" data-ah-mode="search" aria-pressed="true">Search Raiser's Edge</button>
@@ -8020,7 +8038,7 @@ function ahDraw() {
           <p class="ah-hint">Not seeing the constituent? They might not be properly assigned in RE. <button type="button" class="ah-link" id="ah-manual-open">Enter them manually</button></p>
         </div>
         <div class="ah-manual" id="ah-mode-manual" hidden>
-          <div class="ah-grid2">${ahF("ah-m-name", "Name", ahText("ah-m-name"))}${ahF("ah-m-id", "Constituent ID (if known)", ahText("ah-m-id"))}</div>
+          <div class="ah-grid2">${ahF("ah-m-name", `Name${STAR}`, ahText("ah-m-name"))}${ahF("ah-m-id", "Constituent ID (if known)", ahText("ah-m-id"))}</div>
           <p class="ah-hint">${pj ? `Entering someone manually replaces anyone picked from the search. <button type="button" class="ah-link" id="ah-search-open">Search RE instead</button>` : `Enter the name and constituent ID as they appear in Raiser's Edge. <button type="button" class="ah-link" id="ah-search-open" hidden></button>`}</p>
         </div>
       </div>
@@ -8044,8 +8062,8 @@ function ahDraw() {
   <div class="ah-card" style="margin-top:16px">${ahHead(3, "Action")}
     <div class="ah-body">
       <div class="ah-grid">
-        ${ahF("ah-cat", "Action category", ahSel("ah-cat", AH_CATEGORIES))}
-        <div id="ah-loc-wrap" hidden>${ahF("ah-loc", "Meeting location", ahSel("ah-loc", AH_LOCATIONS))}</div>
+        ${ahF("ah-cat", `Action category${STAR}`, ahSel("ah-cat", AH_CATEGORIES))}
+        <div id="ah-loc-wrap" hidden>${ahF("ah-loc", `Meeting location${STAR}`, ahSel("ah-loc", AH_LOCATIONS))}</div>
         ${ahF("ah-date", "Date of action", `<input type="date" id="ah-date" value="${today}">`)}
       </div>
       <div class="ah-coming" style="margin-top:12px"><label class="ah-chip"><input type="checkbox" id="ah-closes"> Does this complete an open action?</label>
@@ -8055,7 +8073,7 @@ function ahDraw() {
         ? `<div class="ah-ms" id="ah-fr"><button type="button" class="ah-ms-btn" id="ah-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ah-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div>`
         : `<input type="text" id="ah-fr-text" placeholder="Fundraiser name(s)">`}</div>
       <div style="margin-top:12px">${ahF("ah-who", "Who else we met with (in addition to the constituent and fundraisers)", ahText("ah-who", "Names, separated by commas"))}</div>
-      <div style="margin-top:12px">${ahF("ah-bluf", "BLUF/Summary", `<textarea id="ah-bluf" rows="2" maxlength="${AH_SUMMARY_MAX}" placeholder="Please include a bottom line up front"></textarea>`)}<div class="ah-count" id="ah-bluf-n">0 / ${AH_SUMMARY_MAX}</div></div>
+      <div style="margin-top:12px">${ahF("ah-bluf", `BLUF/Summary${STAR}`, `<textarea id="ah-bluf" rows="2" maxlength="${AH_SUMMARY_MAX}" placeholder="Please include a bottom line up front"></textarea>`)}<div class="ah-count" id="ah-bluf-n">0 / ${AH_SUMMARY_MAX}</div></div>
       <div style="margin-top:4px">${ahF("ah-notes", "Notes", `<textarea id="ah-notes" rows="5" placeholder="What was discussed during the meeting? Were any special projects or concerns raised? How did the meeting go?"></textarea>`)}</div>
       <div style="margin-top:12px">${ahF("ah-next", "Next steps", `<textarea id="ah-next" rows="3"></textarea>`)}</div>
       <div style="margin-top:12px">${ahF("ah-extra", "Additional requests for Reporting", `<textarea id="ah-extra" rows="2" placeholder="Example: mark as no mail"></textarea>`)}</div>
@@ -8083,7 +8101,7 @@ function ahDraw() {
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button type="button" class="ah-submit" id="ah-go">Submit action</button>
         <button type="button" class="ah-ghost" id="ah-clear">Clear form</button>
-        <span class="ah-hint" style="margin:0">Goes to Reporting (plus anyone the requests above need), with a copy to you.</span>
+        <span class="ah-hint" style="margin:0">Goes to Reporting (plus anyone the requests above need), with a copy to you. ${STAR} = required</span>
       </div>
       <div class="ah-err" id="ah-err"></div>
       <div id="ah-out"></div>
@@ -8360,13 +8378,24 @@ function ahSubmit() {
   if (!d.action.category) err.push("Choose an action category.");
   if (d.action.category === "Meeting" && !d.action.location) err.push("Choose the meeting location.");
   if (!d.action.summary) err.push("Add a BLUF/Summary.");
-  if (AH.req.includes("pg") && !d.pgKind) err.push("Under Pledge / Incoming gift, choose Pledge, Incoming gift or Both.");
-  if (d.requests.includes("invoice") && !d.invoice.directions) err.push("Add directions for the invoice request.");
+  if (AH.req.includes("pg") && !d.pgKind) err.push("Under Pledge / Incoming gift, choose Pledge or Incoming gift.");
   if (d.requests.includes("contact") && !d.contact.address && !d.contact.email && !d.contact.phone) err.push("Add the new address, email or phone.");
   if (d.tracking.naturalPartner && !d.tracking.naturalPartner.name) err.push("Add the natural partner / lead's name.");
   if (d.tracking.openProposal && !d.tracking.openProposal.id) err.push("Choose the open proposal (or “Not listed”).");
   if (d.requests.includes("projections") && !d.projections.changes.length && !d.projections.directions) err.push("Add at least one Projections change, or say what should change.");
   $("ah-err").textContent = err.join(" ");
+  // Outline each required field that's still missing; the outline goes once it's filled in
+  document.querySelectorAll("#ah-root .ah-miss").forEach(el => el.classList.remove("ah-miss"));
+  const miss = [
+    [!d.constituent, AH.mode === "manual" ? "ah-m-name" : "ah-q"], [!d.action.category, "ah-cat"],
+    [d.action.category === "Meeting" && !d.action.location, "ah-loc"], [!d.action.summary, "ah-bluf"],
+    [AH.req.includes("pg") && !d.pgKind, "ah-pg-kind"],
+    [d.requests.includes("contact") && !d.contact.address && !d.contact.email && !d.contact.phone, "ah-contact-addr"],
+    [!!(d.tracking.naturalPartner && !d.tracking.naturalPartner.name), "ah-t-np-name"],
+    [!!(d.tracking.openProposal && !d.tracking.openProposal.id), "ah-t-opp-sel"]
+  ].filter(m => m[0]).map(m => $(m[1])).filter(Boolean);
+  miss.forEach(el => { el.classList.add("ah-miss"); const off = () => el.classList.remove("ah-miss"); el.addEventListener("input", off, { once: true }); el.addEventListener("change", off, { once: true }); });
+  if (miss.length && miss[0].scrollIntoView) miss[0].scrollIntoView({ behavior: "smooth", block: "center" });
   if (err.length) { $("ah-out").innerHTML = ""; return; }
 
   const to = [AH_ROUTES.reporting];
@@ -8413,12 +8442,11 @@ function ahSubmit() {
   hubSend({ kind: "action", requests: d.requests, ref: AH.ref, constituentName: c.name || "", constituentId: c.id || "",
     subject: `${subject} · Ref ${AH.ref}`, text: body, files })
     .then(r => {
-      AH.sent = true; ahDraftClear();
-      go.textContent = "Sent ✓";
-      $("ah-out").innerHTML = `<div class="ah-sent"><b>Sent.</b> Reference <b>${esc(AH.ref)}</b>${r.duplicate ? " (it had already gone through, so it wasn't sent twice)" : ""}. A copy is in your inbox.
-          <div style="margin-top:8px"><button type="button" class="ah-ghost" id="ah-new">Start a new action</button></div></div>
-        <details class="ah-sentcopy"><summary>What was sent</summary><div class="ah-email">${esc(body)}</div></details>`;
-      $("ah-new").onclick = () => $("ah-clear").click();
+      const ref = AH.ref;
+      ahDraftClear();
+      hubSentToast(`Action for ${c.name || "the constituent"}`, ref, r.duplicate);
+      // Fresh form for the next action
+      AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraw();
     }, e => {
       go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Submit action" : "Try again";
       $("ah-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(AH.ref)}</span></div>`;
@@ -8496,7 +8524,7 @@ function homeRender() {
         <h2>Quick Hub Actions</h2>
         ${canSend() ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
         ${canSend() ? '<button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>' : ""}
-        ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" data-rq="projections">Update Projections</button>' : ""}
+        ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" data-rq="projections">Update Current Year Projections</button>' : ""}
         <button type="button" class="hm-btn hm-btn2 hm-off" data-rq="location" title="Not functional yet: shows a preview only">Request Location List</button>
         <button type="button" class="hm-btn hm-btn2 hm-off" data-rq="profile" title="Not functional yet: shows a preview only">Request Donor Profile</button>
         <button type="button" class="hm-btn hm-btn2 hm-off" id="hm-pi" title="Not functional yet: nothing is saved">Update Philanthropic Interests</button>
@@ -8901,7 +8929,7 @@ const HUB_SOURCES = {
    PREVIEW (shows the email, nothing is sent): Request Location List, Request Donor Profile. */
 const RQ_TYPES = {
   invoice: { t: "Request Invoice", needsWho: true },
-  projections: { t: "Update Projections", needsWho: true },
+  projections: { t: "Update Current Year Projections", needsWho: true },
   location: { t: "Request Location List", needsWho: false },
   profile: { t: "Request Donor Profile", needsWho: true }
 };
@@ -9005,9 +9033,7 @@ function rqSend() {
     const go = $("rq-go"); go.disabled = true; go.textContent = "Sending…"; $("rq-out").innerHTML = "";
     hubSend({ kind: t, requests: [t], ref: RQ.ref, constituentName: p ? String(p.Name || "") : "", constituentId: p ? String(p.ID || "").trim() : "",
       subject: `${subject} · Ref ${RQ.ref}`, text: body })
-      .then(r => { RQ.sent = true; go.textContent = "Sent ✓";
-        $("rq-out").innerHTML = `<div class="ah-sent"><b>Sent.</b> Reference <b>${esc(RQ.ref)}</b>${r.duplicate ? " (it had already gone through, so it wasn't sent twice)" : ""}. A copy is in your inbox.</div>
-          <details class="ah-sentcopy"><summary>What was sent</summary><div class="ah-email">${esc(body)}</div></details>`; },
+      .then(r => { RQ.sent = true; hubSentToast(RQ_TYPES[t].t + (p ? " for " + String(p.Name || "") : ""), RQ.ref, r.duplicate); },
         e => { go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Send request" : "Try again";
           $("rq-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(RQ.ref)}</span></div>`; });
     return;
