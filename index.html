@@ -1028,6 +1028,7 @@
   .mp-plan li{margin:4px 0}
   @media (max-width:720px){ .bar{flex-wrap:wrap;padding:0 16px;gap:8px} main{padding:18px 14px} .hero-figure{font-size:34px} .card{padding:16px} }
   /* Where these numbers come from (every page) */
+  .src-acc{margin-top:4px;color:var(--muted);font-size:12.5px}
   .src-foot{margin:28px 0 8px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
   .src-foot > summary{cursor:pointer;font-weight:600;color:#004B5D;width:max-content}
   .src-foot dl{display:grid;grid-template-columns:minmax(130px,170px) 1fr;gap:6px 18px;margin:12px 0 4px;max-width:1000px}
@@ -1101,7 +1102,7 @@
 <header class="bar">
   <div class="brand">Advancement Hub</div>
   <nav class="tabs" role="tablist" aria-label="Reports">
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="Projections" aria-selected="true" hidden>Home</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="Projections|Home" aria-selected="true" hidden>Home</a>
     <!-- Projections: one menu item; the Overview | Projections Data switch is at the top of each page -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention" aria-selected="false" hidden>Advancement Reports</a>
@@ -1780,6 +1781,10 @@ function deliver(blob, filename, fbId) {
 /* ===== Tabs & access ===== */
 let ACCESS = {};
 const allowed = key => String(ACCESS[key] || "").trim().toLowerCase() === "yes";
+// Home and the Quick Hub Actions: anyone with Projections, or with the "Home" column (e.g. interns) for Home without
+// the Projections data. Home-only people get Quick Hub Actions only: no portfolio, actions or proposals.
+const homeFull = () => allowed("Projections");
+const canSend = () => allowed("Projections") || allowed("Home");
 // Projections holds two pages, Overview and Projections Data (panel-Households); PROJ_VIEW is the one showing.
 // selectTab("Overview") or selectTab("Households") still works and opens Projections on that page.
 let PROJ_VIEW = "Overview";
@@ -7986,6 +7991,8 @@ const ahHead = (n, title, note) => `<div class="ah-head"><span class="n">${n}</s
 
 function ahDraw() {
   const root = $("ah-root"); if (!root) return;
+  const pj = typeof allowed === "function" && allowed("Projections");   // without it there's no household list to search
+  if (!pj) AH.mode = "manual";
   const rows = typeof ROWS !== "undefined" ? ROWS : [];
   AH.fundraisers = [...new Set(rows.map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   AH.frs = new Set();
@@ -7994,7 +8001,7 @@ function ahDraw() {
   <div class="ah-top">
     <div class="ah-card">${ahHead(1, "Constituent")}
       <div class="ah-body">
-        <div class="ah-mode" role="group" aria-label="How to find the constituent">
+        <div class="ah-mode" role="group" aria-label="How to find the constituent"${pj ? "" : " hidden"}>
           <button type="button" data-ah-mode="search" aria-pressed="true">Search Raiser's Edge</button>
           <button type="button" data-ah-mode="manual" aria-pressed="false">Enter manually</button>
         </div>
@@ -8005,7 +8012,7 @@ function ahDraw() {
         </div>
         <div class="ah-manual" id="ah-mode-manual" hidden>
           <div class="ah-grid2">${ahF("ah-m-name", "Name", ahText("ah-m-name"))}${ahF("ah-m-id", "Constituent ID (if known)", ahText("ah-m-id"))}</div>
-          <p class="ah-hint">Entering someone manually replaces anyone picked from the search. <button type="button" class="ah-link" id="ah-search-open">Search RE instead</button></p>
+          <p class="ah-hint">${pj ? `Entering someone manually replaces anyone picked from the search. <button type="button" class="ah-link" id="ah-search-open">Search RE instead</button>` : `Enter the name and constituent ID as they appear in Raiser's Edge. <button type="button" class="ah-link" id="ah-search-open" hidden></button>`}</p>
         </div>
       </div>
     </div>
@@ -8018,8 +8025,8 @@ function ahDraw() {
         </div>
         ${AH_GROUPS.map(g => `<div class="ah-sec">
           <div class="ah-qh">${esc(g.q)}</div>
-          <div class="ah-tiles">${g.keys.map(k => `<label class="ah-tile"><input type="checkbox" data-ah-req="${k}"> ${AH_REQ[k]}</label>`).join("")}</div>
-          ${g.keys.map(k => `<div class="ah-panel" data-ah-panel="${k}" hidden><h4>${AH_REQ[k]}</h4>${ahReqFields(k)}</div>`).join("")}
+          <div class="ah-tiles">${g.keys.filter(k => pj || k !== "projections").map(k => `<label class="ah-tile"><input type="checkbox" data-ah-req="${k}"> ${AH_REQ[k]}</label>`).join("")}</div>
+          ${g.keys.filter(k => pj || k !== "projections").map(k => `<div class="ah-panel" data-ah-panel="${k}" hidden><h4>${AH_REQ[k]}</h4>${ahReqFields(k)}</div>`).join("")}
         </div>`).join("")}
       </div>
     </div>
@@ -8140,10 +8147,11 @@ function ahOpenActRender() {
   const keep = sel.value, list = ahOpenActs(), on = cb.checked;
   const who = AH.mode === "search" ? (AH.pick && AH.pick.name) : (($("ah-m-name") || {}).value || "").trim();
   sel.disabled = true; note.textContent = "";
+  if (list === null && !allowed("Projections")) { sel.innerHTML = `<option value="">Reporting will find it</option>`; note.textContent = cb.checked ? "Say which one in Additional requests for Reporting." : ""; return; }
   if (list === null) {
     sel.innerHTML = `<option value="">${typeof AM !== "undefined" && AM.err ? "Open actions didn't load" : "Loading open actions…"}</option>`;
     if (typeof AM !== "undefined" && AM.err) note.textContent = "Check the box and Reporting will find the open action.";
-    else if (typeof AM !== "undefined" && !AM.loading && typeof amLoad === "function" && typeof client !== "undefined" && client) amLoad();
+    else if (typeof AM !== "undefined" && !AM.loading && typeof amLoad === "function" && typeof client !== "undefined" && client && allowed("Projections")) amLoad();
     return;
   }
   if (!who && !list.length) { sel.innerHTML = `<option value="">Pick a constituent above first</option>`; return; }
@@ -8170,6 +8178,7 @@ function ahOppList() {
 function ahOppRender() {
   const sel = $("ah-t-opp-sel"), note = $("ah-t-opp-note"); if (!sel) return;
   const keep = sel.value, list = ahOppList();
+  if (list === null && !allowed("Projections")) { sel.innerHTML = `<option value="other">Not listed</option>`; sel.disabled = false; note.textContent = "Name it in Additional requests for Reporting."; return; }
   if (list === null) {
     sel.innerHTML = `<option value="">Loading open proposals…</option>`; sel.disabled = true;
     note.textContent = typeof OP !== "undefined" && OP.err ? "Open proposals didn't load. Name it in Additional requests for Reporting instead." : "";
@@ -8406,7 +8415,8 @@ document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = nul
 /* ===== Home =====
    PREVIEW: being built. Visible to everyone who can open the Hub.
    - "Submit an action" (first button in Quick Hub Actions, Projections access) opens the Action Hub in a pop-up.
-   - Home itself follows the Projections column (menu tab data-access); Edit Permissions (Projections) is only for editing Projections data.
+   - Home follows the Projections column, or the Home column for people without Projections (e.g. interns). Home-only people see
+     just Quick Hub Actions (Submit an action and Request Invoice; Update Projections needs Projections). The flow checks the same.
    - "Update Philanthropic Interests" opens a constituent search + thumbs; nothing saves yet.
    - "My portfolio" guesses the fundraiser from the sign-in (data.user) and can be changed.
    - The planned sections are mapped out below, each with where its data would come from. */
@@ -8449,23 +8459,25 @@ function homeSetFr(v) {
 }
 function homeRender() {
   const box = $("hm-body"); if (!box) return;
-  const list = homeFrList();
+  const list = homeFull() ? homeFrList() : [];
   if (HM.fr === null) homeSetFr(homeGuessFr(list));       // first visit: the signed-in fundraiser, if we can tell
   else HM.fr = PF.fr || "";                                // after that, follow the shared filter
   if (HM.fr && !list.includes(HM.fr)) homeSetFr("");
   const hf = $("hm-fr");
   if (hf) { hf.innerHTML = `<option value="">All fundraisers</option>${list.map(f => `<option${f === HM.fr ? " selected" : ""}>${esc(f)}</option>`).join("")}`; hf.value = HM.fr; }
   const who = String(($("who") || {}).textContent || "").trim();
+  const full = homeFull();
   box.innerHTML = `
     <div class="hm-grid">
-      <div class="card">
+      ${full ? "" : `<div class="card"><h2>Welcome${who ? ", " + esc(who) : ""}</h2><p class="hm-muted">Use Quick Hub Actions to log an action or request an invoice. Your copy of each email comes to your inbox.</p></div>`}
+      <div class="card"${full ? "" : " hidden"}>
         <div class="card-head"><div><h2>My portfolio</h2><div class="sub">${who ? `Signed in as ${esc(who)}. ` : ""}Home opens on your own portfolio when it can tell from your sign-in; pick anyone in Fundraiser above.</div></div></div>
         ${homeSnapshot(HM.fr)}
       </div>
       <div class="card hm-quick">
         <h2>Quick Hub Actions</h2>
-        ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
-        <button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>
+        ${canSend() ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
+        ${canSend() ? '<button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>' : ""}
         ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" data-rq="projections">Update Projections</button>' : ""}
         <button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>
         <button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>
@@ -8473,7 +8485,7 @@ function homeRender() {
         <p class="hm-muted">Submit an action, Request Invoice and Update Projections send for real, with a copy to you. Request Location List, Request Donor Profile and Update Philanthropic Interests are still previews: nothing is sent or saved.</p>
       </div>
     </div>
-    <div class="card hm-worth">
+    <div class="card hm-worth"${full ? "" : " hidden"}>
       <div class="card-head"><div><h2>What is my portfolio worth?</h2><div class="sub">${HM.fr ? esc(HM.fr) + "'s households" : "All fundraisers' households"}, from Qualified Inactive on the left to In the door on the right. Each stage holds all of its rating; the running total adds each stage and everything to its right.</div></div></div>
       ${homeWorth(HM.fr)}
     </div>`;
@@ -8484,6 +8496,8 @@ function homeRender() {
 }
 // Show Home's current page (and sub-page) and render it, loading its data if it isn't in yet
 function homeShow() {
+  if (!homeFull()) HM.page = "Overview";
+  const nav = document.querySelector("#panel-Home .hm-navbar"); if (nav) nav.hidden = !homeFull();
   document.querySelectorAll("[data-hmp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.hmp === HM.page));
   document.querySelectorAll("[data-hmpage]").forEach(d => d.hidden = d.dataset.hmpage !== HM.page);
   document.querySelectorAll("[data-hma]").forEach(b => b.setAttribute("aria-pressed", b.dataset.hma === HM.act));
@@ -8769,9 +8783,10 @@ const HUB_SOURCES = {
   Home: {
     from: "Overview: the same ProjectionsTable as Projections Data. Action Management: RE actions (ActionManagement.csv). My Recent Activity and Proposal Management: the Opportunities data (RE opportunity query 49231) and household gifts from the Projections workbook's Attribution table, plus RE actions.",
     path: ["Projections workbook › ProjectionsTable › Hub – Data flow", "RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Hub – Action Management flow",
-      "RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Hub Opportunities Export script › Hub – Opportunities flow"],
-    related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. The Quick Hub Actions don't send or save anything yet.",
-    access: "Projections"
+      "RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Hub Opportunities Export script › Hub – Opportunities flow",
+      "Quick Hub Actions (Submit an action, Request Invoice, Update Projections) › Hub – Submit Action flow › who gets the email: /Permissions/Hub Action Routing.xlsx (Routing table) › sent from smith@ with a copy to the sender › logged in /Permissions/Hub Action Log.xlsx (ActionLog table)"],
+    related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. Submit an action always goes to Reporting; Request Invoice and Update Projections skip Reporting. Request Location List, Request Donor Profile and Update Philanthropic Interests are still previews.",
+    access: "Projections gives all of Home. The Home column (for people without Projections, e.g. interns) gives Home with Quick Hub Actions only: Submit an action and Request Invoice, no portfolio, actions or proposals. Update Projections needs Projections. Hub – Submit Action checks the same columns before it sends"
   },
   Overview: {
     from: "The AdvancementHub_Overview table in the Projections workbook (the year marked Main in Projections Settings.xlsx, unless you pick another).",
@@ -8854,7 +8869,7 @@ const HUB_SOURCES = {
         <dt>Comes from</dt><dd>${esc(s.from)}</dd>
         <dt>How it gets here</dt><dd><ol>${s.path.map(p => `<li>${esc(p)}</li>`).join("")}</ol></dd>
         <dt>How it relates</dt><dd>${esc(s.related)}</dd>
-        <dt>Who can see it</dt><dd>${esc(s.access)} (HubAccess table in Advancement Hub Access.xlsx; every flow checks it)</dd>
+        <dt>Who can see it (access)</dt><dd>${esc(s.access)}.<div class="src-acc">Access comes from the HubAccess table in /Permissions/Advancement Hub Access.xlsx: one row per person (their RE sign-in email), a Yes in each column they're allowed. The page hides what isn't allowed, and every flow checks the same row again before it sends any data.</div></dd>
       </dl>
       <p class="src-draft">Draft source map, December 2026: to be double-checked.</p>`;
     panel.appendChild(d);
