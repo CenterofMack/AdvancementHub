@@ -7860,7 +7860,10 @@ const hubFileB64 = f => new Promise((ok, no) => { const r = new FileReader();
 async function hubSend(p) {
   const fail = kind => { const e = new Error(kind); e.kind = kind; return e; };
   if (typeof client === "undefined" || !client) throw fail("failed");
-  const attachments = await Promise.all((p.files || []).map(async f => ({ Name: f.name, ContentBytes: await hubFileB64(f) })));
+  // Each file goes as Power Automate's file format ({$content-type, $content}), so Outlook decodes it back into the real file.
+  // (A plain text string gets attached as text, which corrupts PDFs and other files.)
+  const attachments = await Promise.all((p.files || []).map(async f => ({ Name: f.name,
+    ContentBytes: { "$content-type": f.type || "application/octet-stream", "$content": await hubFileB64(f) } })));
   const token = await client.getUserIdentityToken();
   const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), 120000) : null;
