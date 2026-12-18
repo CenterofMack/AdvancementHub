@@ -3196,7 +3196,7 @@ function rtRender() {
     ${rtNewTable()}`;
   // Named lists, 1851 and above
   const showB = RT.cmp === "2025";
-  const item = o => `<li><span>${o.x.sid ? `<a href="${esc(RECORD_URL(o.x.sid))}" target="_blank" rel="noopener">${esc(o.x.name)}</a>` : esc(o.x.name)}${o.x.dec ? ` <span class="tag off">deceased</span>` : ""}
+  const item = o => `<li><span>${conBtn(o.x.sid, o.x.name)}${o.x.dec ? ` <span class="tag off">deceased</span>` : ""}
       <small>${esc(o.x.fr)}</small></span><span class="rt-amt">${short(o.a)} → ${o.b ? short(o.b) : "$0"}${showB && o.x.m26 + o.x.proj > 0 ? `<small>2026: ${[o.x.m26 ? short(o.x.m26) + " in" : "", o.x.proj ? short(o.x.proj) + " projected" : ""].filter(Boolean).join(" + ")}</small>` : ""}</span></li>`;
   const block = (title, list, cls) => `<div class="rt-col ${cls}"><h4>${title} <small>${list.length}</small></h4>${list.length
     ? `<ul>${list.sort((p, q) => Math.abs(q.b - q.a) - Math.abs(p.b - p.a)).map(item).join("")}</ul>` : `<p class="rt-none">None</p>`}</div>`;
@@ -3282,7 +3282,7 @@ function rtListDraw() {
       <div class="rt-list-tools"><div class="segbtn" role="group">${[["amount", "Amount"], ["change", "Change"], ["name", "Name"]].map(([v, l]) => `<button type="button" data-rls="${v}" aria-pressed="${sort === v}">${l}</button>`).join("")}</div>
       <button type="button" class="op-dr-x" id="rt-list-x" aria-label="Close">×</button></div></div>
     <div class="bs-tablewrap rt-list-wrap"><table class="bs"><thead><tr><th class="txt">Household</th><th class="txt">Fundraiser</th><th>${esc(P.A)}</th><th>${esc(P.B)}</th><th>Change</th></tr></thead><tbody>
-      ${list.map(r => { const ch = r.b - r.a; return `<tr><td class="txt">${r.x.sid ? `<a href="${esc(RECORD_URL(r.x.sid))}" target="_blank" rel="noopener">${esc(r.x.name)}</a>` : esc(r.x.name)}${r.x.dec ? ` <span class="tag off">deceased</span>` : ""}</td>
+      ${list.map(r => { const ch = r.b - r.a; return `<tr><td class="txt">${conBtn(r.x.sid, r.x.name)}${r.x.dec ? ` <span class="tag off">deceased</span>` : ""}</td>
         <td class="txt">${esc(r.x.fr)}</td><td>${r.a ? money(r.a) : "–"}</td><td>${r.b ? money(r.b) : "–"}</td><td class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}">${ch ? (ch > 0 ? "+" : "") + money(ch) : "–"}</td></tr>`; }).join("")}
     </tbody></table></div>`;
   $("rt-list-x").onclick = () => { RT.open = null; el.hidden = true; };
@@ -5357,6 +5357,14 @@ const CHK = { marks: new Map(), canEdit: false, loaded: false, loading: false, e
 const opId = o => String(o.id || o.opportunityId || o.opportunity_id || [o.constituentSys || o.householdName || "", o.name || "", o.added || ""].join("~"));
 const chkKey = (type, id, flag) => `${type}|${id}|${flag}`;
 const opKey = o => chkKey("Opportunity", opId(o), o.flag);
+// A household name in an opportunity list: opens the proposal side panel (homeOppPanel) on the right instead of a new RE tab.
+// The panel has its own "Open Constituent in RE" button for anyone who wants the record.
+const oppNameBtn = o => `<button type="button" class="hm-conbtn" data-oppid="${esc(opId(o))}" title="Proposal details">${esc(o.householdName || o.name || "(no name)")}</button>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-oppid]"); if (!b) return;
+  const o = (OP.rows || []).find(x => opId(x) === b.dataset.oppid);
+  if (o && typeof homeOppPanel === "function") { e.preventDefault(); homeOppPanel(o); }
+});
 const opNeeds = o => !!o.flag && !CHK.marks.has(opKey(o));   // flagged and not marked OK
 function chkPost(payload) {
   return client.getUserIdentityToken().then(token => fetch(DATACHECK_URL, { method: "POST", body: JSON.stringify(Object.assign({ token }, payload)) }));
@@ -5759,7 +5767,7 @@ function opDrawerDraw() {
       <button type="button" class="op-dr-x" id="op-dr-x" aria-label="Close">×</button></div>
     <div class="op-dr-sort">Sort by <div class="segbtn" role="group"><button type="button" data-ops="date" aria-pressed="${d.sort === "date"}">Date</button><button type="button" data-ops="amount" aria-pressed="${d.sort === "amount"}">Amount</button></div></div>
     <div class="op-dr-list">${list.map(o => `<div class="op-dr-item">
-        <div class="op-dr-top"><b>${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</b><span>${money(amtOf(o) || 0)}</span></div>
+        <div class="op-dr-top"><b>${oppNameBtn(o)}</b><span>${money(amtOf(o) || 0)}</span></div>
         <div>${esc(o.name)}</div>
         <div class="op-dr-meta"><span class="op-pill op-${o.group}">${esc(o.group)}</span> ${opDate(dateOf(o))}${o.funded && d.amt !== "funded" ? " · funded " + short(o.funded) : ""} · ${esc(o.fundraisers.join(", ") || "no fundraiser listed")}</div>
       </div>`).join("") || `<p class="op-note">None.</p>`}</div>`;
@@ -5806,7 +5814,7 @@ function opRenderAll() {
     </div>
     <div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr>${th("hh", "Household", "txt")}${th("name", "Opportunity", "txt")}${th("status", "Status")}${th("date", "Asked")}${th("ask", "Amount")}${th("funded", "Funded")}<th class="txt">Fundraisers on it</th>${OP.frs.size ? `<th class="txt">How it's theirs</th>` : `<th class="txt">Assigned</th>`}</tr></thead><tbody>
     ${list.map(o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${oppNameBtn(o)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}${opIsC4(o) ? " · C4" : ""}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group)}</span>${o.group === "Closed" || o.group === "Committed" ? `<small>${esc(o.status.replace(/^(Closed|Committed)\s*[-–]?\s*/i, "").replace(/[()]/g, ""))}</small>` : ""}</td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}<small>${o.askDate ? "" : "added " + opDate(o.added)}</small></td>
@@ -6084,7 +6092,7 @@ function ooRender() {
     </div>
     <p class="op-note" style="margin-top:2px">Every opportunity still open, whatever year it started. ${OO.fr ? `Showing ones ${esc(OO.fr)} is assigned to or listed on.` : ""} ${OP.updated ? "Updated from Raiser's Edge " + opDate(OP.updated.slice(0, 10)) + "." : ""}</p>`;
   const row = o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${oppNameBtn(o)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}${opIsC4(o) ? " · C4" : ""}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group === "Identification" ? "Not asked yet" : o.group === "Open" ? "Asked" : o.group)}</span></td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}<small>${o.askDate ? "" : "added " + opDate(o.added)}</small></td>
@@ -6102,7 +6110,7 @@ function ooRender() {
   if (OO.chk) $("oo-other").innerHTML = `<div class="card-head"><div><h2>Other opportunities to check</h2><div class="sub">Funded, committed, closed or declined opportunities with something that may need fixing in RE.</div></div></div>
     <div class="bs-tablewrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Funded</th><th class="txt">Assigned</th><th class="chk">Check</th></tr></thead><tbody>
     ${otherList.map(o => `<tr>
-      <td class="txt">${o.constituentSys ? `<a href="${RECORD_URL(o.constituentSys)}" target="_blank" rel="noopener">${esc(o.householdName || o.name)}</a>` : esc(o.householdName || o.name)}</td>
+      <td class="txt">${oppNameBtn(o)}</td>
       <td class="txt">${esc(o.name)}<small>${esc(o.purpose)}</small></td>
       <td><span class="op-pill op-${o.group}" title="${esc(o.status)}">${esc(o.group)}</span></td>
       <td>${o.askDate ? opDate(o.askDate) : "–"}</td>
