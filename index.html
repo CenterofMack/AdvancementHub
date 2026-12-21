@@ -1114,6 +1114,19 @@
   .ah-coming select{max-width:420px;opacity:.7}
   .rq-tip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#E6F2F5;border:1px solid #B7D6E0;border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
   .rq-levels{display:flex;flex-wrap:wrap;gap:8px}
+  /* Gift Receipts */
+  .rc-form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:10px 0 6px}
+  .rc-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .rc-form label.rc-chk{flex-direction:row;align-items:center;gap:6px;padding-bottom:9px}
+  .rc-form input[type=date]{border:1px solid var(--line);border-radius:6px;padding:7px 10px;font:inherit;color:var(--ink)}
+  .rc-status{margin:10px 0 4px;font-size:14px;min-height:20px}
+  .rc-status .ok{color:#2E6B47;font-weight:600}
+  .rc-status .err{color:var(--red);font-weight:600}
+  .rc-status .wait{color:var(--navy);font-weight:600}
+  .rc-note{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+  .rc-new td{background:#EAF5EE}
+  .rc-files a{margin-right:12px;white-space:nowrap}
+  .rc-muted{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1127,6 +1140,13 @@
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
+    <!-- Reporting: Reporting-team tools (Reporting access). Future cleanup projects go in this menu too. -->
+    <div class="tabmenu" id="reporting-menu" hidden>
+      <button class="tab has-menu" type="button" id="reporting-btn" aria-haspopup="true" aria-controls="reporting-pop" aria-expanded="false" aria-selected="false">Reporting</button>
+      <div class="tabpop" id="reporting-pop" role="menu" hidden>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Receipts" data-access="Reporting" aria-selected="false" hidden>Run Daily Gift Receipts</a>
+      </div>
+    </div>
     <div class="tabmenu" id="other-menu" hidden>
       <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
       <div class="tabpop" id="other-pop" role="menu" hidden>
@@ -1642,6 +1662,28 @@
     <div class="hm-modalbody" id="pi-body"></div>
   </div>
 
+  <!-- Gift Receipts: runs "Receipts – 2027 Daily Gift Receipts" through the "Hub – Receipts" flow and lists the batch files (Reporting access) -->
+  <section class="panel" id="panel-Receipts" hidden>
+    <div class="head">
+      <div><h1>Run Daily Gift Receipts</h1><div class="asof">Reporting · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h2>Make receipts</h2><div class="sub">Pick the gift date (the day the gifts came in or were deposited). It takes a few minutes.</div></div></div>
+      <div class="rc-form">
+        <label for="rc-from">Gift date <input type="date" id="rc-from"></label>
+        <label class="rc-chk"><input type="checkbox" id="rc-range"> Through another date</label>
+        <label for="rc-to" id="rc-to-wrap" hidden>Through <input type="date" id="rc-to"></label>
+        <button type="button" class="btn primary" id="rc-run">Make receipts</button>
+      </div>
+      <div id="rc-status" class="rc-status" role="status" aria-live="polite"></div>
+      <p class="rc-note">The summary email (letter counts, what to check before mailing, and any gift with no 2027 letter code) goes to the gift team. Running the same date again makes a new pair of files; it doesn't change the old ones.</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h2>Recent batches</h2><div class="sub">From Gift Receipts › Batches › 2027 on the Advancement SharePoint · newest first</div></div>
+        <div class="card-tools"><button type="button" class="btn" id="rc-refresh">Refresh</button></div></div>
+      <div id="rc-list"><div class="loading">Loading…</div></div>
+    </div>
+  </section>
   <section class="panel" id="panel-Retention" hidden>
     <div class="head">
       <div><h1>Donor Retention</h1><div class="asof"><span id="rt-asof"></span>By household, every giving level · live from the Projections workbook · <button type="button" class="rt-link" id="rt-terms-link">What the terms mean</button></div></div>
@@ -1831,6 +1873,7 @@ function selectTab(name) {
   if (page === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
+  if (name === "Receipts") rcOpen();
   if (name === "Media" && typeof mdOpen === "function") mdOpen();
   if (name === "Tulip" && !TU.loaded && !TU.loading) tuLoad();
   if (name === "Intern" && !IN.loaded && !IN.loading) inLoad();
@@ -1910,6 +1953,107 @@ MENUS.forEach(m => {
   });
 });
 document.addEventListener("click", e => { if (!MENUS.some(m => m.contains(e.target))) closeMenu(); });
+
+/* ===== Gift Receipts =====
+   "Hub – Receipts" flow (token → access check on the Reporting column):
+     { action: "list" }           → { ok, files: [{ Name, ServerRelativeUrl }] } from Gift Receipts/Batches/2027
+     { action: "run", from, to }  → { ok, started }, then it runs "Receipts – 2027 Daily Gift Receipts"
+   Batch files are named "2026-12-21_1206 - Gift date 2026-12-17[ to 2026-12-19] - Letters|Envelopes.docx". */
+const RECEIPTS_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/22/workflows/1bbb53db32c8449db3bb380673667ffa/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=6JEqalwMkE4cK4bAt-hD7cS9MLLAYMr597_WC-ZFSz0";
+const SP_HOST = "https://mackinac365.sharepoint.com", SP_SITE = SP_HOST + "/sites/EventsDashboard";
+const RC = { loaded: false, loading: false, batches: [], wait: null, timer: null, newStamp: null };
+const rcIso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const rcUs = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Number(m[2]) + "/" + Number(m[3]) + "/" + m[1] : String(iso || ""); };
+const rcDates = (from, to) => rcUs(from) + (to && to !== from ? " – " + rcUs(to) : "");
+function rcStampDate(st) {   // "2026-12-21_1206" → Date (local time)
+  const m = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})$/.exec(st || ""); if (!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+}
+function rcStampText(st) {
+  const d = rcStampDate(st); if (!d) return st;
+  return (d.getMonth() + 1) + "/" + d.getDate() + "/" + d.getFullYear() + " " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+function rcStatus(kind, text) { $("rc-status").innerHTML = text ? `<span class="${kind}">${esc(text)}</span>` : ""; }
+function rcPost(body) {
+  if (typeof client === "undefined" || !client) return Promise.reject(new Error("no client"));
+  return client.getUserIdentityToken().then(token => fetch(RECEIPTS_URL, { method: "POST", body: JSON.stringify(Object.assign({ token }, body)) }));
+}
+// Pair the files up by run: one row per batch, with its letters and envelopes files
+function rcGroup(files) {
+  const by = {};
+  (files || []).forEach(f => {
+    const m = /^(\d{4}-\d{2}-\d{2}_\d{4}) - Gift date (\d{4}-\d{2}-\d{2})(?: to (\d{4}-\d{2}-\d{2}))? - (Letters|Envelopes)\.docx$/i.exec(String(f.name || f.Name || "").trim());
+    if (!m) return;
+    const b = by[m[1]] || (by[m[1]] = { stamp: m[1], from: m[2], to: m[3] || m[2] });
+    b[m[4].toLowerCase()] = String(f.path || f.ServerRelativeUrl || "");   // SharePoint's own names work too
+  });
+  return Object.values(by).sort((a, b) => b.stamp.localeCompare(a.stamp));
+}
+const rcOpenUrl = path => SP_HOST + encodeURI(path) + "?web=1";
+const rcDownloadUrl = path => SP_SITE + "/_layouts/15/download.aspx?SourceUrl=" + encodeURIComponent(SP_HOST + path);
+function rcFileLinks(path) {
+  if (!path) return `<span class="rc-muted">Not made</span>`;
+  return `<span class="rc-files"><a href="${esc(rcOpenUrl(path))}" target="_blank" rel="noopener">Open</a><a href="${esc(rcDownloadUrl(path))}" target="_blank" rel="noopener">Download</a></span>`;
+}
+function rcRender() {
+  const el = $("rc-list");
+  if (!RC.batches.length) { el.innerHTML = `<p class="rc-muted">No 2027 batches yet. They'll show up here after the first run.</p>`; return; }
+  el.innerHTML = `<table class="bs"><thead><tr><th>Made</th><th>Gift date</th><th>Letters</th><th>Envelopes</th></tr></thead><tbody>` +
+    RC.batches.slice(0, 25).map(b => `<tr${b.stamp === RC.newStamp ? ' class="rc-new"' : ""}><td>${esc(rcStampText(b.stamp))}</td>` +
+      `<td>${esc(rcDates(b.from, b.to))}</td><td>${rcFileLinks(b.letters)}</td><td>${rcFileLinks(b.envelopes)}</td></tr>`).join("") + `</tbody></table>`;
+}
+function rcList(quiet) {
+  if (RC.loading) return Promise.resolve();
+  RC.loading = true;
+  if (!quiet) $("rc-list").innerHTML = `<div class="loading">Loading…</div>`;
+  return rcPost({ action: "list" })
+    .then(async res => {
+      if (res.status === 403) { $("rc-list").innerHTML = `<p class="rc-muted">You don't have access to Run Daily Gift Receipts. Ask ${esc(OWNER)} to add you.</p>`; return; }
+      if (!res.ok) throw new Error("status " + res.status);
+      const d = await res.json();
+      RC.batches = rcGroup(d.files); RC.loaded = true; rcRender(); rcCheckDone();
+    })
+    .catch(() => { if (!quiet) $("rc-list").innerHTML = `<div class="notice err"><h2>The batch list didn't load</h2><p>Check your connection and click Refresh.</p></div>`; })
+    .finally(() => { RC.loading = false; });
+}
+function rcOpen() {
+  if (!$("rc-from").value) $("rc-from").value = rcIso(new Date());
+  if (!RC.loaded) rcList();
+}
+// While a run is going: look for its batch every 15 seconds, for up to 10 minutes
+function rcCheckDone() {
+  const w = RC.wait; if (!w) return;
+  const hit = RC.batches.find(b => b.from === w.from && b.to === w.to && b.letters && b.envelopes && (rcStampDate(b.stamp) || 0) >= w.since);
+  if (hit) {
+    rcStop(); RC.newStamp = hit.stamp; rcRender();
+    rcStatus("ok", `Done. The letters and envelopes for ${rcDates(w.from, w.to)} are at the top of Recent batches (highlighted). Check the summary email before mailing.`);
+  } else if (Date.now() - w.started > 10 * 60000) {
+    rcStop();
+    rcStatus("err", "No files yet. If the summary email says 0 letters, there were no gifts to receipt for that date. Otherwise wait a minute and click Refresh.");
+  }
+}
+function rcStop() { clearInterval(RC.timer); RC.timer = null; RC.wait = null; $("rc-run").disabled = false; }
+function rcRun() {
+  const from = $("rc-from").value, to = $("rc-range").checked && $("rc-to").value ? $("rc-to").value : from;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) { rcStatus("err", "Pick a gift date first."); return; }
+  if (to < from) { rcStatus("err", "The second date is before the first one."); return; }
+  $("rc-run").disabled = true; RC.newStamp = null;
+  rcStatus("wait", "Starting…");
+  rcPost({ action: "run", from, to: to === from ? "" : to })
+    .then(async res => {
+      let d = null; try { d = await res.json(); } catch (_) {}
+      if (res.status === 403) { rcStop(); rcStatus("err", `You don't have access to make receipts. Ask ${OWNER} to add you.`); return; }
+      if (!res.ok || !d || !d.ok) { rcStop(); rcStatus("err", (d && d.error) || `It didn't start (status ${res.status}). Try again.`); return; }
+      // The batch's file name carries the minute the run started, so allow a little slack
+      RC.wait = { from, to, started: Date.now(), since: new Date(Date.now() - 120000) };
+      rcStatus("wait", `Making receipts for ${rcDates(from, to)}… this takes a few minutes. You can leave this page; the files will be in Recent batches.`);
+      RC.timer = setInterval(() => rcList(true), 15000);
+    })
+    .catch(() => { rcStop(); rcStatus("err", "Couldn't reach the receipts service. Check your connection and try again."); });
+}
+$("rc-run").addEventListener("click", rcRun);
+$("rc-refresh").addEventListener("click", () => rcList());
+$("rc-range").addEventListener("change", () => { $("rc-to-wrap").hidden = !$("rc-range").checked; if ($("rc-range").checked && !$("rc-to").value) $("rc-to").value = $("rc-from").value; });
 
 /* ===== Mailing Program =====
    Data comes from the "Hub - Mailing Program" flow, which runs the Hub Export
