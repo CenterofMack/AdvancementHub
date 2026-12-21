@@ -1130,8 +1130,10 @@
   .rc-tbl th,.rc-tbl td{text-align:left;padding-right:28px}
   .rc-muted{color:var(--muted)}
   /* Data Cleanup */
-  .rp-switch{margin:0 0 16px}
-  .dc-views{margin:0 0 16px;flex-wrap:wrap}
+  .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
+  .dc-section{border-top:1px solid var(--line);padding-top:14px;margin:0 0 16px}
+  .dc-h{margin:0 0 10px;font-size:18px}
+  .dc-views{flex-wrap:wrap}
   .dc-tbl td small{display:block;color:var(--muted);font-size:12px}
   .dc-var{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:2px 6px 2px 0;background:#fff}
   .dc-var b{color:var(--navy);margin-left:4px}
@@ -1703,12 +1705,15 @@
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
     </div>
 
+    <div class="dc-section">
+    <h2 class="dc-h">Data Cleanup</h2>
     <div class="segbtn dc-views" role="group" aria-label="Cleanup list">
       <button type="button" data-dcv="Proposals" aria-pressed="true">Opportunities &amp; pledges</button>
       <button type="button" data-dcv="Addresses" aria-pressed="false">Addresses &amp; counties</button>
       <button type="button" data-dcv="Deceased" aria-pressed="false">Deceased</button>
       <button type="button" data-dcv="Actions" aria-pressed="false">Actions</button>
       <button type="button" data-dcv="Media" aria-pressed="false">Media names</button>
+    </div>
     </div>
     <div id="dc-body"></div>
   </section>
