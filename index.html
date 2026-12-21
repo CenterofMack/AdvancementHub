@@ -1132,6 +1132,8 @@
   /* Data Cleanup */
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
   /* Fundraiser Roadshow */
+  .rs-banner{margin:0 0 14px;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .rs-banner img{width:100%;height:300px;object-fit:cover;object-position:50% 32%;display:block}
   .rs-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
   .rs-chk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:13.5px;cursor:pointer;background:#fff;user-select:none}
   .rs-chk input{position:absolute;opacity:0;pointer-events:none}
@@ -1246,7 +1248,11 @@
     <div class="card" id="ra-acts" hidden></div>
     </div>
     <!-- Fundraiser Roadshow: where the portfolio is, for planning visits (rsRender) -->
-    <div class="hm-page" data-hmpage="Roadshow" hidden><div class="card" id="rs-box"></div></div>
+    <div class="hm-page" data-hmpage="Roadshow" hidden>
+      <!-- Banner: roadshow.jpg sits next to index.html in the AdvancementHub repo; if it's missing, the banner just doesn't show -->
+      <div class="rs-banner"><img src="roadshow.jpg" alt="The Mackinac Center 40th anniversary truck" onerror="this.parentNode.remove()"></div>
+      <div class="card" id="rs-box"></div>
+    </div>
     <div class="hm-page" data-hmpage="Proposals" hidden>
       <div class="segbtn hm-subnav" role="group" aria-label="Proposal Management">
         <button type="button" data-hmq="open" aria-pressed="true">Open Proposals</button>
