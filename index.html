@@ -1138,9 +1138,14 @@
   .rs-chk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:13.5px;cursor:pointer;background:#fff;user-select:none}
   .rs-chk input{position:absolute;opacity:0;pointer-events:none}
   .rs-chk i{width:14px;height:14px;border-radius:4px;border:2px solid var(--c);display:inline-block}
-  .rs-chk.on{border-color:var(--c);background:color-mix(in srgb, var(--c) 9%, #fff)}
-  .rs-chk.on i{background:var(--c)}
+  .rs-chk i{position:relative;background:#fff}
+  .rs-chk:hover{border-color:var(--c)}
+  /* Checked: the chip fills in with its color and shows a check mark, so on and off can't be confused */
+  .rs-chk.on{border-color:var(--c);background:var(--c);color:#fff}
+  .rs-chk.on i{background:#fff;border-color:#fff}
+  .rs-chk.on i::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--c);line-height:1}
   .rs-chk b{color:var(--muted);font-weight:600}
+  .rs-chk.on b{color:rgba(255,255,255,.85)}
   .rs-chk:focus-within{outline:2px solid var(--gold);outline-offset:1px}
   .rs-bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:0 0 8px}
   .rs-stale{font-size:13.5px;display:inline-flex;gap:6px;align-items:center}
@@ -2215,7 +2220,7 @@ function rsDraw(box) {
   const shown = RS.stale ? on.filter(x => x.stale) : on;
   const head = `<div class="card-head"><div><h2>Fundraiser Roadshow${who ? " — " + esc(who) : ""}</h2>
       <div class="sub">Check who to include, then click a state or county to see who's there. ${esc(rsYear())} figures, preferred addresses.</div></div></div>
-    <div class="rs-checks" role="group" aria-label="Who to include">
+    <div class="rs-checks" role="group" aria-label="Who to include (click to turn on or off)">
       ${RS_GROUPS.map(x => `<label class="rs-chk${RS.inc[x.k] ? " on" : ""}" style="--c:${x.c}"><input type="checkbox" data-rsg="${x.k}"${RS.inc[x.k] ? " checked" : ""}><i></i>${esc(x.t)} <b>${counts[x.k].toLocaleString("en-US")}</b></label>`).join("")}
     </div>
     <div class="rs-bar">
@@ -2319,17 +2324,24 @@ function rsList(picked, cityKey) {
         <option value="name"${RS.sort === "name" ? " selected" : ""}>Name</option></select></label>
         <button type="button" class="btn" id="rs-clear">Close</button></div></div>
     ${!rows.length ? `<p class="rc-muted">No households here with these boxes checked.</p>` : `<div class="bs-tablewrap"><table class="bs rs-tbl"><thead><tr>
-      <th class="txt">Household</th><th class="txt">${cityKey ? "City" : "County"}</th><th class="txt">Where they stand</th><th class="txt">Last visit</th><th class="txt">Open proposals</th><th class="txt">Fundraiser</th></tr></thead><tbody>
+      <th class="txt">Household</th><th class="txt">${cityKey ? "City" : "County"}</th><th class="txt">Where they stand</th>
+      <th>${esc(rsYear())} given</th><th>Speculative</th><th>QA</th><th>QIA</th>
+      <th class="txt">Last visit</th><th class="txt">Open proposals</th><th class="txt">Fundraiser</th></tr></thead><tbody>
       ${rows.map((x, i) => { const gg = grp(x.g), lc = x.r["Last Action Date"];
         return `<tr><td class="txt"><button type="button" class="hm-conbtn" data-rsr="${i}">${esc(x.r.Name || "")}</button></td>
         <td class="txt">${esc(where(x) || "–")}</td>
         <td class="txt"><span class="rs-dot" style="background:${gg.c}"></span>${esc(rsStanding(x.r, x.g))}</td>
+        ${rsAmts(x.r).map(v => `<td>${v > 0 ? short(v) : "–"}</td>`).join("")}
         <td class="txt">${rsVisitText(x.visit)}${lc ? `<small>last contact ${esc(fmtDate(lc))}${x.r["Last Action Category"] ? " · " + esc(x.r["Last Action Category"]) : ""}</small>` : ""}</td>
         <td class="txt">${!OP.loaded ? (OP.loading ? "…" : "–") : x.opps ? `<span class="tag dn">${x.opps} open</span>` : "–"}</td>
         <td class="txt">${esc(x.r.Solicitor || "–")}</td></tr>`; }).join("")}
-      </tbody></table></div>`}
+      </tbody><tfoot><tr><td class="txt" colspan="3">Total (${rows.length.toLocaleString("en-US")})</td>
+        ${[0, 1, 2, 3].map(i => { const t = rows.reduce((a, x) => a + rsAmts(x.r)[i], 0); return `<td>${t > 0 ? short(t) : "–"}</td>`; }).join("")}
+        <td colspan="3"></td></tr></tfoot></table></div>`}
   </div>`;
 }
+// The four numbers in the list: money in this year, Speculative, Qualified Active, Qualified Inactive
+const rsAmts = r => [KEYS.curYear ? Math.max(0, num(r[KEYS.curYear])) : 0, num(r["Speculative"]), num(r["Qualified Active"]), num(r["Qualified Inactive"])];
 // Open the page: start the visit and proposal data, and redraw as they arrive
 function rsOpen() {
   if (!AM.loaded && !AM.loading) { AM.err = ""; amLoad(); }
