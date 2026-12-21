@@ -1147,6 +1147,8 @@
   .rs-sum{font-size:15px;margin:6px 0 4px}
   .rs-old{color:#B3261E;font-weight:600}
   .rs-hint{color:var(--muted);font-size:13.5px;margin:10px 0 0}
+  .rs-empty{border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;margin:10px 0;background:#fff}
+  .rs-empty p{margin:0 0 14px;font-size:15px}
   .rs-list{margin-top:14px}
   .rs-tbl td small{display:block;color:var(--muted);font-size:12px}
   .rs-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
@@ -2224,6 +2226,15 @@ function rsDraw(box) {
     </div>`;
   if (!ROWS.length) { box.innerHTML = head + `<div class="loading">Loading the Projections data…</div>`; return; }
   if (!stKey) { box.innerHTML = head + `<div class="notice"><p>The Projections data has no Preferred State column, so the map can't be drawn.</p></div>`; return; }
+  // Nothing checked: say so plainly instead of drawing an empty map
+  if (!RS_GROUPS.some(x => RS.inc[x.k])) {
+    box.innerHTML = head + `<div class="rs-empty"><p><b>Nothing is checked, so there's nothing to map.</b> Check one or more groups above.</p>
+      <button type="button" class="btn primary" id="rs-reset">Show donors this year</button></div>`;
+    box.querySelectorAll("[data-rsg]").forEach(c => c.onchange = () => { RS.inc[c.dataset.rsg] = c.checked; rsRender(); });
+    box.querySelectorAll("[data-rsm]").forEach(b => b.onclick = () => { RS.metric = b.dataset.rsm; rsRender(); });
+    $("rs-reset").onclick = () => { RS.inc = { donor: true }; rsRender(); };
+    return;
+  }
   if (!GEO.data) { box.innerHTML = head + `<div class="loading">Loading the map…</div>`; loadGeo().then(rsRender, () => { box.innerHTML = head + `<div class="notice err"><p>The map file couldn't be loaded.</p></div>`; }); return; }
   if (!CTY.data && !CTY.failed && !CTY.loading) loadCounties().then(rsRender, rsRender);
   const g = GEO.data, stName = a => US_NAMES[a] || a;
