@@ -1131,6 +1131,23 @@
   .rc-muted{color:var(--muted)}
   /* Data Cleanup */
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
+  /* Fundraiser Roadshow */
+  .rs-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
+  .rs-chk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:13.5px;cursor:pointer;background:#fff;user-select:none}
+  .rs-chk input{position:absolute;opacity:0;pointer-events:none}
+  .rs-chk i{width:14px;height:14px;border-radius:4px;border:2px solid var(--c);display:inline-block}
+  .rs-chk.on{border-color:var(--c);background:color-mix(in srgb, var(--c) 9%, #fff)}
+  .rs-chk.on i{background:var(--c)}
+  .rs-chk b{color:var(--muted);font-weight:600}
+  .rs-chk:focus-within{outline:2px solid var(--gold);outline-offset:1px}
+  .rs-bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:0 0 8px}
+  .rs-stale{font-size:13.5px;display:inline-flex;gap:6px;align-items:center}
+  .rs-sum{font-size:15px;margin:6px 0 4px}
+  .rs-old{color:#B3261E;font-weight:600}
+  .rs-hint{color:var(--muted);font-size:13.5px;margin:10px 0 0}
+  .rs-list{margin-top:14px}
+  .rs-tbl td small{display:block;color:var(--muted);font-size:12px}
+  .rs-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
   .dc-section{border-top:1px solid var(--line);padding-top:14px;margin:0 0 16px}
   .dc-h{margin:0 0 10px;font-size:18px}
   .dc-views{flex-wrap:wrap}
@@ -1189,6 +1206,7 @@
         <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Recent" aria-pressed="false">My Recent Activity</button>
         <button type="button" data-hmp="Proposals" aria-pressed="false">Proposal Management</button>
+        <button type="button" data-hmp="Roadshow" aria-pressed="false">Fundraiser Roadshow</button>
       </div>
       <label class="hm-pick">Fundraiser <select id="hm-fr"><option value="">All fundraisers</option></select></label>
     </div>
@@ -1227,6 +1245,8 @@
     <div class="card" id="ra-gifts" hidden></div>
     <div class="card" id="ra-acts" hidden></div>
     </div>
+    <!-- Fundraiser Roadshow: where the portfolio is, for planning visits (rsRender) -->
+    <div class="hm-page" data-hmpage="Roadshow" hidden><div class="card" id="rs-box"></div></div>
     <div class="hm-page" data-hmpage="Proposals" hidden>
       <div class="segbtn hm-subnav" role="group" aria-label="Proposal Management">
         <button type="button" data-hmq="open" aria-pressed="true">Open Proposals</button>
@@ -2094,6 +2114,211 @@ function rcRun() {
 $("rc-run").addEventListener("click", rcRun);
 $("rc-refresh").addEventListener("click", () => rcList());
 $("rc-range").addEventListener("change", () => { $("rc-to-wrap").hidden = !$("rc-range").checked; if ($("rc-range").checked && !$("rc-to").value) $("rc-to").value = $("rc-from").value; });
+
+/* ===== Home › Fundraiser Roadshow: plan visits and work the portfolio on a map =====
+   Each household goes in ONE group, the first that fits (so nothing is counted twice when several are checked):
+     Donors this year   given or projected for the Projections year (KEYS.total > 0)
+     Speculative        a Speculative amount, nothing projected
+     Qualified – Active / Qualified – Inactive   that amount, nothing above it
+     Lapsed: win back   gave in an earlier year the Hub has, nothing this year and no pipeline amount
+     Everyone else      the rest of the portfolio (no giving, no pipeline amount)
+   Uses the Projections data (preferred address), Action Management (last visit = latest completed Meeting)
+   and opportunities (open proposals). It follows Home's Fundraiser picker, and rolls to the new year with the Projections data. */
+const RS_GROUPS = [
+  { k: "donor", t: "Donors this year", c: "#006C85" },
+  { k: "spec", t: "Speculative", c: "#2E6B47" },
+  { k: "qa", t: "Qualified – Active", c: "#7A5C00" },
+  { k: "qia", t: "Qualified – Inactive", c: "#8A6D9E" },
+  { k: "lapsed", t: "Lapsed: win back", c: "#B3261E" },
+  { k: "other", t: "Everyone else", c: "#6B7280" }];
+const RS = { inc: { donor: true }, metric: "n", sel: null, coSt: "MI", sort: "value", stale: false, timer: null };
+const rsYear = () => String(KEYS.total || "").replace(/^\D+/, "").slice(0, 4) || String(new Date().getFullYear());
+function rsGroup(r) {
+  if (KEYS.total && num(r[KEYS.total]) > 0) return "donor";
+  if (num(r["Speculative"]) > 0) return "spec";
+  if (num(r["Qualified Active"]) > 0) return "qa";
+  if (num(r["Qualified Inactive"]) > 0) return "qia";
+  if (plLastGift(r)) return "lapsed";
+  return "other";
+}
+// What a household is worth for its group, and how to say it in a few words
+function rsValue(r, g) {
+  if (g === "donor") return num(r[KEYS.total]);
+  if (g === "spec") return num(r["Speculative"]);
+  if (g === "qa") return num(r["Qualified Active"]);
+  if (g === "qia") return num(r["Qualified Inactive"]);
+  if (g === "lapsed") { const l = plLastGift(r); return l ? l.amt : 0; }
+  return 0;
+}
+function rsStanding(r, g) {
+  if (g === "donor") {
+    const inDoor = KEYS.curYear ? Math.max(0, num(r[KEYS.curYear])) : 0, proj = Math.max(0, num(r[KEYS.total]) - inDoor);
+    return [inDoor > 0 ? "Given " + short(inDoor) : "", proj > 0 ? "Projected " + short(proj) : ""].filter(Boolean).join(" · ");
+  }
+  if (g === "spec" || g === "qa" || g === "qia") return (RS_GROUPS.find(x => x.k === g).t) + " " + short(rsValue(r, g));
+  if (g === "lapsed") { const l = plLastGift(r); return l ? `Last gave ${short(l.amt)} in ${l.year}` : "Lapsed"; }
+  return "No giving or pipeline amount";
+}
+// Last visit (latest completed Meeting) and open proposals, by the household's record
+function rsIndexes() {
+  const visit = new Map(), opps = new Map();
+  if (AM.loaded) AM.rows.forEach(a => {
+    if (!a.done || a.cat !== "Meeting") return;
+    [a.sys, a.cid].filter(Boolean).forEach(k => { if (!visit.has(k) || visit.get(k).d < a.d) visit.set(k, a); });
+  });
+  if (OP.loaded) OP.rows.forEach(o => {
+    if (o.group !== "Open" && o.group !== "Identification") return;
+    const k = String(o.constituentSys || "").trim(), nm = "name:" + String(o.householdName || "").trim().toLowerCase();
+    [k, nm !== "name:" ? nm : ""].filter(Boolean).forEach(x => opps.set(x, (opps.get(x) || 0) + 1));
+  });
+  return { visit, opps };
+}
+const rsKeys = r => [String(r["System Record ID"] || "").trim(), String(r.ID || "").trim()].filter(Boolean);
+function rsVisit(ix, r) { let best = null; rsKeys(r).forEach(k => { const v = ix.visit.get(k); if (v && (!best || v.d > best.d)) best = v; }); return best; }
+function rsOpps(ix, r) { const bySys = rsKeys(r).reduce((t, k) => t + (ix.opps.get(k) || 0), 0); return bySys || ix.opps.get("name:" + String(r.Name || "").trim().toLowerCase()) || 0; }
+const rsMonthsAgo = iso => { const d = new Date(iso + "T00:00:00"); return (Date.now() - d) / (30.44 * 864e5); };
+function rsVisitText(v) {
+  if (!AM.loaded) return AM.loading ? "Loading…" : "–";
+  if (!v) return "None since 2024";
+  const m = rsMonthsAgo(v.d);
+  return fmtDate(v.d) + (m >= 12 ? ` <span class="rs-old">${Math.floor(m)} mo ago</span>` : "");
+}
+
+function rsRender() {
+  const box = $("rs-box"); if (!box) return;
+  const ks = ROWS.length ? Object.keys(ROWS[0]) : [];
+  const stKey = ks.find(k => /preferred state/i.test(k)) || ks.find(k => /^state$/i.test(k));
+  const coKey = ks.find(k => /preferred county/i.test(k)) || ks.find(k => /^county$/i.test(k));
+  const cityKey = ks.find(k => /preferred city/i.test(k)) || ks.find(k => /^city$/i.test(k));
+  const who = HM.fr || PF.fr || "";
+  // Everyone in this portfolio, each in one group
+  const pool = tdPool().filter(r => !isUnderLine(r) && !isDeceased(r)).map(r => { const g = rsGroup(r); return { r, g, v: rsValue(r, g) }; });
+  const counts = {}; RS_GROUPS.forEach(x => counts[x.k] = 0); pool.forEach(x => counts[x.g]++);
+  const on = pool.filter(x => RS.inc[x.g]);
+  const ix = rsIndexes();
+  on.forEach(x => { x.visit = rsVisit(ix, x.r); x.opps = rsOpps(ix, x.r); x.stale = AM.loaded && (!x.visit || rsMonthsAgo(x.visit.d) >= 12); });
+  const shown = RS.stale ? on.filter(x => x.stale) : on;
+  const head = `<div class="card-head"><div><h2>Fundraiser Roadshow${who ? " — " + esc(who) : ""}</h2>
+      <div class="sub">Check who to include, then click a state or county to see who's there. ${esc(rsYear())} figures, preferred addresses.</div></div></div>
+    <div class="rs-checks" role="group" aria-label="Who to include">
+      ${RS_GROUPS.map(x => `<label class="rs-chk${RS.inc[x.k] ? " on" : ""}" style="--c:${x.c}"><input type="checkbox" data-rsg="${x.k}"${RS.inc[x.k] ? " checked" : ""}><i></i>${esc(x.t)} <b>${counts[x.k].toLocaleString("en-US")}</b></label>`).join("")}
+    </div>
+    <div class="rs-bar">
+      <label class="rs-stale"><input type="checkbox" id="rs-stale"${RS.stale ? " checked" : ""}${AM.loaded ? "" : " disabled"}> Only those not visited in a year${AM.loaded ? "" : AM.loading ? " (loading visits…)" : ""}</label>
+      <div class="segbtn" role="group" aria-label="Shade the map by">
+        <button type="button" data-rsm="n" aria-pressed="${RS.metric === "n"}">Households</button>
+        <button type="button" data-rsm="amt" aria-pressed="${RS.metric === "amt"}">Dollars</button></div>
+    </div>`;
+  if (!ROWS.length) { box.innerHTML = head + `<div class="loading">Loading the Projections data…</div>`; return; }
+  if (!stKey) { box.innerHTML = head + `<div class="notice"><p>The Projections data has no Preferred State column, so the map can't be drawn.</p></div>`; return; }
+  if (!GEO.data) { box.innerHTML = head + `<div class="loading">Loading the map…</div>`; loadGeo().then(rsRender, () => { box.innerHTML = head + `<div class="notice err"><p>The map file couldn't be loaded.</p></div>`; }); return; }
+  if (!CTY.data && !CTY.failed && !CTY.loading) loadCounties().then(rsRender, rsRender);
+  const g = GEO.data, stName = a => US_NAMES[a] || a;
+  const st = {}, coBy = {}, noAddr = [];
+  const add = (bag, k, x) => { const o = (bag[k] = bag[k] || { n: 0, amt: 0, rows: [] }); o.n++; o.amt += x.v; o.rows.push(x); };
+  shown.forEach(x => {
+    const a = stateAbbr(String(x.r[stKey] ?? "").trim());
+    if (!a) { noAddr.push(x); return; }
+    x.st = a; add(st, a, x);
+    const rawCo = coKey ? String(x.r[coKey] ?? "").trim() : "";
+    if (!rawCo) return;
+    let ck = countyKey(rawCo); const known = countyKeysFor(a);
+    if (known && !known.has(ck) && known.has(ck + "city")) ck += "city";
+    if (known && !known.has(ck)) return;
+    x.co = rawCo; add(coBy[a] = coBy[a] || {}, ck, x);
+  });
+  let coSt = RS.coSt; if (coSt === "NONE" && !noAddr.length) coSt = RS.coSt = "MI";
+  const co = coBy[coSt] || {};
+  const val = o => o ? (RS.metric === "amt" ? o.amt : o.n) : 0;
+  const fmt = o => !o ? "none" : `${o.n.toLocaleString("en-US")} household${o.n === 1 ? "" : "s"}${o.amt ? " · " + ovMoney(o.amt) : ""}`;
+  const cS = tdBuckets(Object.values(st).map(val)), cC = tdBuckets(Object.values(co).map(val));
+  const sel = RS.sel;
+  const usSvg = `<svg viewBox="${g.us.viewBox}" role="img" aria-label="Households by state">` +
+    g.us.states.map(s => `<path class="area${(sel && sel.type === "st" && sel.key === s.abbr) || s.abbr === coSt ? " on" : ""}" d="${s.d}" fill="${cS(val(st[s.abbr]))}" data-rsa="st|${s.abbr}|${esc(s.name)}" tabindex="0" role="button" aria-label="${esc(s.name)}: ${esc(fmt(st[s.abbr]))}" data-tip="${esc(s.name)}: ${esc(fmt(st[s.abbr]))}"></path>`).join("") +
+    tdDcMarker(g, st, val, cS, fmt, sel).replace(/data-area=/g, "data-rsa=") + `</svg>`;
+  const shapes = coSt === "NONE" ? null : countyShapesFor(coSt);
+  const coSvg = coSt === "NONE" ? `<p class="rc-muted">${noAddr.length} household${noAddr.length === 1 ? " has" : "s have"} no address on file; they're listed below.</p>`
+    : !coKey ? `<p class="rc-muted">No county column in the data.</p>`
+    : !shapes ? (CTY.failed ? `<p class="rc-muted">The county map for ${esc(stName(coSt))} couldn't be loaded.</p>` : `<div class="loading">Loading ${esc(stName(coSt))}'s counties…</div>`)
+    : `<svg viewBox="${shapes.viewBox}" role="img" aria-label="${esc(stName(coSt))} households by county">` +
+      shapes.list.map(c => { const o = co[c.key], sk = coSt + "~" + c.key;
+        return `<path class="area${sel && sel.type === "co" && sel.key === sk ? " on" : ""}" d="${c.d}" fill="${cC(val(o))}" data-rsa="co|${esc(sk)}|${esc(c.label)}" tabindex="0" role="button" aria-label="${esc(c.label)}: ${esc(fmt(o))}" data-tip="${esc(c.label)}: ${esc(fmt(o))}"></path>`; }).join("") + `</svg>`;
+  const stOpts = g.us.states.filter(s => s.abbr !== "DC").map(s => s.abbr).sort((a, b) => stName(a).localeCompare(stName(b)));
+  const coPick = `<select id="rs-cost" aria-label="State for the county map">${stOpts.map(a => `<option value="${a}"${a === coSt ? " selected" : ""}>${esc(stName(a))}${st[a] ? " (" + st[a].n.toLocaleString("en-US") + ")" : ""}</option>`).join("")}${noAddr.length ? `<option value="NONE"${coSt === "NONE" ? " selected" : ""}>No address on file (${noAddr.length})</option>` : ""}</select>`;
+  // The list: the picked place, or the no-address households
+  const picked = coSt === "NONE" && (!sel || sel.type !== "st") ? { label: "No address on file", rows: noAddr }
+    : !sel ? null : sel.type === "st" ? { label: sel.label, rows: (st[sel.key] || { rows: [] }).rows }
+    : (() => { const [s2, k2] = sel.key.split("~"); return { label: sel.label + ", " + s2, rows: ((coBy[s2] || {})[k2] || { rows: [] }).rows }; })();
+  const total = shown.reduce((t, x) => t + x.v, 0), staleN = on.filter(x => x.stale).length;
+  const summary = !on.length ? `Check at least one group above.`
+    : `${shown.length.toLocaleString("en-US")} household${shown.length === 1 ? "" : "s"}${total ? " · " + ovMoney(total) : ""}${AM.loaded && !RS.stale ? ` · <b class="rs-old">${staleN.toLocaleString("en-US")} not visited in a year</b>` : ""}${Object.keys(st).length ? ` · ${Object.keys(st).length} state${Object.keys(st).length === 1 ? "" : "s"}` : ""}`;
+  box.innerHTML = head + `
+    <p class="rs-sum">${summary}</p>
+    <div class="td-maps rs-maps">
+      <div class="chart"><h4>By state</h4>${usSvg}</div>
+      <div class="chart td-cochart"><h4 class="td-coh">${coPick}${coSt === "NONE" ? "" : " by county"}</h4>${coSvg}</div>
+    </div>
+    <div class="td-legend">Fewer ${TD_SCALE.map(c => `<i style="background:${c}"></i>`).join("")} More <span style="margin-left:12px">Grey = none</span></div>
+    ${picked ? rsList(picked, cityKey) : `<p class="rs-hint">Click a state or county to see its households.</p>`}`;
+  tdFitCounty(box);
+  // wiring
+  box.querySelectorAll("[data-rsg]").forEach(c => c.onchange = () => { RS.inc[c.dataset.rsg] = c.checked; rsRender(); });
+  box.querySelectorAll("[data-rsm]").forEach(b => b.onclick = () => { RS.metric = b.dataset.rsm; rsRender(); });
+  if ($("rs-stale")) $("rs-stale").onchange = e => { RS.stale = e.target.checked; rsRender(); };
+  $("rs-cost").onchange = e => { RS.coSt = e.target.value; if (RS.sel && RS.sel.type === "co") RS.sel = null; if (RS.coSt === "NONE") RS.sel = null; rsRender(); };
+  box.querySelectorAll("[data-rsa]").forEach(p => {
+    p.onclick = () => { const [type, k, label] = p.dataset.rsa.split("|");
+      RS.sel = RS.sel && RS.sel.type === type && RS.sel.key === k ? null : { type, key: k, label };
+      if (type === "st" && k !== "DC") RS.coSt = k; rsRender();
+      const l = $("rs-list"); if (l && RS.sel) l.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+    p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onclick(); } };
+  });
+  if ($("rs-clear")) $("rs-clear").onclick = () => { RS.sel = null; if (RS.coSt === "NONE") RS.coSt = "MI"; rsRender(); };
+  if ($("rs-sort")) $("rs-sort").onchange = e => { RS.sort = e.target.value; rsRender(); };
+  if (picked) box.querySelectorAll("[data-rsr]").forEach(b => b.onclick = () => openDrawer(RS._rows[+b.dataset.rsr].r));
+}
+function rsList(picked, cityKey) {
+  const where = x => cityKey && x.r[cityKey] ? String(x.r[cityKey]) : x.co ? x.co + (/county|parish|city|borough/i.test(x.co) ? "" : " Co.") : "";
+  const rows = picked.rows.slice().sort((a, b) =>
+    RS.sort === "visit" ? (a.visit ? a.visit.d : "0000").localeCompare(b.visit ? b.visit.d : "0000") || b.v - a.v
+    : RS.sort === "place" ? where(a).localeCompare(where(b)) || b.v - a.v
+    : RS.sort === "name" ? String(a.r.Name).localeCompare(String(b.r.Name))
+    : RS_GROUPS.findIndex(x => x.k === a.g) - RS_GROUPS.findIndex(x => x.k === b.g) || b.v - a.v);
+  RS._rows = rows;
+  const total = rows.reduce((t, x) => t + x.v, 0);
+  const grp = k => RS_GROUPS.find(x => x.k === k);
+  return `<div class="card rs-list" id="rs-list">
+    <div class="card-head"><div><h2>${esc(picked.label)}</h2><div class="sub">${rows.length.toLocaleString("en-US")} household${rows.length === 1 ? "" : "s"}${total ? " · " + ovMoney(total) : ""} · click a name for details and the Raiser's Edge link</div></div>
+      <div class="card-tools"><label>Sort <select id="rs-sort">
+        <option value="value"${RS.sort === "value" ? " selected" : ""}>Group, then largest</option>
+        <option value="visit"${RS.sort === "visit" ? " selected" : ""}>Longest since a visit</option>
+        <option value="place"${RS.sort === "place" ? " selected" : ""}>${cityKey ? "City" : "County"}</option>
+        <option value="name"${RS.sort === "name" ? " selected" : ""}>Name</option></select></label>
+        <button type="button" class="btn" id="rs-clear">Close</button></div></div>
+    ${!rows.length ? `<p class="rc-muted">No households here with these boxes checked.</p>` : `<div class="bs-tablewrap"><table class="bs rs-tbl"><thead><tr>
+      <th class="txt">Household</th><th class="txt">${cityKey ? "City" : "County"}</th><th class="txt">Where they stand</th><th class="txt">Last visit</th><th class="txt">Open proposals</th><th class="txt">Fundraiser</th></tr></thead><tbody>
+      ${rows.map((x, i) => { const gg = grp(x.g), lc = x.r["Last Action Date"];
+        return `<tr><td class="txt"><button type="button" class="hm-conbtn" data-rsr="${i}">${esc(x.r.Name || "")}</button></td>
+        <td class="txt">${esc(where(x) || "–")}</td>
+        <td class="txt"><span class="rs-dot" style="background:${gg.c}"></span>${esc(rsStanding(x.r, x.g))}</td>
+        <td class="txt">${rsVisitText(x.visit)}${lc ? `<small>last contact ${esc(fmtDate(lc))}${x.r["Last Action Category"] ? " · " + esc(x.r["Last Action Category"]) : ""}</small>` : ""}</td>
+        <td class="txt">${!OP.loaded ? (OP.loading ? "…" : "–") : x.opps ? `<span class="tag dn">${x.opps} open</span>` : "–"}</td>
+        <td class="txt">${esc(x.r.Solicitor || "–")}</td></tr>`; }).join("")}
+      </tbody></table></div>`}
+  </div>`;
+}
+// Open the page: start the visit and proposal data, and redraw as they arrive
+function rsOpen() {
+  if (!AM.loaded && !AM.loading) { AM.err = ""; amLoad(); }
+  if (!OP.loaded && !OP.loading) opLoad();
+  rsRender();
+  clearInterval(RS.timer); let n = 0;
+  RS.timer = setInterval(() => { n++; const page = document.querySelector('[data-hmpage="Roadshow"]');
+    if (!page || page.hidden || $("panel-Home").hidden) { clearInterval(RS.timer); return; }
+    if ((AM.loaded || AM.err) && (OP.loaded || !OP.loading)) { rsRender(); clearInterval(RS.timer); }
+    else if (n % 3 === 0) rsRender();
+    if (n > 120) clearInterval(RS.timer); }, 1000);
+}
 
 /* ===== Data Cleanup (Reporting menu) =====
    One place for the checks the Hub already runs elsewhere, as lists to work through in RE:
@@ -8938,6 +9163,9 @@ function homeShow() {
     HM.want.ops = true;
     if (!OP.loaded && !OP.loading) opLoad();                      // opening the page starts the opportunity data
     if (HM.prop === "open") homeOpenRender(); else opEnsure();
+  } else if (HM.page === "Roadshow") {
+    HM.want.acts = HM.want.ops = true;
+    rsOpen();
   }
 }
 document.querySelectorAll("[data-hmp]").forEach(b => b.addEventListener("click", () => { HM.page = b.dataset.hmp; closeDrawer(); homeShow(); }));
