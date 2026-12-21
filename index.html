@@ -1127,6 +1127,12 @@
   .rc-new td{background:#EAF5EE}
   .rc-files a{margin-right:12px;white-space:nowrap}
   .rc-muted{color:var(--muted)}
+  /* Data Cleanup */
+  .rp-switch{margin:0 0 16px}
+  .dc-views{margin:0 0 16px;flex-wrap:wrap}
+  .dc-tbl td small{display:block;color:var(--muted);font-size:12px}
+  .dc-var{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:2px 6px 2px 0;background:#fff}
+  .dc-var b{color:var(--navy);margin-left:4px}
 </style>
 </head>
 <body>
@@ -1140,13 +1146,9 @@
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
-    <!-- Reporting: Reporting-team tools (Reporting access). Future cleanup projects go in this menu too. -->
-    <div class="tabmenu" id="reporting-menu" hidden>
-      <button class="tab has-menu" type="button" id="reporting-btn" aria-haspopup="true" aria-controls="reporting-pop" aria-expanded="false" aria-selected="false">Reporting</button>
-      <div class="tabpop" id="reporting-pop" role="menu" hidden>
-        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Receipts" data-access="Reporting" aria-selected="false" hidden>Run Daily Gift Receipts</a>
-      </div>
-    </div>
+    <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
+         Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" hidden>Reporting</a>
     <div class="tabmenu" id="other-menu" hidden>
       <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
       <div class="tabpop" id="other-pop" role="menu" hidden>
@@ -1665,8 +1667,13 @@
   <!-- Gift Receipts: runs "Receipts – 2027 Daily Gift Receipts" through the "Hub – Receipts" flow and lists the batch files (Reporting access) -->
   <section class="panel" id="panel-Receipts" hidden>
     <div class="head">
-      <div><h1>Run Daily Gift Receipts</h1><div class="asof">Reporting · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
+      <div><h1>Reporting</h1><div class="asof">Run Daily Gift Receipts · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
     </div>
+    <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
+      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
+    </div>
+
     <div class="card">
       <div class="card-head"><div><h2>Make receipts</h2><div class="sub">Pick the gift date (the day the gifts came in or were deposited). It takes a few minutes.</div></div></div>
       <div class="rc-form">
@@ -1683,6 +1690,25 @@
         <div class="card-tools"><button type="button" class="btn" id="rc-refresh">Refresh</button></div></div>
       <div id="rc-list"><div class="loading">Loading…</div></div>
     </div>
+  </section>
+  <!-- Data Cleanup (Reporting menu): things to fix in Raiser's Edge, gathered from what the Hub already loads. Work in progress. -->
+  <section class="panel" id="panel-Cleanup" hidden>
+    <div class="head">
+      <div><h1>Reporting</h1><div class="asof">Data Cleanup · records to fix in Raiser's Edge, from the data the Hub already loads · work in progress</div></div>
+    </div>
+    <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
+      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
+    </div>
+
+    <div class="segbtn dc-views" role="group" aria-label="Cleanup list">
+      <button type="button" data-dcv="Proposals" aria-pressed="true">Opportunities &amp; pledges</button>
+      <button type="button" data-dcv="Addresses" aria-pressed="false">Addresses &amp; counties</button>
+      <button type="button" data-dcv="Deceased" aria-pressed="false">Deceased</button>
+      <button type="button" data-dcv="Actions" aria-pressed="false">Actions</button>
+      <button type="button" data-dcv="Media" aria-pressed="false">Media names</button>
+    </div>
+    <div id="dc-body"></div>
   </section>
   <section class="panel" id="panel-Retention" hidden>
     <div class="head">
@@ -1851,15 +1877,20 @@ let PROJ_VIEW = "Overview";
 // Advancement Reports holds two pages too: Board Slides / Other (panel-BoardSlides) and Donor Retention (panel-Retention).
 // selectTab("Retention") opens Advancement Reports on Donor Retention. Someone with only one of the two accesses gets that one.
 let ADV_PAGE = "BoardSlides";
+// Reporting holds Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup); RP_PAGE is the one showing.
+// selectTab("Receipts") or selectTab("Cleanup") opens Reporting on that view.
+let RP_PAGE = "Receipts";
 function selectTab(name) {
   if (name === "Overview" || name === "Households") { PROJ_VIEW = name; name = "Projections"; }
   if (name === "Activity") { HM.page = "Recent"; name = "Home"; }   // Recent Activity now lives in Home › My Recent Activity
   if (name === "Retention") { ADV_PAGE = "Retention"; name = "BoardSlides"; }
+  if (name === "Receipts" || name === "Cleanup") { RP_PAGE = name; name = "Reporting"; }
   if (name === "BoardSlides") {
     if (!allowed("Board Slides") && allowed("Retention")) ADV_PAGE = "Retention";
     if (!allowed("Retention")) ADV_PAGE = "BoardSlides";
   }
-  const page = name === "Projections" ? PROJ_VIEW : name === "BoardSlides" ? ADV_PAGE : name;
+  const page = name === "Projections" ? PROJ_VIEW : name === "BoardSlides" ? ADV_PAGE : name === "Reporting" ? RP_PAGE : name;
+  document.querySelectorAll("[data-rpv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rpv === RP_PAGE));
   if (typeof advPressed === "function") advPressed();
   document.querySelectorAll("[data-projv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.projv === PROJ_VIEW));
   document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name));
@@ -1873,7 +1904,8 @@ function selectTab(name) {
   if (page === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
-  if (name === "Receipts") rcOpen();
+  if (page === "Receipts") rcOpen();
+  if (page === "Cleanup") dcOpen();
   if (name === "Media" && typeof mdOpen === "function") mdOpen();
   if (name === "Tulip" && !TU.loaded && !TU.loading) tuLoad();
   if (name === "Intern" && !IN.loaded && !IN.loading) inLoad();
@@ -1884,6 +1916,7 @@ function selectTab(name) {
   if (page === "Households" && !OP.loaded && !OP.loading) opLoad();   // for the Date asked / Date funded columns
 }
 document.querySelectorAll("[data-projv]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.projv)));
+document.querySelectorAll("[data-rpv]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.rpv)));
 /* Tabs are real links to the Hub's page in Raiser's Edge, so right-click → "Open link in new tab"
    and middle-click work. The Hub only runs inside RE, so the link opens the Hub page, and a short
    note left in this browser tells the new copy which tab to open. The note expires after 30 seconds. */
@@ -2054,6 +2087,159 @@ function rcRun() {
 $("rc-run").addEventListener("click", rcRun);
 $("rc-refresh").addEventListener("click", () => rcList());
 $("rc-range").addEventListener("change", () => { $("rc-to-wrap").hidden = !$("rc-range").checked; if ($("rc-range").checked && !$("rc-to").value) $("rc-to").value = $("rc-from").value; });
+
+/* ===== Data Cleanup (Reporting menu) =====
+   One place for the checks the Hub already runs elsewhere, as lists to work through in RE:
+     Opportunities & pledges  the flags from Proposal Management (opFlag), with the same "Reviewed: OK" marks (Hub - Data Checks)
+     Addresses & counties     households whose state or county in RE doesn't match a real place, or that have none
+     Deceased                 households marked Deceased in the Projections workbook (couples may need only one spouse marked)
+     Actions                  actions Action Management leaves out: 2022 Projections, Never Completed, blank type, no constituent
+     Media names              media outlets entered more than one way
+   It uses data that's already loaded (Projections, opportunities, actions), so it costs nothing extra to open.
+   To add a list: add a button to .dc-views, a counter in dcCount and a branch in dcRender. */
+const DC = { view: "Proposals", showOk: false, issue: "", refs: [], timer: null };
+function dcOpen() {
+  if (ROWS.length && typeof opLoad === "function" && !OP.loaded && !OP.loading) opLoad();
+  if (typeof chkLoad === "function" && !CHK.loaded && !CHK.loading) chkLoad();
+  if (typeof amLoad === "function" && !AM.loaded && !AM.loading) amLoad();
+  if (!GEO.data && typeof loadGeo === "function") loadGeo().then(dcRefresh, dcRefresh);
+  if (!CTY.data && !CTY.failed && !CTY.loading && typeof loadCounties === "function") loadCounties().then(dcRefresh, dcRefresh);
+  dcRender();
+  // The lists fill in as their data finishes loading
+  clearInterval(DC.timer);
+  let n = 0;
+  DC.timer = setInterval(() => {
+    n++; dcRefresh();
+    if ((OP.loaded || !ROWS.length) && (AM.loaded || AM.err) && (CHK.loaded || n > 30) || n > 90) clearInterval(DC.timer);
+  }, 1000);
+}
+const dcVisible = () => { const p = $("panel-Cleanup"); return p && !p.hidden; };
+function dcRefresh() { if (dcVisible()) dcRender(); }
+document.querySelectorAll("[data-dcv]").forEach(b => b.addEventListener("click", () => { DC.view = b.dataset.dcv; DC.issue = ""; dcRender(); }));
+
+// A household name that opens the Projections side panel (with its Open in RE button)
+function dcHh(r) { DC.refs.push(r); return `<button type="button" class="hm-conbtn" data-dcr="${DC.refs.length - 1}">${esc(r.Name || "(no name)")}</button>`; }
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-dcr]"); if (!b) return;
+  const r = DC.refs[+b.dataset.dcr]; if (r && typeof openDrawer === "function") { e.preventDefault(); openDrawer(r); }
+});
+
+// ---- the checks ----
+function dcAddressIssues() {
+  const ks = ROWS.length ? Object.keys(ROWS[0]) : [];
+  const stKey = ks.find(k => /preferred state/i.test(k)) || ks.find(k => /^state$/i.test(k));
+  const coKey = ks.find(k => /preferred county/i.test(k)) || ks.find(k => /^county$/i.test(k));
+  if (!stKey) return { list: [], note: "The Projections data has no Preferred State column, so addresses can't be checked." };
+  const out = [];
+  ROWS.forEach(r => {
+    if (!String(r.Name ?? "").trim() || isUnderLine(r)) return;
+    const rawSt = String(r[stKey] ?? "").trim(), rawCo = coKey ? String(r[coKey] ?? "").trim() : "";
+    if (!rawSt) { out.push({ r, st: "", co: rawCo, kind: "No address", why: "No state or address on file" }); return; }
+    const a = stateAbbr(rawSt);
+    if (!a) { out.push({ r, st: rawSt, co: rawCo, kind: "State", why: `“${rawSt}” isn't a US state` }); return; }
+    if (!coKey) return;
+    if (!rawCo) { out.push({ r, st: a, co: "", kind: "No county", why: "No county on file" }); return; }
+    let ck = countyKey(rawCo); const known = countyKeysFor(a);
+    if (known && !known.has(ck) && known.has(ck + "city")) ck += "city";
+    if (known && !known.has(ck)) out.push({ r, st: a, co: rawCo, kind: "County", why: `“${rawCo}” isn't a county in ${US_NAMES[a] || a}` });
+  });
+  const note = !coKey ? "The Projections data has no county column, so only states are checked."
+    : !CTY.data ? (CTY.failed ? "The county list for other states couldn't load, so counties are only checked in Michigan." : "Loading the county list for other states…") : "";
+  return { list: out, note };
+}
+const dcDeceased = () => ROWS.filter(r => String(r.Name ?? "").trim() && isDeceased(r));
+function dcMediaVariants() {
+  const by = {};
+  (AM.media || []).forEach(m => {
+    const name = String(m.org || "").trim(); if (!name) return;
+    const k = name.toLowerCase().replace(/^the\s+/, "").replace(/['\u2019]s\b/g, "").replace(/[^a-z0-9]/g, "");   // "Michigan's Big Show" = "Michigan Big Show"
+    if (!k) return;
+    (by[k] = by[k] || {})[name] = ((by[k] || {})[name] || 0) + 1;
+  });
+  return Object.values(by).filter(g => Object.keys(g).length > 1)
+    .map(g => Object.entries(g).sort((a, b) => b[1] - a[1])).sort((a, b) => a[0][0].localeCompare(b[0][0]));
+}
+function dcCount(view) {
+  if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length : null;
+  if (view === "Addresses") return ROWS.length ? dcAddressIssues().list.length : null;
+  if (view === "Deceased") return ROWS.length ? dcDeceased().length : null;
+  if (view === "Actions") return AM.loaded ? (AM.skipped || []).length : null;
+  if (view === "Media") return AM.loaded ? dcMediaVariants().length : null;
+  return null;
+}
+
+// ---- drawing ----
+const dcWait = what => `<div class="loading">Loading ${esc(what)}…</div>`;
+const dcNoData = what => `<div class="notice"><p>${esc(what)}</p></div>`;
+const dcTable = (heads, rows) => `<div class="bs-tablewrap"><table class="bs dc-tbl"><thead><tr>${heads.map(h => `<th class="txt">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+function dcRender() {
+  const body = $("dc-body"); if (!body) return;
+  DC.refs = [];
+  document.querySelectorAll("[data-dcv]").forEach(b => {
+    const n = dcCount(b.dataset.dcv);
+    b.setAttribute("aria-pressed", b.dataset.dcv === DC.view);
+    b.innerHTML = esc(b.textContent.replace(/\s*\(\d[\d,]*\)$/, "")) + (n === null ? "" : ` (${n.toLocaleString("en-US")})`);
+  });
+  const v = DC.view;
+  if (v === "Proposals") {
+    if (!ROWS.length) { body.innerHTML = dcNoData("Opportunities need Projections access."); return; }
+    if (!OP.loaded) { body.innerHTML = OP.loading ? dcWait("opportunities") : dcNoData("Opportunities didn't load. Open Home › Proposal Management to retry."); return; }
+    const flagged = OP.rows.filter(o => o.flag), todo = flagged.filter(opNeeds), ok = flagged.length - todo.length;
+    const list = (DC.showOk ? flagged : todo).sort((a, b) => String(a.flag).localeCompare(String(b.flag)) || String(a.householdName || "").localeCompare(String(b.householdName || "")));
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Opportunities &amp; pledges to check</h2>
+        <div class="sub">The same flags as Home › Proposal Management. ${CHK.canEdit ? "Mark OK hides a flag you've checked (for everyone), with an optional note." : "Marks are added by people with Edit Permissions (Projections)."}</div></div>
+        <div class="card-tools"><label><input type="checkbox" id="dc-showok"${DC.showOk ? " checked" : ""}> Show the ${ok.toLocaleString("en-US")} already marked OK</label></div></div>
+      ${!list.length ? `<p class="rc-muted">Nothing to check. 🎉</p>` : dcTable(["Household", "Opportunity", "Status", "Assigned fundraiser", "Check"],
+        list.map(o => `<tr><td class="txt">${oppNameBtn(o)}</td><td class="txt">${esc(o.name)}<small>${esc(o.purpose || "")}</small></td>
+          <td class="txt">${esc(o.status || o.group || "")}</td><td class="txt">${esc(o.assigned || "None")}</td><td class="txt dc-chk">${opChkCell(o)}</td></tr>`))}</div>`;
+    const s = $("dc-showok"); if (s) s.onchange = () => { DC.showOk = s.checked; dcRender(); };
+    return;
+  }
+  if (v === "Addresses") {
+    if (!ROWS.length) { body.innerHTML = dcNoData("Addresses need Projections access."); return; }
+    const { list, note } = dcAddressIssues();
+    const kinds = ["No address", "State", "No county", "County"], label = { "No address": "No address on file", State: "State isn't real", "No county": "No county", County: "County isn't in that state" };
+    const shown = DC.issue ? list.filter(x => x.kind === DC.issue) : list;
+    shown.sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || String(a.r.Name).localeCompare(String(b.r.Name)));
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Addresses &amp; counties</h2>
+        <div class="sub">Households on the Projections list (preferred address) whose state or county doesn't line up with a real place. Fix the address in RE; it clears on the next Projections update.${note ? " " + esc(note) : ""}</div></div>
+        <div class="card-tools"><label>Show <select id="dc-issue"><option value="">All (${list.length.toLocaleString("en-US")})</option>${kinds.map(k => `<option value="${k}"${k === DC.issue ? " selected" : ""}>${esc(label[k])} (${list.filter(x => x.kind === k).length.toLocaleString("en-US")})</option>`).join("")}</select></label></div></div>
+      ${!shown.length ? `<p class="rc-muted">Nothing to fix here.</p>` : dcTable(["Household", "Fundraiser", "State in RE", "County in RE", "Problem"],
+        shown.map(x => `<tr><td class="txt">${dcHh(x.r)}${decTag(x.r)}</td><td class="txt">${esc(x.r.Solicitor || "")}</td><td class="txt">${esc(x.st || "–")}</td><td class="txt">${esc(x.co || "–")}</td><td class="txt">${esc(x.why)}</td></tr>`))}</div>`;
+    const s = $("dc-issue"); if (s) s.onchange = () => { DC.issue = s.value; dcRender(); };
+    return;
+  }
+  if (v === "Deceased") {
+    if (!ROWS.length) { body.innerHTML = dcNoData("This list needs Projections access."); return; }
+    const cur = KEYS.total, list = dcDeceased().map(r => ({ r, amt: cur ? num(r[cur]) : 0 }))
+      .sort((a, b) => b.amt - a.amt || String(a.r.Name).localeCompare(String(b.r.Name)));
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Households marked deceased</h2>
+        <div class="sub">From the Projections workbook's Deceased column. For couples, check whether only one spouse died and the household should stay active; for others, whether they should still be assigned or projected.</div></div></div>
+      ${!list.length ? `<p class="rc-muted">No households are marked deceased.</p>` : dcTable(["Household", "Fundraiser", "Prospect status", (cur || "This year").replace("Money In ", "") + " (in + projected)", "Look at"],
+        list.map(x => { const why = [x.amt > 0 ? "On this year's projections" : "", plAssigned(x.r) ? "Still assigned to a fundraiser" : ""].filter(Boolean).join(" · ") || "–";
+          return `<tr><td class="txt">${dcHh(x.r)}</td><td class="txt">${esc(x.r.Solicitor || "")}</td><td class="txt">${esc(x.r["Prospect Status"] || "–")}</td><td>${x.amt > 0 ? money(x.amt) : "–"}</td><td class="txt">${esc(why)}</td></tr>`; }))}</div>`;
+    return;
+  }
+  if (v === "Actions") {
+    if (!AM.loaded) { body.innerHTML = AM.loading ? dcWait("actions") : dcNoData(AM.err || "Actions didn't load. Open Home › Action Management to retry."); return; }
+    const list = (AM.skipped || []).slice().sort((a, b) => String(b.d || "").localeCompare(String(a.d || "")));
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Actions left out of Action Management</h2>
+        <div class="sub">Actions since 1/1/2024 that the Hub skips because of how they're entered: Type "2022 Projections" or "Never Completed", Status "Never Completed", no Type, or no constituent. Fix or delete them in RE.</div></div></div>
+      ${!list.length ? `<p class="rc-muted">Nothing left out.</p>` : dcTable(["Date", "Type", "Status", "Constituent", "Problem", ""],
+        list.map(x => `<tr><td>${esc(x.d ? fmtDate(x.d) : x.rawDate || "–")}</td><td class="txt">${esc(x.type || "(blank)")}</td><td class="txt">${esc(x.status || "–")}</td>
+          <td class="txt">${esc(x.name || "(none)")}</td><td class="txt">${esc(x.why)}</td><td>${x.id ? `<a href="${esc(ACTION_URL(x.id))}">Open in RE</a>` : ""}</td></tr>`))}</div>`;
+    return;
+  }
+  if (v === "Media") {
+    if (!AM.loaded) { body.innerHTML = AM.loading ? dcWait("actions") : dcNoData(AM.err || "Actions didn't load."); return; }
+    const groups = dcMediaVariants();
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Media outlets entered more than one way</h2>
+        <div class="sub">From Media / Interviews actions (Media: Organization). Pick one spelling and update the others in RE, so each outlet counts once.</div></div></div>
+      ${!groups.length ? `<p class="rc-muted">No duplicate spellings found.</p>` : dcTable(["Spellings in RE (number of actions)"],
+        groups.map(g => `<tr><td class="txt">${g.map(([name, n]) => `<span class="dc-var">${esc(name)} <b>${n}</b></span>`).join("")}</td></tr>`))}</div>`;
+  }
+}
+
 
 /* ===== Mailing Program =====
    Data comes from the "Hub - Mailing Program" flow, which runs the Hub Export
@@ -5509,6 +5695,8 @@ document.addEventListener("click", e => {
   const o = (OP.rows || []).find(x => opId(x) === b.dataset.oppid);
   if (o && typeof homeOppPanel === "function") { e.preventDefault(); homeOppPanel(o); }
 });
+// Redraw every list that shows checks (Proposal Management and Reporting › Data Cleanup)
+function chkRefresh() { if (typeof ooRender === "function") ooRender(); if (typeof dcRefresh === "function") dcRefresh(); }
 const opNeeds = o => !!o.flag && !CHK.marks.has(opKey(o));   // flagged and not marked OK
 function chkPost(payload) {
   return client.getUserIdentityToken().then(token => fetch(DATACHECK_URL, { method: "POST", body: JSON.stringify(Object.assign({ token }, payload)) }));
@@ -5522,7 +5710,7 @@ function chkLoad() {
       CHK.marks = new Map((d && Array.isArray(d.marks) ? d.marks : []).filter(m => m && m.key).map(m => [m.key, m]));
       CHK.canEdit = !!(d && d.canEdit === true);
       CHK.loaded = true;
-      if (OP.loaded) ooRender();
+      if (OP.loaded) chkRefresh();
     })
     .catch(() => {})
     .finally(() => { CHK.loading = false; });
@@ -5544,7 +5732,7 @@ function opChkCell(o) {
 }
 function chkSave(k, note) {
   const o = OP.rows.find(x => x.flag && opKey(x) === k); if (!o) return;
-  CHK.busy = k; delete CHK.err[k]; ooRender();
+  CHK.busy = k; delete CHK.err[k]; chkRefresh();
   chkPost({ action: "mark", type: "Opportunity", id: opId(o), name: o.householdName || o.name, flag: o.flag, note: note || "" })
     .then(async res => {
       if (res.status === 403) throw new Error("You don't have permission to mark checks.");
@@ -5552,10 +5740,10 @@ function chkSave(k, note) {
       CHK.marks.set(k, { key: k, note: note || "", by: "you", on: "just now" }); CHK.editing = "";
     })
     .catch(e => { CHK.err[k] = e.message || "Didn't save. Try again."; })
-    .finally(() => { CHK.busy = ""; ooRender(); });
+    .finally(() => { CHK.busy = ""; chkRefresh(); });
 }
 function chkUndo(k) {
-  CHK.busy = k; delete CHK.err[k]; ooRender();
+  CHK.busy = k; delete CHK.err[k]; chkRefresh();
   chkPost({ action: "unmark", key: k })
     .then(res => {
       if (res.status === 403) throw new Error("You don't have permission to undo checks.");
@@ -5563,14 +5751,14 @@ function chkUndo(k) {
       CHK.marks.delete(k);
     })
     .catch(e => { CHK.err[k] = e.message || "Didn't undo. Try again."; })
-    .finally(() => { CHK.busy = ""; ooRender(); });
+    .finally(() => { CHK.busy = ""; chkRefresh(); });
 }
 // One click handler for the whole opportunities list
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-chk-mark],[data-chk-save],[data-chk-cancel],[data-chk-undo]");
-  if (!b || !b.closest("#oo-body")) return;
-  if (b.dataset.chkMark) { CHK.editing = b.dataset.chkMark; ooRender(); const n = document.querySelector(`[data-chk-note="${CSS.escape(CHK.editing)}"]`); if (n) n.focus(); }
-  else if (b.dataset.chkCancel) { CHK.editing = ""; ooRender(); }
+  if (!b || !(b.closest("#oo-body") || b.closest("#dc-body"))) return;
+  if (b.dataset.chkMark) { CHK.editing = b.dataset.chkMark; chkRefresh(); const n = document.querySelector(`[data-chk-note="${CSS.escape(CHK.editing)}"]`); if (n) n.focus(); }
+  else if (b.dataset.chkCancel) { CHK.editing = ""; chkRefresh(); }
   else if (b.dataset.chkSave) { const n = document.querySelector(`[data-chk-note="${CSS.escape(b.dataset.chkSave)}"]`); chkSave(b.dataset.chkSave, n ? n.value.trim() : ""); }
   else if (b.dataset.chkUndo) chkUndo(b.dataset.chkUndo);
 });
@@ -6356,7 +6544,9 @@ function amBuild(csv) {
     const m = x.match(/^(.*?)\s+\d+\s+\d+\s+Description$/i); return m ? { i, k: m[1] } : null;
   }).filter(Boolean);
   const cats = new Set(AM_CATS.map(c => c[0]));
-  const rows = [], media = [], left = { media: 0, junk: 0, noCon: 0, otherCat: 0 };
+  const rows = [], media = [], left = { media: 0, junk: 0, noCon: 0, otherCat: 0 }, skipped = [];
+  // Actions left out for how they're entered, kept for Reporting › Data Cleanup
+  const skip = (g, why) => skipped.push({ id: g(ci.id), d: amIso(g(ci.date)), rawDate: g(ci.date), type: g(ci.type), status: g(ci.status), name: g(ci.name), why });
   // Media / Interviews: media interview and speaking engagement actions, with their "Media" custom fields
   const mf = re => h.findIndex(x => re.test(x));
   const mi = { kind: mf(/^Media \/ Speaking Engagement\b/i), org: mf(/^Media: Organization\b/i), medium: mf(/^Media: Medium\b/i),
@@ -6375,8 +6565,9 @@ function amBuild(csv) {
       continue;
     }
     // "Never Completed" can be the Type or the Status (RE leaves Completed checked on some of those)
-    if (!type || /^(2022 Projections|Never Completed)$/i.test(type) || /^Never Completed$/i.test(g(ci.status))) { left.junk++; continue; }
-    if (!g(ci.cid)) { left.noCon++; continue; }
+    if (!type || /^(2022 Projections|Never Completed)$/i.test(type) || /^Never Completed$/i.test(g(ci.status))) {
+      left.junk++; skip(g, !type ? "No action type" : /^2022 Projections$/i.test(type) ? "Type is 2022 Projections" : "Never Completed"); continue; }
+    if (!g(ci.cid)) { left.noCon++; skip(g, "No constituent on the action"); continue; }
     if (!cats.has(cat)) { left.otherCat++; continue; }
     const d = amIso(g(ci.date)); if (!d) { left.junk++; continue; }
     const frsRaw = [...new Set(frCols.map(g).filter(Boolean))];
@@ -6389,7 +6580,7 @@ function amBuild(csv) {
       noteTitle: noteTitleCols.map(g).filter(Boolean).join(" · "), notes: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"),
       note: { desc: g(noteF.desc), body: [...new Set(noteCols.map(g).filter(Boolean))].join("\n\n"), author: g(noteF.author), date: amIso(g(noteF.date)) } });
   }
-  return { rows, media, left, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length + (ci.sum >= 0 ? 1 : 0) > 0 };
+  return { rows, media, left, skipped, hasPri: ci.pri >= 0, hasNotes: noteCols.length + noteTitleCols.length + (ci.sum >= 0 ? 1 : 0) > 0 };
 }
 
 function amEnsure() { if (AM.loaded) amRender(); else if (!AM.loading) amLoad(); }
@@ -6419,7 +6610,7 @@ function amLoad() {
       if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
       const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
       if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
-      AM.rows = b.rows; AM.media = b.media; AM.left = b.left; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
+      AM.rows = b.rows; AM.media = b.media; AM.left = b.left; AM.skipped = b.skipped || []; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
       amRender();
       if (typeof homeUpRender === "function") homeUpRender();
