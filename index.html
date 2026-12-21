@@ -1157,6 +1157,17 @@
   .rs-list{margin-top:14px}
   .rs-tbl td small{display:block;color:var(--muted);font-size:12px}
   .rs-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  .rs-barh{min-width:230px}
+  .rs-leg{display:inline-flex;gap:3px;align-items:center;margin-left:8px;font-weight:500;color:var(--muted);font-size:11px}
+  .rs-leg i,.rs-tot i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 2px 0 6px;vertical-align:-1px}
+  .rs-bar2{display:flex;align-items:center;gap:8px;min-width:210px}
+  .rs-track{flex:1;height:14px;background:#EEF2F5;border-radius:4px;overflow:hidden}
+  .rs-fill{height:100%;display:flex;border-radius:4px;overflow:hidden}
+  .rs-fill span{height:100%;min-width:2px}
+  .rs-fill span+span{border-left:1px solid rgba(255,255,255,.7)}
+  .rs-bar2 b{font-weight:600;font-size:12.5px;min-width:44px;text-align:right}
+  .rs-none{color:var(--muted);font-size:12.5px}
+  .rs-tot span{white-space:nowrap;margin-right:10px;font-size:12.5px}
   .dc-section{border-top:1px solid var(--line);padding-top:14px;margin:0 0 16px}
   .dc-h{margin:0 0 10px;font-size:18px}
   .dc-views{flex-wrap:wrap}
@@ -2313,6 +2324,7 @@ function rsList(picked, cityKey) {
     : RS.sort === "name" ? String(a.r.Name).localeCompare(String(b.r.Name))
     : RS_GROUPS.findIndex(x => x.k === a.g) - RS_GROUPS.findIndex(x => x.k === b.g) || b.v - a.v);
   RS._rows = rows;
+  const maxTot = Math.max(0, ...rows.map(x => rsAmts(x.r).reduce((a, b) => a + b, 0)));
   const total = rows.reduce((t, x) => t + x.v, 0);
   const grp = k => RS_GROUPS.find(x => x.k === k);
   return `<div class="card rs-list" id="rs-list">
@@ -2325,23 +2337,42 @@ function rsList(picked, cityKey) {
         <button type="button" class="btn" id="rs-clear">Close</button></div></div>
     ${!rows.length ? `<p class="rc-muted">No households here with these boxes checked.</p>` : `<div class="bs-tablewrap"><table class="bs rs-tbl"><thead><tr>
       <th class="txt">Household</th><th class="txt">${cityKey ? "City" : "County"}</th><th class="txt">Where they stand</th>
-      <th>${esc(rsYear())} given</th><th>Speculative</th><th>QA</th><th>QIA</th>
+      <th class="txt rs-barh">Portfolio <span class="rs-leg">${RS_STAGES.map(x => `<i style="background:${x.c}" title="${esc(x.t)}"></i>${esc(x.s)}`).join(" ")}</span></th>
       <th class="txt">Last visit</th><th class="txt">Open proposals</th><th class="txt">Fundraiser</th></tr></thead><tbody>
       ${rows.map((x, i) => { const gg = grp(x.g), lc = x.r["Last Action Date"];
         return `<tr><td class="txt"><button type="button" class="hm-conbtn" data-rsr="${i}">${esc(x.r.Name || "")}</button></td>
         <td class="txt">${esc(where(x) || "–")}</td>
         <td class="txt"><span class="rs-dot" style="background:${gg.c}"></span>${esc(rsStanding(x.r, x.g))}</td>
-        ${rsAmts(x.r).map(v => `<td>${v > 0 ? short(v) : "–"}</td>`).join("")}
+        <td class="txt">${rsBar(x.r, maxTot)}</td>
         <td class="txt">${rsVisitText(x.visit)}${lc ? `<small>last contact ${esc(fmtDate(lc))}${x.r["Last Action Category"] ? " · " + esc(x.r["Last Action Category"]) : ""}</small>` : ""}</td>
         <td class="txt">${!OP.loaded ? (OP.loading ? "…" : "–") : x.opps ? `<span class="tag dn">${x.opps} open</span>` : "–"}</td>
         <td class="txt">${esc(x.r.Solicitor || "–")}</td></tr>`; }).join("")}
       </tbody><tfoot><tr><td class="txt" colspan="3">Total (${rows.length.toLocaleString("en-US")})</td>
-        ${[0, 1, 2, 3].map(i => { const t = rows.reduce((a, x) => a + rsAmts(x.r)[i], 0); return `<td>${t > 0 ? short(t) : "–"}</td>`; }).join("")}
+        <td class="txt rs-tot">${RS_STAGES.map((x, i) => { const t = rows.reduce((a, y) => a + rsAmts(y.r)[i], 0); return t > 0 ? `<span><i style="background:${x.c}"></i>${esc(x.s)} ${short(t)}</span>` : ""; }).join("") || "–"}</td>
         <td colspan="3"></td></tr></tfoot></table></div>`}
   </div>`;
 }
-// The four numbers in the list: money in this year, Speculative, Qualified Active, Qualified Inactive
-const rsAmts = r => [KEYS.curYear ? Math.max(0, num(r[KEYS.curYear])) : 0, num(r["Speculative"]), num(r["Qualified Active"]), num(r["Qualified Inactive"])];
+// The portfolio bar: the same stages and colors as Home's "What is my portfolio worth?" (prFull),
+// further from a gift on the left, closer on the right
+const RS_STAGES = [
+  { t: "Qualified Inactive", s: "QIA", c: "#8E8366" },
+  { t: "Qualified Active", s: "QA", c: "#A8822C" },
+  { t: "Speculative", s: "Spec", c: "#C59A3C" },
+  { t: "Projected, not yet in", s: "Projected", c: "#006C85" },
+  { t: "In the door", s: "In", c: "#004B5D" }];
+const rsAmts = r => {
+  const inDoor = KEYS.curYear ? Math.max(0, num(r[KEYS.curYear])) : 0;
+  const out = r["Outstanding Projected"] !== undefined ? Math.max(0, num(r["Outstanding Projected"])) : Math.max(0, num(r[KEYS.total]) - inDoor);
+  return [num(r["Qualified Inactive"]), num(r["Qualified Active"]), num(r["Speculative"]), out, inDoor].map(v => v > 0 ? v : 0);
+};
+// One household's bar; its length is its total next to the biggest household in the list
+function rsBar(r, maxTot) {
+  const a = rsAmts(r), tot = a.reduce((x, y) => x + y, 0);
+  if (!tot) return `<span class="rs-none">Nothing rated or projected</span>`;
+  const tip = RS_STAGES.map((x, i) => a[i] ? `${x.t} ${short(a[i])}` : "").filter(Boolean).join(" · ");
+  return `<div class="rs-bar2" title="${esc(tip)}"><div class="rs-track"><div class="rs-fill" style="width:${Math.max(4, tot / (maxTot || tot) * 100).toFixed(1)}%">` +
+    RS_STAGES.map((x, i) => a[i] ? `<span style="flex:${a[i]};background:${x.c}"></span>` : "").join("") + `</div></div><b>${short(tot)}</b></div>`;
+}
 // Open the page: start the visit and proposal data, and redraw as they arrive
 function rsOpen() {
   if (!AM.loaded && !AM.loading) { AM.err = ""; amLoad(); }
