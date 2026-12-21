@@ -1133,7 +1133,7 @@
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
   /* Fundraiser Roadshow */
   .rs-banner{margin:0 0 14px;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-  .rs-banner img{width:100%;height:300px;object-fit:cover;object-position:50% 32%;display:block}
+  .rs-banner img{width:100%;height:300px;object-fit:cover;object-position:50% 26%;display:block}
   .rs-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
   .rs-chk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:13.5px;cursor:pointer;background:#fff;user-select:none}
   .rs-chk input{position:absolute;opacity:0;pointer-events:none}
@@ -1208,6 +1208,7 @@
         <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Recent" aria-pressed="false">My Recent Activity</button>
         <button type="button" data-hmp="Proposals" aria-pressed="false">Proposal Management</button>
+        <button type="button" data-hmp="Changes" aria-pressed="false">Donor Changes</button>
         <button type="button" data-hmp="Roadshow" aria-pressed="false">Fundraiser Roadshow</button>
       </div>
       <label class="hm-pick">Fundraiser <select id="hm-fr"><option value="">All fundraisers</option></select></label>
@@ -1247,6 +1248,8 @@
     <div class="card" id="ra-gifts" hidden></div>
     <div class="card" id="ra-acts" hidden></div>
     </div>
+    <!-- Donor Changes (moved from Portfolio Management): lapsed / decreased / increased / new, drawn by renderPortfolios() into #pf-changes -->
+    <div class="hm-page" data-hmpage="Changes" hidden><div class="card" id="pf-changes"></div></div>
     <!-- Fundraiser Roadshow: where the portfolio is, for planning visits (rsRender) -->
     <div class="hm-page" data-hmpage="Roadshow" hidden>
       <!-- Banner: roadshow.jpg sits next to index.html in the AdvancementHub repo; if it's missing, the banner just doesn't show -->
@@ -1369,15 +1372,11 @@
     <div class="segbtn pf-views" role="group" aria-label="Report">
       <button type="button" data-pfv="Portfolios" aria-pressed="true">Portfolio</button>
       <button type="button" data-pfv="ProjPipe" aria-pressed="false">Projection Pipeline</button>
-      <button type="button" data-pfv="Changes" aria-pressed="false">Donor Changes</button>
       <button type="button" data-pfv="Open" aria-pressed="false">Open Opportunities / Open Pledges</button>
     </div>
     <div class="pfv" data-pfv="Portfolios">
       <div class="card" id="pf-summary"></div>
       <div class="card" id="pf-all"></div>
-    </div>
-    <div class="pfv" data-pfv="Changes" hidden>
-      <div class="card" id="pf-changes"></div>
     </div>
     <div class="pfv" data-pfv="ProjPipe" hidden>
       <!-- Projection Pipeline: who's on the projections (Donors), who should be (Pipeline), and both on one map (Combined) -->
@@ -2137,7 +2136,7 @@ const RS_GROUPS = [
   { k: "qia", t: "Qualified – Inactive", c: "#8A6D9E" },
   { k: "lapsed", t: "Lapsed: win back", c: "#B3261E" },
   { k: "other", t: "Everyone else", c: "#6B7280" }];
-const RS = { inc: { donor: true }, metric: "n", sel: null, coSt: "MI", sort: "value", stale: false, timer: null };
+const RS = { inc: { donor: true }, metric: "amt", sel: null, coSt: "MI", sort: "value", stale: false, timer: null };
 const rsYear = () => String(KEYS.total || "").replace(/^\D+/, "").slice(0, 4) || String(new Date().getFullYear());
 function rsGroup(r) {
   if (KEYS.total && num(r[KEYS.total]) > 0) return "donor";
@@ -2192,6 +2191,14 @@ function rsVisitText(v) {
 
 function rsRender() {
   const box = $("rs-box"); if (!box) return;
+  // Redrawing replaces the whole card; hold its height and the scroll position so the page doesn't jump
+  const keepY = window.scrollY; box.style.minHeight = box.offsetHeight + "px";
+  try { rsDraw(box); } finally {
+    box.style.minHeight = "";
+    if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY);
+  }
+}
+function rsDraw(box) {
   const ks = ROWS.length ? Object.keys(ROWS[0]) : [];
   const stKey = ks.find(k => /preferred state/i.test(k)) || ks.find(k => /^state$/i.test(k));
   const coKey = ks.find(k => /preferred county/i.test(k)) || ks.find(k => /^county$/i.test(k));
@@ -2212,8 +2219,8 @@ function rsRender() {
     <div class="rs-bar">
       <label class="rs-stale"><input type="checkbox" id="rs-stale"${RS.stale ? " checked" : ""}${AM.loaded ? "" : " disabled"}> Only those not visited in a year${AM.loaded ? "" : AM.loading ? " (loading visits…)" : ""}</label>
       <div class="segbtn" role="group" aria-label="Shade the map by">
-        <button type="button" data-rsm="n" aria-pressed="${RS.metric === "n"}">Households</button>
-        <button type="button" data-rsm="amt" aria-pressed="${RS.metric === "amt"}">Dollars</button></div>
+        <button type="button" data-rsm="amt" aria-pressed="${RS.metric === "amt"}">By Dollars</button>
+        <button type="button" data-rsm="n" aria-pressed="${RS.metric === "n"}">By Household</button></div>
     </div>`;
   if (!ROWS.length) { box.innerHTML = head + `<div class="loading">Loading the Projections data…</div>`; return; }
   if (!stKey) { box.innerHTML = head + `<div class="notice"><p>The Projections data has no Preferred State column, so the map can't be drawn.</p></div>`; return; }
@@ -2275,8 +2282,7 @@ function rsRender() {
   box.querySelectorAll("[data-rsa]").forEach(p => {
     p.onclick = () => { const [type, k, label] = p.dataset.rsa.split("|");
       RS.sel = RS.sel && RS.sel.type === type && RS.sel.key === k ? null : { type, key: k, label };
-      if (type === "st" && k !== "DC") RS.coSt = k; rsRender();
-      const l = $("rs-list"); if (l && RS.sel) l.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+      if (type === "st" && k !== "DC") RS.coSt = k; rsRender(); };
     p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onclick(); } };
   });
   if ($("rs-clear")) $("rs-clear").onclick = () => { RS.sel = null; if (RS.coSt === "NONE") RS.coSt = "MI"; rsRender(); };
@@ -7591,6 +7597,7 @@ wire("md-pdf", mdPdf, () => `Media and Interviews - ${fileDate()}.pdf`, "md-fb",
 /* ===== Portfolio Management ===== */
 const PF = { fr: "", mode: "proj", incProj: true, view: "Portfolios", plClass: "", plSel: null, plMode: "both", plAmt: "all", plRange: "any", plPPR: false, plPPL: false, plDec: false, plCoSt: "MI", tdCoSt: "MI", plShowBreakdown: false, ppView: "Donors", cbCoSt: "MI" };
 function pfShowView() {
+  if (PF.view === "Changes") PF.view = "Portfolios";   // Donor Changes moved to Home
   document.querySelectorAll("[data-pfv]").forEach(el => {
     if (el.tagName === "BUTTON") el.setAttribute("aria-pressed", el.dataset.pfv === PF.view);
     else el.hidden = el.dataset.pfv !== PF.view;
@@ -9169,6 +9176,8 @@ function homeShow() {
     HM.want.ops = true;
     if (!OP.loaded && !OP.loading) opLoad();                      // opening the page starts the opportunity data
     if (HM.prop === "open") homeOpenRender(); else opEnsure();
+  } else if (HM.page === "Changes") {
+    if (ROWS.length && KEYS.curYear) renderPortfolios();   // draws Donor Changes for Home's fundraiser (shared with Portfolio Management)
   } else if (HM.page === "Roadshow") {
     HM.want.acts = HM.want.ops = true;
     rsOpen();
