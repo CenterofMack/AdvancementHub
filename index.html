@@ -1133,6 +1133,8 @@
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
   .hmo-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-weight:inherit;text-align:inherit}
   .hmo-sort:hover{text-decoration:underline}
+  .hmo-next{font-size:13px;color:var(--muted);margin-right:12px;white-space:nowrap}
+  .hmo-next b{color:var(--navy);font-size:14px;margin-left:4px}
   .hmo-ar{font-size:10px;color:var(--muted);opacity:.7}
   .hmo-sort.on .hmo-ar{color:var(--navy);opacity:1}
   .pp-frbar{display:flex;justify-content:flex-end;margin:-4px 0 12px}
@@ -9348,6 +9350,21 @@ const HMO_COLS = [
   { k: "amt", t: "Amount", v: o => o.ask > 1 ? o.ask : 0 },
   { k: "days", t: "Days open", v: o => ooDays(o) ?? -1 },
   { k: "fr", t: "Fundraisers", txt: true, v: o => String(o.fundraisers.join(", ") || o.assigned || "") }];
+// Next proposal number: proposals are named "P26-105 ...". Looks at ALL opportunities (funded, declined and closed
+// too, every fundraiser), takes the highest number for this year and adds one; a new year starts at 001.
+function opNextNumber() {
+  if (!OP.loaded) return null;
+  const yy = String(new Date().getFullYear()).slice(-2);
+  let max = 0, last = "", seen = 0;
+  OP.rows.forEach(o => {
+    const m = /\bP(\d{2})-(\d{1,4})\b/i.exec(String(o.name || ""));
+    if (!m) return; seen++;
+    if (m[1] === yy && +m[2] > max) { max = +m[2]; last = m[0].toUpperCase(); }
+  });
+  if (!seen) return null;
+  const next = `P${yy}-${String(max + 1).padStart(3, "0")}`;
+  return { next, tip: max ? `Highest so far this year: ${last}, from all opportunities (open, funded, declined and closed). Check RE before using it if someone may have just added one.` : `No P${yy} proposals yet, so this year starts at 001.` };
+}
 function hmoSort(list) {
   const c = HMO_COLS.find(x => x.k === HMO.sort) || HMO_COLS[5], d = HMO.dir;
   return list.slice().sort((a, b) => {
@@ -9426,19 +9443,21 @@ function homeOpenRender() {
   if (HMO.st !== "Open" && HMO.st !== "Identification") HMO.st = "Open";
   const list = hmoSort(pool.filter(o => o.group === HMO.st));
   HMO.list = list;
-  const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification"), flagged = pool.filter(opNeeds).length;
+  const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification");
   const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l}<span class="cnt">(${c.toLocaleString()})</span></button>`;
   const sortNote = HMO.sort === "days" && HMO.dir < 0 ? "longest open first" : `sorted by ${(HMO_COLS.find(c => c.k === HMO.sort) || {}).t || ""} (click a heading to change)`;
-  box.innerHTML = head(`${who} opportunities still open, ${sortNote}.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
-    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
+  // Data flags live in Reporting › Data Cleanup only; Proposal Management just shows the proposals
+  const nx = opNextNumber();
+  box.innerHTML = head(`${who} opportunities still open, ${sortNote}. Open pledges will be added once they have their own data.`) +
+    `<div class="card-tools">${nx ? `<span class="hmo-next" data-tip="${esc(nx.tip)}">Next proposal number <b>${esc(nx.next)}</b></span>` : ""}<div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
     (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr>${HMO_COLS.map(c => `<th class="${c.txt ? "txt " : ""}hmo-th"${HMO.sort === c.k ? ` aria-sort="${HMO.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" class="hmo-sort${HMO.sort === c.k ? " on" : ""}" data-hmos="${c.k}">${esc(c.t)}<span class="hmo-ar">${HMO.sort === c.k ? (HMO.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`).join("")}<th class="txt"></th></tr></thead><tbody>
       ${list.map((o, i) => `<tr><td class="txt">${esc(o.householdName || o.name)}</td>
-        <td class="txt">${esc(o.name)}${opNeeds(o) ? ` <span class="op-flag">${esc(o.flag)}</span>` : ""}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
+        <td class="txt">${esc(o.name)}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
         <td><span class="op-pill op-${o.group}">${o.group === "Identification" ? "Not asked yet" : "Asked"}</span></td>
         <td>${o.askDate ? opDate(o.askDate) : "–"}</td><td>${o.ask > 1 ? money(o.ask) : "–"}</td><td>${ooDays(o) === null ? "–" : ooDays(o).toLocaleString()}</td>
         <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td><td class="txt">${oppMoreBtn("data-hmopp", i)}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="hm-muted">${HMO.st === "Open" ? "No proposals asked and waiting." : "No proposals waiting to be asked."}</p>`) +
-    `<p class="hm-src">From the Opportunities data, the same as Portfolio Management › Open Opportunities. Flags are the same data checks shown there (for example, a gift came in while the proposal is still open).</p>`;
+    `<p class="hm-src">From the Opportunities data (RE opportunity query). Data checks on these proposals are in Reporting › Data Cleanup.</p>`;
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
   box.querySelectorAll("[data-hmos]").forEach(b => b.onclick = () => {
     const k = b.dataset.hmos;
@@ -9465,7 +9484,7 @@ function homeOppPanel(o) {
     (o.funded > 0 ? hubKv(o.group === "Committed" ? "Committed" : "Funded", money(o.funded) + (o.fundedDate ? " · " + esc(opDate(o.fundedDate)) : "")) : "") +
     (d !== null && (o.group === "Open" || o.group === "Identification") ? hubKv("Days open", d.toLocaleString()) : "") + (o.purpose ? hubKv("Purpose", esc(o.purpose) + (opIsC4(o) ? " · C4" : "")) : "") +
     hubKv("Fundraiser(s)", esc(o.fundraisers.join(", ") || o.assigned || "–")) + (o.added ? hubKv("Added", esc(opDate(o.added))) : "") +
-    (opNeeds(o) ? `<p style="margin-top:8px"><span class="op-flag">${esc(o.flag)}</span></p>` : "");
+    "";   // data flags show in Reporting › Data Cleanup, not here
   // Actions tied to this proposal, and the household's last completed action
   if (typeof AM !== "undefined" && AM.loaded) {
     const tied = AM.rows.filter(r => r.opp && lc(r.opp) === lc(o.name)).sort((a, b) => b.d.localeCompare(a.d));
