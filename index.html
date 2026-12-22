@@ -1138,6 +1138,32 @@
   .hmo-ar{font-size:10px;color:var(--muted);opacity:.7}
   .hmo-sort.on .hmo-ar{color:var(--navy);opacity:1}
   .pp-frbar{display:flex;justify-content:flex-end;margin:-4px 0 12px}
+  /* Proposal Report */
+  .prr-ctrls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .prr-pace{margin:4px 0 12px;font-size:14.5px}
+  .prr-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:6px 0 14px}
+  .prr-tile{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#F7F9FC}
+  .prr-tile .k{font-size:12.5px;color:var(--muted)}
+  .prr-tile .v{font-family:var(--serif);font-weight:700;font-size:24px;color:var(--navy-deep);margin:2px 0}
+  .prr-tile .s{font-size:12.5px;color:var(--muted)}
+  .prr-vs{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}
+  .prr-vs.up{color:#2E6B47}.prr-vs.down{color:#B3261E}
+  .prr-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted);margin:0 0 6px}
+  .prr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .prr-out{display:flex;height:12px;border-radius:4px;overflow:hidden;min-width:120px;background:#EEF2F5}
+  .prr-out span{height:100%}
+  .prr-out span+span{border-left:1px solid rgba(255,255,255,.7)}
+  .prr-bigout .prr-out{height:22px;border-radius:6px}
+  .prr-note{margin:12px 0 0;font-size:13.5px;color:#7A5C00}
+  .prr-sel td{background:#EAF2F6;font-weight:600}
+  .prr-two{display:block}
+  .prr-tbl{width:100%}
+  /* The newer tables (Proposal Report, Roadshow, Data Cleanup, receipt batches) don't need the wide, sticky text columns */
+  table.prr-tbl th.txt,table.prr-tbl td.txt,table.rs-tbl th.txt,table.rs-tbl td.txt,table.dc-tbl th.txt,table.dc-tbl td.txt,table.rc-tbl th.txt,table.rc-tbl td.txt{position:static;box-shadow:none;min-width:0}
+  table.prr-tbl th,table.rs-tbl th,table.dc-tbl th{min-width:0}
+  table.prr-tbl td.txt:first-child,table.prr-tbl th.txt:first-child{min-width:90px}
+  table.rs-tbl td.txt:first-child{min-width:160px}
+  .prr-tbl .prr-out{min-width:110px}
   /* Fundraiser Roadshow */
   .rs-banner{margin:0 0 14px;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .rs-banner img{width:100%;height:360px;object-fit:cover;object-position:50% 33%;display:block}
@@ -1393,8 +1419,11 @@
       <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
+      <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
     </div>
     <!-- Pipeline Report (moved from Portfolio Management › Projection Pipeline): live Projections data, Projections access -->
+    <!-- Proposal Report: a manager's view of asks, outcomes and pace from the Opportunities data (Projections access) -->
+    <div class="bsv" data-bsv="Proposals" hidden><div id="prop-box"></div></div>
     <div class="bsv" data-bsv="Pipeline" hidden>
       <div class="pp-frbar"><label class="bs-through" for="pp-fr">Fundraiser <select id="pp-fr"></select></label></div>
       <div class="card" id="pl-pyr"></div>
@@ -1809,6 +1838,7 @@
       <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
+      <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
     </div>
     <div id="rt-msg"></div>
     <div id="rt-body" hidden>
@@ -1986,6 +2016,7 @@ function selectTab(name) {
   if (page === "BoardSlides" && !BS.month && !BS.loading && allowed("Board Slides")) loadBoard();
   if (page === "BoardSlides" && allowed("Retention")) { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
   if (page === "BoardSlides" && BSV.view === "Pipeline") ppRender();
+  if (page === "BoardSlides" && BSV.view === "Proposals") proposalReportRender();
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
   if (page === "Receipts") rcOpen();
@@ -2036,7 +2067,7 @@ document.querySelectorAll("[data-tab]").forEach(t => {
 function applyAccess(access) {
   ACCESS = access || {};
   document.querySelectorAll("[data-tab]").forEach(t => t.hidden = !(t.dataset.access === "*" || t.dataset.access.split("|").some(allowed)));   // "*" = everyone (Home); "A|B" = either
-  document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : b.dataset.advv === "Pipeline" ? "Projections" : "Board Slides"));
+  document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : (b.dataset.advv === "Pipeline" || b.dataset.advv === "Proposals") ? "Projections" : "Board Slides"));
   // A menu (Other Reports, Studies) only shows if at least one report in it is allowed
   document.querySelectorAll(".subgroup").forEach(g => g.hidden = ![...g.querySelectorAll(".subpop [data-tab]")].some(x => !x.hidden));
   document.querySelectorAll(".tabmenu").forEach(m => m.hidden = ![...m.querySelectorAll(".tabpop [data-tab]")].some(x => !x.hidden));
@@ -4143,12 +4174,149 @@ const BSV = { view: "Slides" };
 function bsShowView(v) {
   BSV.view = v;
   if (v === "Pipeline") setTimeout(ppRender, 0);
+  if (v === "Proposals") setTimeout(proposalReportRender, 0);
   document.querySelectorAll("[data-bsv]").forEach(el => { el.hidden = el.dataset.bsv !== v; });
   advPressed();
   $("bs-through-wrap").hidden = v !== "Slides";
   $("bs-asof").hidden = v !== "Slides";
   bsOtherThru();
 }
+/* ===== Advancement Reports › Proposal Report (a manager's view of proposals) =====
+   From the Opportunities data (the same as Proposal Management). Two ways of counting a year, both shown:
+     Asked in a year   proposals with an ask date in that year, and where those asks stand today
+                       (funded or committed, declined, closed / no response, still waiting). This is the fair way to compare years.
+     Funded in a year  money that closed in that year (funded date), whatever year it was asked.
+   Win rate = funded ÷ (funded + declined + closed); still-waiting asks aren't counted for or against.
+   Committed (a pledge) counts as funded. "Not asked yet" (Identification) has no ask date, so it isn't in the asked counts. */
+const PRR = { year: "", ent: "all", fr: "", timer: null };
+const PRR_OUT = [
+  { k: "won", t: "Funded", c: "#2E6B47" },
+  { k: "declined", t: "Declined", c: "#B3261E" },
+  { k: "closed", t: "Closed / no response", c: "#8E8366" },
+  { k: "open", t: "Still waiting", c: "#006C85" }];
+const prrYr = d => d ? String(d).slice(0, 4) : "";
+const prrWon = o => o.group === "Funded" || o.group === "Committed";
+function prrStats(list) {
+  const s = { n: list.length, ask: 0, won: 0, declined: 0, closed: 0, open: 0, wonAmt: 0, askWon: 0, openAmt: 0, days: [], withAsk: 0 };
+  list.forEach(o => {
+    const a = o.ask > 1 ? o.ask : 0; s.ask += a; if (a) s.withAsk++;
+    if (prrWon(o)) { s.won++; s.wonAmt += o.funded > 0 ? o.funded : 0; s.askWon += a;
+      if (o.fundedDate && o.askDate) { const d = (new Date(o.fundedDate.slice(0, 10)) - new Date(o.askDate.slice(0, 10))) / 864e5; if (d >= 0) s.days.push(d); } }
+    else if (o.group === "Declined") s.declined++;
+    else if (o.group === "Closed") s.closed++;
+    else { s.open++; s.openAmt += a; }
+  });
+  const decided = s.won + s.declined + s.closed;
+  s.decided = decided; s.rate = decided ? s.won / decided : null;
+  s.days.sort((a, b) => a - b); s.median = s.days.length ? s.days[Math.floor(s.days.length / 2)] : null;
+  s.avgAsk = s.withAsk ? s.ask / s.withAsk : null; s.avgGift = s.won ? s.wonAmt / s.won : null;
+  return s;
+}
+function proposalReportRender() {
+  const box = $("prop-box"); if (!box) return;
+  clearTimeout(PRR.timer);
+  if (!OP.loaded) {
+    if (!OP.loading && typeof opLoad === "function") { OP.err = ""; opLoad(); }
+    box.innerHTML = `<div class="card"><h2>Proposal Report</h2>${OP.err ? `<p class="rc-muted">${esc(OP.err)}</p>` : `<div class="loading">Loading the opportunity data…</div>`}</div>`;
+    PRR.timer = setTimeout(() => { if (!$("panel-BoardSlides").hidden && BSV.view === "Proposals") proposalReportRender(); }, 1200);
+    return;
+  }
+  const n = v => v.toLocaleString("en-US"), pct = v => v === null ? "–" : Math.round(v * 100) + "%";
+  const frs = [...new Set(OP.rows.flatMap(o => o.fundraisers && o.fundraisers.length ? o.fundraisers : (o.assigned ? [o.assigned] : [])))].filter(Boolean).sort();
+  const pool = OP.rows.filter(o => (PRR.ent === "all" || (PRR.ent === "c4") === !!opIsC4(o)) &&
+    (!PRR.fr || (o.fundraisers || []).includes(PRR.fr) || o.assigned === PRR.fr));
+  const thisYear = String(new Date().getFullYear());
+  const years = [...new Set(pool.map(o => prrYr(o.askDate)).filter(y => y && y <= thisYear))].sort().reverse();
+  if (!PRR.year || !years.includes(PRR.year)) PRR.year = years.includes(thisYear) ? thisYear : (years[0] || thisYear);
+  const Y = PRR.year, prevY = String(+Y - 1);
+  const asked = y => pool.filter(o => prrYr(o.askDate) === y);
+  const fundedIn = y => pool.filter(o => prrWon(o) && prrYr(o.fundedDate) === y);
+  // The current year is still young: compare it with last year AS OF THE SAME DATE, so it isn't judged against a full year
+  const live = Y === thisYear, md = new Date().toISOString().slice(5, 10);
+  const byDate = (l, key) => live ? l.filter(o => String(o[key] || "").slice(5, 10) <= md) : l;
+  const S = prrStats(asked(Y)), P = prrStats(byDate(asked(prevY), "askDate"));
+  const F = fundedIn(Y), Fp = byDate(fundedIn(prevY), "fundedDate");
+  const lastLbl = live ? `by this date in ${prevY}` : prevY;
+  const fAmt = l => l.reduce((t, o) => t + (o.funded > 0 ? o.funded : 0), 0);
+  // compare with last year: "▲ 12 vs 2025"
+  const vs = (cur, prev, fmt, invert) => {
+    if (prev === null || prev === undefined || cur === null) return "";
+    const d = cur - prev; if (!d) return `<span class="prr-vs">same as ${lastLbl}</span>`;
+    const up = d > 0, good = invert ? !up : up;
+    return `<span class="prr-vs ${good ? "up" : "down"}">${up ? "▲" : "▼"} ${fmt(Math.abs(d))} vs ${lastLbl}</span>`;
+  };
+  const tile = (k, v, sub, cmp) => `<div class="prr-tile"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ""}${cmp || ""}</div>`;
+  // Pace: asks so far this year vs the same date last year (only for the current year)
+  let pace = "";
+  if (Y === thisYear) {
+    const md = new Date().toISOString().slice(5, 10);
+    const soFar = asked(Y).length, lastBy = asked(prevY).filter(o => o.askDate.slice(5, 10) <= md).length;
+    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    pace = `<p class="prr-pace"><b>Pace:</b> ${n(soFar)} asked so far this year, vs ${n(lastBy)} by ${today} last year ${soFar >= lastBy ? `<span class="prr-vs up">▲ ${n(soFar - lastBy)}</span>` : `<span class="prr-vs down">▼ ${n(lastBy - soFar)}</span>`}.</p>`;
+  }
+  const outBar = s => {
+    if (!s.n) return `<span class="rc-muted">–</span>`;
+    return `<div class="prr-out" title="${PRR_OUT.map(x => `${x.t} ${s[x.k]}`).join(" · ")}">` +
+      PRR_OUT.map(x => s[x.k] ? `<span style="flex:${s[x.k]};background:${x.c}"></span>` : "").join("") + `</div>`;
+  };
+  // Five years side by side
+  const yrs = years.slice(0, 5);
+  const yearRows = yrs.map(y => { const s = prrStats(asked(y)), f = fundedIn(y);
+    return `<tr${y === Y ? ' class="prr-sel"' : ""}><td class="txt"><button type="button" class="hmo-sort" data-prry="${y}">${y}</button></td>
+      <td>${n(s.n)}</td><td>${s.ask ? short(s.ask) : "–"}</td><td>${n(s.won)}</td><td>${s.wonAmt ? short(s.wonAmt) : "–"}</td><td>${pct(s.rate)}</td>
+      <td>${n(s.declined)}</td><td>${n(s.closed)}</td><td>${n(s.open)}</td><td class="txt">${outBar(s)}</td>
+      <td>${s.median === null ? "–" : n(Math.round(s.median))}</td><td>${f.length ? short(fAmt(f)) : "–"}</td></tr>`; }).join("");
+  // By fundraiser, for the year picked (a shared proposal counts for each fundraiser on it)
+  const byFr = frs.map(f => ({ f, s: prrStats(asked(Y).filter(o => (o.fundraisers || []).includes(f) || (!o.fundraisers?.length && o.assigned === f))) }))
+    .filter(x => x.s.n).sort((a, b) => b.s.wonAmt - a.s.wonAmt || b.s.n - a.s.n);
+  const frRows = byFr.map(x => `<tr><td class="txt"><button type="button" class="hmo-sort" data-prrf="${esc(x.f)}">${esc(x.f)}</button></td><td>${n(x.s.n)}</td><td>${x.s.ask ? short(x.s.ask) : "–"}</td>
+    <td>${n(x.s.won)}</td><td>${x.s.wonAmt ? short(x.s.wonAmt) : "–"}</td><td>${pct(x.s.rate)}</td><td>${n(x.s.declined)}</td><td>${n(x.s.open)}</td><td class="txt">${outBar(x.s)}</td></tr>`).join("");
+  // Biggest gifts that closed in the year
+  const top = F.slice().sort((a, b) => (b.funded || 0) - (a.funded || 0)).slice(0, 8);
+  const aged = pool.filter(o => o.group === "Open" && o.askDate && (Date.now() - new Date(o.askDate.slice(0, 10))) / 864e5 > 365);
+  const yearBtns = years.slice(0, 5).map(y => `<button type="button" data-prry="${y}" aria-pressed="${y === Y}">${y}</button>`).join("");
+  box.innerHTML = `
+  <div class="card">
+    <div class="card-head"><div><h2>Proposal Report, ${esc(Y)}${PRR.fr ? " — " + esc(PRR.fr) : ""}</h2>
+      <div class="sub">How the year's asks are doing${live ? `, compared with the same point last year (this year's asks are still young, so only fair comparisons are shown)` : `, compared with ${prevY}`}. ${PRR.ent === "c3" ? "C3 only. " : PRR.ent === "c4" ? "C4 only. " : ""}Counts proposals by the year they were asked.</div></div></div>
+    <div class="prr-ctrls">
+      <div class="segbtn" role="group" aria-label="Year">${yearBtns}</div>
+      <div class="segbtn" role="group" aria-label="C3 or C4">${[["all", "C3 + C4"], ["c3", "C3"], ["c4", "C4"]].map(([v, t]) => `<button type="button" data-prre="${v}" aria-pressed="${PRR.ent === v}">${t}</button>`).join("")}</div>
+      <label class="bs-through">Fundraiser <select id="prr-fr"><option value="">All fundraisers</option>${frs.map(f => `<option${f === PRR.fr ? " selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+    </div>
+    ${pace}
+    <div class="prr-tiles">
+      ${tile(`Asked in ${Y}`, n(S.n), S.ask ? short(S.ask) + " asked" : "", vs(S.n, P.n, n))}
+      ${tile("Funded", n(S.won), S.wonAmt ? short(S.wonAmt) + " raised so far" : "of this year's asks", live ? "" : vs(S.won, P.won, n))}
+      ${tile("Win rate", pct(S.rate), S.decided ? `${n(S.won)} of ${n(S.decided)} decided` : "none decided yet", !live && S.rate !== null && P.rate !== null ? vs(Math.round(S.rate * 100), Math.round(P.rate * 100), v => v + " pts") : "")}
+      ${tile("Declined", n(S.declined), S.closed ? `plus ${n(S.closed)} closed / no response` : "", live ? "" : vs(S.declined, P.declined, n, true))}
+      ${tile("Still waiting", n(S.open), S.openAmt ? short(S.openAmt) + " outstanding" : "")}
+      ${tile(`Money closed in ${Y}`, F.length ? short(fAmt(F)) : "$0", `${n(F.length)} gift${F.length === 1 ? "" : "s"}, from any year's ask`, vs(fAmt(F), fAmt(Fp), short))}
+      ${tile("Days from ask to gift", S.median === null ? "–" : n(Math.round(S.median)), "median, this year's funded asks", !live && P.median !== null && S.median !== null ? vs(Math.round(S.median), Math.round(P.median), v => v + " days", true) : "")}
+      ${tile("Average gift", S.avgGift ? short(S.avgGift) : "–", S.avgAsk ? "average ask " + short(S.avgAsk) : "")}
+    </div>
+    <div class="prr-legend">${PRR_OUT.map(x => `<span><i style="background:${x.c}"></i>${x.t}</span>`).join("")}</div>
+    <div class="prr-bigout">${outBar(S)}</div>
+    ${aged.length ? `<p class="prr-note">⚠ ${n(aged.length)} asked proposal${aged.length === 1 ? " has" : "s have"} been waiting more than a year (${short(aged.reduce((t, o) => t + (o.ask > 1 ? o.ask : 0), 0))}). They're listed in Reporting › Data Cleanup.</p>` : ""}
+  </div>
+  <div class="card"><div class="card-head"><div><h2>Year by year</h2><div class="sub">Each row is the proposals asked that year and where they stand today. Click a year to look at it.</div></div></div>
+    <div class="bs-tablewrap"><table class="bs prr-tbl"><thead><tr><th class="txt">Asked in</th><th>Asked</th><th>$ asked</th><th>Funded</th><th>$ raised</th><th>Win rate</th><th>Declined</th><th>Closed</th><th>Waiting</th><th class="txt">Outcome</th><th>Median days</th><th>Closed that year</th></tr></thead>
+    <tbody>${yearRows}</tbody></table></div>
+    <p class="hm-src">"Closed that year" is money funded in that year from any year's ask. Committed pledges count as funded.</p></div>
+  <div class="prr-two">
+    <div class="card"><div class="card-head"><div><h2>By fundraiser, ${esc(Y)}</h2><div class="sub">A proposal with more than one fundraiser counts for each. Click a name to filter the report.</div></div></div>
+      ${byFr.length ? `<div class="bs-tablewrap"><table class="bs prr-tbl"><thead><tr><th class="txt">Fundraiser</th><th>Asked</th><th>$ asked</th><th>Funded</th><th>$ raised</th><th>Win rate</th><th>Declined</th><th>Waiting</th><th class="txt">Outcome</th></tr></thead><tbody>${frRows}</tbody></table></div>` : `<p class="rc-muted">No asks in ${esc(Y)}.</p>`}</div>
+    <div class="card"><div class="card-head"><div><h2>Biggest gifts closed in ${esc(Y)}</h2><div class="sub">From any year's ask. Click a name for the proposal.</div></div></div>
+      ${top.length ? `<div class="bs-tablewrap"><table class="bs prr-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Proposal</th><th>Raised</th><th>Funded</th></tr></thead><tbody>
+      ${top.map(o => `<tr><td class="txt">${oppNameBtn(o)}</td><td class="txt">${esc(o.name)}</td><td>${short(o.funded || 0)}</td><td>${esc(opDate(o.fundedDate))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="rc-muted">None yet.</p>`}</div>
+  </div>
+  <p class="hm-src">From the Opportunities data (RE opportunity query, refreshed nightly). Asked = has an ask date in that year; "Not asked yet" proposals aren't counted. Win rate = funded ÷ (funded + declined + closed); proposals still waiting don't count for or against.</p>`;
+  box.querySelectorAll("[data-prry]").forEach(b => b.onclick = () => { PRR.year = b.dataset.prry; proposalReportRender(); });
+  box.querySelectorAll("[data-prre]").forEach(b => b.onclick = () => { PRR.ent = b.dataset.prre; proposalReportRender(); });
+  box.querySelectorAll("[data-prrf]").forEach(b => b.onclick = () => { PRR.fr = PRR.fr === b.dataset.prrf ? "" : b.dataset.prrf; proposalReportRender(); });
+  $("prr-fr").onchange = e => { PRR.fr = e.target.value; proposalReportRender(); };
+}
+
 // Advancement Reports › Pipeline Report: its own Fundraiser picker (shared with Home's), then the report
 function ppRender() {
   const sel = $("pp-fr"), hf = $("hm-fr");
