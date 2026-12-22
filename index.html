@@ -1178,6 +1178,7 @@
   .dc-section{border-top:1px solid var(--line);padding-top:14px;margin:0 0 16px}
   .dc-h{margin:0 0 10px;font-size:18px}
   .dc-views{flex-wrap:wrap}
+  .dc-issues{margin:10px 0 12px;flex-wrap:wrap}
   .dc-tbl td small{display:block;color:var(--muted);font-size:12px}
   .dc-var{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:2px 6px 2px 0;background:#fff}
   .dc-var b{color:var(--navy);margin-left:4px}
@@ -2492,7 +2493,7 @@ function dcMediaVariants() {
 }
 function dcCount(view) {
   if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length : null;
-  if (view === "Addresses") return ROWS.length ? dcAddressIssues().list.length : null;
+  if (view === "Addresses") return ROWS.length ? dcAddressIssues().list.filter(x => x.kind !== "No address").length : null;
   if (view === "Deceased") return ROWS.length ? dcDeceased().length : null;
   if (view === "Actions") return AM.loaded ? (AM.skipped || []).length : null;
   if (view === "Media") return AM.loaded ? dcMediaVariants().length : null;
@@ -2529,15 +2530,21 @@ function dcRender() {
   if (v === "Addresses") {
     if (!ROWS.length) { body.innerHTML = dcNoData("Addresses need Projections access."); return; }
     const { list, note } = dcAddressIssues();
-    const kinds = ["No address", "State", "No county", "County"], label = { "No address": "No address on file", State: "State isn't real", "No county": "No county", County: "County isn't in that state" };
-    const shown = DC.issue ? list.filter(x => x.kind === DC.issue) : list;
+    // Buttons, not a drop-down. "All" leaves out households with no address at all (their own button lists them).
+    const kinds = ["County", "No county", "State", "No address"], label = { County: "County isn't in that state", "No county": "No county", State: "State isn't real", "No address": "No address on file" };
+    const inAll = x => x.kind !== "No address";
+    const shown = DC.issue ? list.filter(x => x.kind === DC.issue) : list.filter(inAll);
     shown.sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || String(a.r.Name).localeCompare(String(b.r.Name)));
     body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Addresses &amp; counties</h2>
         <div class="sub">Households on the Projections list (preferred address) whose state or county doesn't line up with a real place. Fix the address in RE; it clears on the next Projections update.${note ? " " + esc(note) : ""}</div></div>
-        <div class="card-tools"><label>Show <select id="dc-issue"><option value="">All (${list.length.toLocaleString("en-US")})</option>${kinds.map(k => `<option value="${k}"${k === DC.issue ? " selected" : ""}>${esc(label[k])} (${list.filter(x => x.kind === k).length.toLocaleString("en-US")})</option>`).join("")}</select></label></div></div>
+        </div>
+      <div class="segbtn dc-issues" role="group" aria-label="Which problem">
+        <button type="button" data-dci="" aria-pressed="${!DC.issue}">All <span class="cnt">(${list.filter(inAll).length.toLocaleString("en-US")})</span></button>
+        ${kinds.map(k => `<button type="button" data-dci="${k}" aria-pressed="${k === DC.issue}">${esc(label[k])} <span class="cnt">(${list.filter(x => x.kind === k).length.toLocaleString("en-US")})</span></button>`).join("")}
+      </div>
       ${!shown.length ? `<p class="rc-muted">Nothing to fix here.</p>` : dcTable(["Household", "Fundraiser", "State in RE", "County in RE", "Problem"],
         shown.map(x => `<tr><td class="txt">${dcHh(x.r)}${decTag(x.r)}</td><td class="txt">${esc(x.r.Solicitor || "")}</td><td class="txt">${esc(x.st || "–")}</td><td class="txt">${esc(x.co || "–")}</td><td class="txt">${esc(x.why)}</td></tr>`))}</div>`;
-    const s = $("dc-issue"); if (s) s.onchange = () => { DC.issue = s.value; dcRender(); };
+    body.querySelectorAll("[data-dci]").forEach(b => b.onclick = () => { DC.issue = b.dataset.dci; dcRender(); });
     return;
   }
   if (v === "Deceased") {
