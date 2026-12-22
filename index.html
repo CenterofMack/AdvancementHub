@@ -1131,6 +1131,10 @@
   .rc-muted{color:var(--muted)}
   /* Data Cleanup */
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
+  .hmo-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-weight:inherit;text-align:inherit}
+  .hmo-sort:hover{text-decoration:underline}
+  .hmo-ar{font-size:10px;color:var(--muted);opacity:.7}
+  .hmo-sort.on .hmo-ar{color:var(--navy);opacity:1}
   .pp-frbar{display:flex;justify-content:flex-end;margin:-4px 0 12px}
   /* Fundraiser Roadshow */
   .rs-banner{margin:0 0 14px;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -9334,7 +9338,26 @@ function homeUpRender() {
 }
 // ----- Home: My recent activity (last 30 days) and Open proposals, for the fundraiser picked at the top -----
 // Fundraiser match: opportunities assigned to them or listing them; gifts on households assigned to them; actions listing them.
-const HMR = { kind: "gift" }, HMO = { st: "Open" };
+const HMR = { kind: "gift" }, HMO = { st: "Open", sort: "days", dir: -1 };
+// Open proposals: click a column heading to sort by it, click again to flip the order
+const HMO_COLS = [
+  { k: "hh", t: "Household", txt: true, v: o => String(o.householdName || o.name || "") },
+  { k: "name", t: "Opportunity", txt: true, v: o => String(o.name || "") },
+  { k: "status", t: "Status", v: o => o.group === "Identification" ? "Not asked yet" : "Asked" },
+  { k: "asked", t: "Asked", v: o => o.askDate ? String(o.askDate) : "" },
+  { k: "amt", t: "Amount", v: o => o.ask > 1 ? o.ask : 0 },
+  { k: "days", t: "Days open", v: o => ooDays(o) ?? -1 },
+  { k: "fr", t: "Fundraisers", txt: true, v: o => String(o.fundraisers.join(", ") || o.assigned || "") }];
+function hmoSort(list) {
+  const c = HMO_COLS.find(x => x.k === HMO.sort) || HMO_COLS[5], d = HMO.dir;
+  return list.slice().sort((a, b) => {
+    const x = c.v(a), y = c.v(b);
+    // Text sorts the way people count ("Proposal 9" before "Proposal 10"); blanks always go last
+    if (typeof x === "number") return (x - y) * d;
+    if (!x && y) return 1; if (x && !y) return -1;
+    return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" }) * d;
+  });
+}
 const hmFrMatch = (name, fr) => !fr || opNorm(name || "") === opNorm(fr);
 function homeRecentRender() {
   const box = $("hm-recent"); if (!box) return;
@@ -9401,13 +9424,14 @@ function homeOpenRender() {
   const mine = o => !fr || hmFrMatch(o.assigned, fr) || o.fundraisers.some(n => hmFrMatch(n, fr));
   const pool = OP.rows.filter(o => (o.group === "Open" || o.group === "Identification") && mine(o));
   if (HMO.st !== "Open" && HMO.st !== "Identification") HMO.st = "Open";
-  const list = pool.filter(o => o.group === HMO.st).sort((a, b) => (ooDays(b) || 0) - (ooDays(a) || 0));
+  const list = hmoSort(pool.filter(o => o.group === HMO.st));
   HMO.list = list;
   const asked = pool.filter(o => o.group === "Open"), prep = pool.filter(o => o.group === "Identification"), flagged = pool.filter(opNeeds).length;
   const sb = (v, l, c) => `<button type="button" data-hmo="${v}" aria-pressed="${HMO.st === v}">${l}<span class="cnt">(${c.toLocaleString()})</span></button>`;
-  box.innerHTML = head(`${who} opportunities still open, longest open first.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
+  const sortNote = HMO.sort === "days" && HMO.dir < 0 ? "longest open first" : `sorted by ${(HMO_COLS.find(c => c.k === HMO.sort) || {}).t || ""} (click a heading to change)`;
+  box.innerHTML = head(`${who} opportunities still open, ${sortNote}.${flagged ? ` <b class="hm-od">${flagged} flagged to check.</b>` : ""} Open pledges will be added once they have their own data.`) +
     `<div class="card-tools"><div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
-    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr><th class="txt">Household</th><th class="txt">Opportunity</th><th>Status</th><th>Asked</th><th>Amount</th><th>Days open</th><th class="txt">Fundraisers</th><th class="txt"></th></tr></thead><tbody>
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr>${HMO_COLS.map(c => `<th class="${c.txt ? "txt " : ""}hmo-th"${HMO.sort === c.k ? ` aria-sort="${HMO.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" class="hmo-sort${HMO.sort === c.k ? " on" : ""}" data-hmos="${c.k}">${esc(c.t)}<span class="hmo-ar">${HMO.sort === c.k ? (HMO.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`).join("")}<th class="txt"></th></tr></thead><tbody>
       ${list.map((o, i) => `<tr><td class="txt">${esc(o.householdName || o.name)}</td>
         <td class="txt">${esc(o.name)}${opNeeds(o) ? ` <span class="op-flag">${esc(o.flag)}</span>` : ""}<small>${esc(o.purpose || "")}${opIsC4(o) ? " · C4" : ""}</small></td>
         <td><span class="op-pill op-${o.group}">${o.group === "Identification" ? "Not asked yet" : "Asked"}</span></td>
@@ -9416,6 +9440,11 @@ function homeOpenRender() {
     </tbody></table></div>` : `<p class="hm-muted">${HMO.st === "Open" ? "No proposals asked and waiting." : "No proposals waiting to be asked."}</p>`) +
     `<p class="hm-src">From the Opportunities data, the same as Portfolio Management › Open Opportunities. Flags are the same data checks shown there (for example, a gift came in while the proposal is still open).</p>`;
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
+  box.querySelectorAll("[data-hmos]").forEach(b => b.onclick = () => {
+    const k = b.dataset.hmos;
+    if (HMO.sort === k) HMO.dir = -HMO.dir;
+    else { HMO.sort = k; HMO.dir = (k === "amt" || k === "days" || k === "asked") ? -1 : 1; }   // numbers and dates start biggest/newest first, text A→Z
+    homeOpenRender(); });
   box.querySelectorAll("[data-hmopp]").forEach(b => b.onclick = () => homeOppPanel(HMO.list[+b.dataset.hmopp]));
 }
 // Open proposal side panel: the proposal, the actions tied to it (the action's Opportunity field), the household's
