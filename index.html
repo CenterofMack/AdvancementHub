@@ -1131,6 +1131,7 @@
   .rc-muted{color:var(--muted)}
   /* Data Cleanup */
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
+  .pp-frbar{display:flex;justify-content:flex-end;margin:-4px 0 12px}
   /* Fundraiser Roadshow */
   .rs-banner{margin:0 0 14px;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .rs-banner img{width:100%;height:360px;object-fit:cover;object-position:50% 33%;display:block}
@@ -1174,22 +1175,34 @@
   .dc-tbl td small{display:block;color:var(--muted);font-size:12px}
   .dc-var{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:2px 6px 2px 0;background:#fff}
   .dc-var b{color:var(--navy);margin-left:4px}
+  /* Phones and narrow windows: the menu wraps into compact rows under the title (so its drop-downs still open),
+     and every row of switch buttons scrolls sideways instead of squeezing its labels onto three lines */
+  @media (max-width:720px){
+    .bar{flex-direction:column;align-items:stretch;gap:0;padding:0 12px;min-height:0}
+    .brand{padding:12px 0 6px;font-size:19px}
+    .tabs{gap:2px 2px;padding-bottom:4px}
+    .tabs .tab{padding:8px 10px;font-size:13.5px}
+    .segbtn{display:flex;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    .segbtn button{white-space:nowrap;flex:0 0 auto}
+    .rs-banner img{height:190px}
+    .card-head{flex-wrap:wrap;gap:8px}
+    .bs-tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  }
 </style>
 </head>
 <body>
 <header class="bar">
   <div class="brand">Advancement Hub</div>
   <nav class="tabs" role="tablist" aria-label="Reports">
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="Projections|Home" aria-selected="true" hidden>Home</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Home" data-access="Projections|Home" aria-selected="true" hidden>Liberty Workshop (Home)</a>
     <!-- Projections: one menu item; the Overview | Projections Data switch is at the top of each page -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention" aria-selected="false" hidden>Advancement Reports</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Portfolios" data-access="Projections" aria-selected="false" hidden>Portfolio Management</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
     <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
          Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" hidden>Reporting</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections" aria-selected="false" hidden>Advancement Reports</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
     <div class="tabmenu" id="other-menu" hidden>
       <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
       <div class="tabpop" id="other-pop" role="menu" hidden>
@@ -1217,17 +1230,18 @@
   <div id="status"></div>
 
   <section class="panel" id="panel-Home" hidden>
-    <div class="head"><div><h1>Home</h1><div class="asof">Your work center in the Advancement Hub</div></div></div>
+    <div class="head"><div><h1>Liberty Workshop</h1><div class="asof">Home · your work center in the Advancement Hub</div></div></div>
     <!-- Home's pages and the Fundraiser they all follow (the same filter as Portfolio Management). Each page loads its data
          only when it's opened, so Home itself opens with just the Projections data. -->
     <div class="hm-navbar">
       <div class="segbtn pf-views" role="group" aria-label="Home">
         <button type="button" data-hmp="Overview" aria-pressed="true">Overview</button>
-        <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Recent" aria-pressed="false">My Recent Activity</button>
+        <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Proposals" aria-pressed="false">Proposal Management</button>
         <button type="button" data-hmp="Changes" aria-pressed="false">Donor Changes</button>
         <button type="button" data-hmp="Roadshow" aria-pressed="false">Fundraiser Roadshow</button>
+        <button type="button" data-hmp="Stats" aria-pressed="false">Portfolio Stats</button>
       </div>
       <label class="hm-pick">Fundraiser <select id="hm-fr"><option value="">All fundraisers</option></select></label>
     </div>
@@ -1268,6 +1282,14 @@
     </div>
     <!-- Donor Changes (moved from Portfolio Management): lapsed / decreased / increased / new, drawn by renderPortfolios() into #pf-changes -->
     <div class="hm-page" data-hmpage="Changes" hidden><div class="card" id="pf-changes"></div></div>
+    <!-- Portfolio Stats (moved from Portfolio Management): portfolio value by year, all portfolios, Giving Societies,
+         Where the money comes from. Drawn by renderPortfolios() for Home's fundraiser. -->
+    <div class="hm-page" data-hmpage="Stats" hidden>
+      <div class="card" id="pf-summary"></div>
+      <div class="card" id="td-pyr"></div>
+      <div class="card conc" id="conc"></div>
+      <div class="card" id="pf-all"></div>
+    </div>
     <!-- Fundraiser Roadshow: where the portfolio is, for planning visits (rsRender) -->
     <div class="hm-page" data-hmpage="Roadshow" hidden>
       <!-- Banner: roadshow.jpg sits next to index.html in the AdvancementHub repo; if it's missing, the banner just doesn't show -->
@@ -1363,6 +1385,12 @@
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
       <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
+      <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
+    </div>
+    <!-- Pipeline Report (moved from Portfolio Management › Projection Pipeline): live Projections data, Projections access -->
+    <div class="bsv" data-bsv="Pipeline" hidden>
+      <div class="pp-frbar"><label class="bs-through" for="pp-fr">Fundraiser <select id="pp-fr"></select></label></div>
+      <div class="card" id="pl-pyr"></div>
     </div>
     <div class="bsv" data-bsv="Slides">
       <div id="bs-msg"></div>
@@ -1393,8 +1421,6 @@
       <button type="button" data-pfv="Open" aria-pressed="false">Open Opportunities / Open Pledges</button>
     </div>
     <div class="pfv" data-pfv="Portfolios">
-      <div class="card" id="pf-summary"></div>
-      <div class="card" id="pf-all"></div>
     </div>
     <div class="pfv" data-pfv="ProjPipe" hidden>
       <!-- Projection Pipeline: who's on the projections (Donors), who should be (Pipeline), and both on one map (Combined) -->
@@ -1407,15 +1433,12 @@
       <p class="pp-intro" id="pp-intro"></p>
       <div class="ppv" data-ppv="Donors">
         <div class="card" id="td-map"></div>
-        <div class="card" id="td-pyr"></div>
-        <div class="card conc" id="conc"></div>
       </div>
       <div class="ppv" data-ppv="Pipeline" hidden>
         <div class="card" id="pl-map"></div>
         <div class="card" id="pl-list"></div>
       </div>
       <div class="ppv" data-ppv="Report" hidden>
-        <div class="card" id="pl-pyr"></div>
       </div>
       <div class="ppv" data-ppv="Combined" hidden>
         <div class="card" id="cb-map"></div>
@@ -1778,6 +1801,7 @@
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
       <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
+      <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
     </div>
     <div id="rt-msg"></div>
     <div id="rt-body" hidden>
@@ -1938,6 +1962,8 @@ function selectTab(name) {
   if (name === "BoardSlides") {
     if (!allowed("Board Slides") && allowed("Retention")) ADV_PAGE = "Retention";
     if (!allowed("Retention")) ADV_PAGE = "BoardSlides";
+    // Projections-only: Advancement Reports opens on the Pipeline Report
+    if (!allowed("Board Slides") && !allowed("Retention") && allowed("Projections")) { ADV_PAGE = "BoardSlides"; if (BSV.view !== "Pipeline") bsShowView("Pipeline"); }
   }
   const page = name === "Projections" ? PROJ_VIEW : name === "BoardSlides" ? ADV_PAGE : name === "Reporting" ? RP_PAGE : name;
   document.querySelectorAll("[data-rpv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rpv === RP_PAGE));
@@ -1950,8 +1976,9 @@ function selectTab(name) {
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + page);
   closeDrawer();
   if (page === "Households") requestAnimationFrame(sizeTopScroll);
-  if (page === "BoardSlides" && !BS.month && !BS.loading) loadBoard();
-  if (page === "BoardSlides") { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
+  if (page === "BoardSlides" && !BS.month && !BS.loading && allowed("Board Slides")) loadBoard();
+  if (page === "BoardSlides" && allowed("Retention")) { if (RT.loaded) bsPyrRender(); else if (!RT.loading) rtLoad(); }
+  if (page === "BoardSlides" && BSV.view === "Pipeline") ppRender();
   if (name === "EWMC") { if (!EW.loaded && !EW.loading) ewLoad(); else requestAnimationFrame(ewDrawTicks); }
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
   if (page === "Receipts") rcOpen();
@@ -2002,7 +2029,7 @@ document.querySelectorAll("[data-tab]").forEach(t => {
 function applyAccess(access) {
   ACCESS = access || {};
   document.querySelectorAll("[data-tab]").forEach(t => t.hidden = !(t.dataset.access === "*" || t.dataset.access.split("|").some(allowed)));   // "*" = everyone (Home); "A|B" = either
-  document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : "Board Slides"));
+  document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : b.dataset.advv === "Pipeline" ? "Projections" : "Board Slides"));
   // A menu (Other Reports, Studies) only shows if at least one report in it is allowed
   document.querySelectorAll(".subgroup").forEach(g => g.hidden = ![...g.querySelectorAll(".subpop [data-tab]")].some(x => !x.hidden));
   document.querySelectorAll(".tabmenu").forEach(m => m.hidden = ![...m.querySelectorAll(".tabpop [data-tab]")].some(x => !x.hidden));
@@ -4102,11 +4129,20 @@ function load(year) {
 const BSV = { view: "Slides" };
 function bsShowView(v) {
   BSV.view = v;
+  if (v === "Pipeline") setTimeout(ppRender, 0);
   document.querySelectorAll("[data-bsv]").forEach(el => { el.hidden = el.dataset.bsv !== v; });
   advPressed();
   $("bs-through-wrap").hidden = v !== "Slides";
   $("bs-asof").hidden = v !== "Slides";
   bsOtherThru();
+}
+// Advancement Reports › Pipeline Report: its own Fundraiser picker (shared with Home's), then the report
+function ppRender() {
+  const sel = $("pp-fr"), hf = $("hm-fr");
+  if (sel && hf && sel.options.length !== hf.options.length) sel.innerHTML = hf.innerHTML;
+  if (sel) { sel.value = PF.fr || ""; sel.onchange = () => { homeSetFr(sel.value); ppRender(); }; }
+  if (!ROWS.length || !KEYS.curYear) { $("pl-pyr").innerHTML = `<div class="loading">Loading the Projections data…</div>`; return; }
+  renderPipePyr();
 }
 // The Other tab's date: the same "through" date as the Overview, from the latest Projections run.
 // (The workbook's YTD Through column is the month-end used for year-to-date comparisons, so it isn't used here.)
@@ -4363,7 +4399,7 @@ function tdYearSwitch(id) {
 function tdWireYear(box) {
   box.querySelectorAll("[data-tdk]").forEach(b => b.onclick = () => { PF.tdKey = b.dataset.tdk; renderTopDonors(); });
 }
-function renderTopDonors() { renderPyramid(); renderConcentration(); renderDonorMap(false); ppIntro(); }
+function renderTopDonors() { renderPyramid(); renderConcentration(); ppIntro(); }   // the Donors map was retired (Home › Fundraiser Roadshow replaced it)
 
 function renderPyramid() {
   const box = $("td-pyr"); if (!box) return;
@@ -4672,8 +4708,7 @@ function renderPipeline() {
   $("pl-ppl").onchange = e => { PF.plPPL = e.target.checked; PF.plSel = null; renderPipeline(); };
   box.querySelectorAll("tr[data-plc]").forEach(tr => tr.onclick = () => { PF.plClass = tr.dataset.plc === PF.plClass ? "" : tr.dataset.plc; PF.plSel = null; renderPipeline(); });
   box.querySelectorAll("button[data-pli]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.pli]));
-  renderDonorMap(true);
-  renderDonorMap("cb");
+  // the Pipeline and Combined maps were retired (Home › Fundraiser Roadshow replaced them)
   renderPipePyr();
 }
 
@@ -7740,7 +7775,8 @@ function renderPortfolios() {
     ${rowsF.map(({ f, t: x }) => { const pv = x.yr["Money In " + (Y - 1)] || 0, ch = x.proj - pv;
       return `<tr class="pick${f === PF.fr ? " sel" : ""}" data-f="${esc(f)}"><td class="txt">${esc(f)}</td><td>${x.households.toLocaleString()}</td>${past.map(y => cell(x.yr["Money In " + y])).join("")}${cell(x.yr[KEYS.curYear])}${cell(x.proj, "hl")}${cell(x.proj + x.spec)}<td class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}">${ch ? (ch > 0 ? "+" : "−") + short(Math.abs(ch)).replace("-", "") : "–"}</td></tr>`; }).join("")}
     </tbody></table></div>`;
-  $("pf-all").querySelectorAll("tr.pick").forEach(tr => tr.onclick = () => { PF.fr = tr.dataset.f === PF.fr ? "" : tr.dataset.f; $("pf-fr").value = PF.fr; renderPortfolios(); });
+  // Clicking a fundraiser in All portfolios switches Home's Fundraiser picker to them
+  $("pf-all").querySelectorAll("tr.pick").forEach(tr => tr.onclick = () => { homeSetFr(tr.dataset.f === PF.fr ? "" : tr.dataset.f); if (!$("panel-Home").hidden) homeRender(); else renderPortfolios(); });
 
   // Changes: lapsed / decreased / increased / new
   const modes = { proj: PF.incProj
@@ -9230,7 +9266,7 @@ function homeShow() {
     HM.want.ops = true;
     if (!OP.loaded && !OP.loading) opLoad();                      // opening the page starts the opportunity data
     if (HM.prop === "open") homeOpenRender(); else opEnsure();
-  } else if (HM.page === "Changes") {
+  } else if (HM.page === "Changes" || HM.page === "Stats") {
     if (ROWS.length && KEYS.curYear) renderPortfolios();   // draws Donor Changes for Home's fundraiser (shared with Portfolio Management)
   } else if (HM.page === "Roadshow") {
     HM.want.acts = HM.want.ops = true;
@@ -9663,8 +9699,8 @@ function rqDraw() {
     <div class="ah-err" id="rq-err"></div><div id="rq-out"></div>`;
   if ($("rq-q")) rqWireSearch();
   if (t === "projections") rqPjRender();
-  const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Portfolio Management › Projection Pipeline › Donors
-    hmModalClose(); PF.view = "ProjPipe"; PF.ppView = "Donors"; selectTab("Portfolios"); pfShowView(); ppShowView(); window.scrollTo(0, 0); };
+  const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Home › Fundraiser Roadshow
+    hmModalClose(); HM.page = "Roadshow"; selectTab("Home"); window.scrollTo(0, 0); };
   $("rq-go").onclick = rqSend;
 }
 // Update Projections: the picked household's numbers now, next to the boxes for the new figures
