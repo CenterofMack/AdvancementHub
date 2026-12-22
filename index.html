@@ -2518,7 +2518,7 @@ function dcRender() {
     const flagged = OP.rows.filter(o => o.flag), todo = flagged.filter(opNeeds), ok = flagged.length - todo.length;
     const list = (DC.showOk ? flagged : todo).sort((a, b) => String(a.flag).localeCompare(String(b.flag)) || String(a.householdName || "").localeCompare(String(b.householdName || "")));
     body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Opportunities &amp; pledges to check</h2>
-        <div class="sub">The same flags as Home › Proposal Management. ${CHK.canEdit ? "Mark OK hides a flag you've checked (for everyone), with an optional note." : "Marks are added by people with Edit Permissions (Projections)."}</div></div>
+        <div class="sub">Opportunities whose data looks off (only shown here). ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone, with an optional note; marks are saved in Hub Data Checks.xlsx (Permissions folder), not in RE." : "Marks are added by people with Edit Permissions (Projections)."}</div></div>
         <div class="card-tools"><label><input type="checkbox" id="dc-showok"${DC.showOk ? " checked" : ""}> Show the ${ok.toLocaleString("en-US")} already marked OK</label></div></div>
       ${!list.length ? `<p class="rc-muted">Nothing to check. 🎉</p>` : dcTable(["Household", "Opportunity", "Status", "Assigned fundraiser", "Check"],
         list.map(o => `<tr><td class="txt">${oppNameBtn(o)}</td><td class="txt">${esc(o.name)}<small>${esc(o.purpose || "")}</small></td>
