@@ -1144,6 +1144,17 @@
   .ll-opt input{margin-top:3px;accent-color:#006C85}
   .ll-opt b{display:block;font-size:13.5px;color:#004B5D}
   .ll-opt small{display:block;font-size:12px;color:var(--muted)}
+  .ll-sub{margin-top:10px;border-left:3px solid #B7D6E0;padding:2px 0 2px 12px}
+  .ll-small{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+  .ll-frs{display:flex;flex-wrap:wrap;gap:6px}
+  .ll-frc{position:relative;display:inline-flex;align-items:center;gap:7px;border:1.5px solid #006C85;border-radius:999px;padding:5px 12px 5px 9px;font-size:13px;font-weight:600;color:#004B5D;background:#fff;cursor:pointer;user-select:none}
+  .ll-frc input{position:absolute;opacity:0;pointer-events:none}
+  .ll-frc i{width:15px;height:15px;border:1.5px solid #006C85;border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:11px;line-height:1;background:#fff}
+  .ll-frc:has(input:checked){background:#006C85;color:#fff}
+  .ll-frc:has(input:checked) i{background:#fff;color:#006C85}
+  .ll-frc:has(input:checked) i::before{content:"✓"}
+  .ll-frc:has(input:focus-visible){outline:2px solid #C59A3C;outline-offset:2px}
+  .ll-warn{color:#9A1F17!important;font-weight:600}
   @media (max-width:720px){.ll-where,.ll-opts{grid-template-columns:1fr}}
   /* Task List */
   .tk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
@@ -9965,12 +9976,16 @@ const rqStates = sel => Object.keys(US_NAMES).sort((a, b) => US_NAMES[a].localeC
 function pfForm() {
   PFQ.mode = "search"; PFQ.rec = "";
   return `
+    <span class="ah-l">Constituent</span>
     <div class="ah-mode" role="group" aria-label="How to find the constituent">
-      <button type="button" data-pfm="search" aria-pressed="true">Search the Projections</button>
+      <button type="button" data-pfm="search" aria-pressed="true">Search Raiser's Edge</button>
       <button type="button" data-pfm="manual" aria-pressed="false">Enter manually</button>
     </div>
-    <p class="rq-note"><b>Search only looks at the household name on the Projections.</b> It doesn't search spouses, businesses, family foundations or other relationships. If the profile is for an affiliated record (a spouse's company, a family foundation, someone's business partner), use <b>Enter manually</b>.</p>
-    <div id="pf-search">${rqSearchHtml()}</div>
+    <div id="pf-search">
+      <div class="ah-search"><input type="text" id="rq-q" autocomplete="off" placeholder="Search by name or constituent ID"><div class="ah-results" id="rq-res" hidden></div></div>
+      <div id="rq-picked"></div>
+      <p class="ah-hint">Search looks at the household name on the Projections only, not spouses, businesses, family foundations or other relationships. Profile for an affiliated record, or not seeing them? <button type="button" class="ah-link" id="pf-manual-open">Enter them manually</button></p>
+    </div>
     <div id="pf-manual" hidden>
       <span class="ah-l">Is this person or organization already in Raiser's Edge?</span>
       <div class="ah-chips" role="radiogroup" aria-label="Already in Raiser's Edge?">
@@ -9997,15 +10012,18 @@ function pfForm() {
       <div><label class="ah-l" for="pf-type">Profile type</label><select id="pf-type">${PF_TYPES.map(x => `<option value="${x.v}"${x.v === "L2" ? " selected" : ""}>${esc(x.l)}</option>`).join("")}</select><p class="ah-hint" id="pf-type-d"></p></div>
       ${rqPriHtml()}
     </div>
-    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, visit, event)", ahText("rq-for"))}</div>
-    <div style="margin-top:12px">${ahF("pf-ref", "Referred by", ahText("pf-ref", "Who pointed you to them, if anyone"))}</div>
-    <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">Additional context</label><textarea id="rq-dir" rows="3" placeholder="What you already know, what you most want to learn, how they're connected to us"></textarea></div>`;
+    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Requested by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, event, etc.)", ahText("rq-for"))}</div>
+    <div style="margin-top:12px"><label class="ah-chip"><input type="checkbox" id="pf-isref"> Is this a referral?</label>
+      <div id="pf-refwrap" hidden style="margin-top:10px">${ahF("pf-ref", "Referred by", ahText("pf-ref", "Who referred them"))}</div></div>
+    <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">Additional context</label><textarea id="rq-dir" rows="4" placeholder="LinkedIn profile, company or personal websites, news articles. What you already know, what you most want to learn, how they're connected to us"></textarea></div>`;
 }
 function pfWire() {
   const setMode = m => { PFQ.mode = m;
     document.querySelectorAll("[data-pfm]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pfm === m)));
     $("pf-search").hidden = m !== "search"; $("pf-manual").hidden = m !== "manual"; };
   document.querySelectorAll("[data-pfm]").forEach(b => b.onclick = () => setMode(b.dataset.pfm));
+  $("pf-manual-open").onclick = () => setMode("manual");
+  $("pf-isref").onchange = e => { $("pf-refwrap").hidden = !e.target.checked; if (e.target.checked) $("pf-ref").focus(); };
   const rec = () => { PFQ.rec = (document.querySelector('input[name="pf-rec"]:checked') || {}).value || "";
     $("pf-existing").hidden = PFQ.rec !== "existing"; $("pf-new").hidden = !(PFQ.rec === "new" || PFQ.rec === "unsure");
     pfType(); };
@@ -10018,7 +10036,9 @@ function pfWire() {
 }
 function pfCollect(err) {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
-  const type = v("pf-type"), d = { type, priority: rqPri(), neededBy: v("rq-when"), for: v("rq-for"), referredBy: v("pf-ref"), context: v("rq-dir"), mode: PFQ.mode };
+  const isRef = !!($("pf-isref") || {}).checked;
+  const type = v("pf-type"), d = { type, priority: rqPri(), neededBy: v("rq-when"), for: v("rq-for"), referral: isRef, referredBy: isRef ? v("pf-ref") : "", context: v("rq-dir"), mode: PFQ.mode };
+  if (isRef && !d.referredBy) err.push("Say who referred them.");
   if (PFQ.mode === "search") {
     if (!RQ.pick) err.push("Pick a constituent, or use Enter manually.");
     else d.who = { name: String(RQ.pick.Name || ""), id: String(RQ.pick.ID || "").trim(), fundraiser: RQ.pick.Solicitor || "" };
@@ -10055,7 +10075,7 @@ function pfEmail(d) {
       + line("First name", n.first) + line("Last name", n.last) + line("Gender", n.gender) + line("Spouse / partner", n.spouse) + line("Job title", n.title)
       + line("Company / organization", n.company) + line("City", n.city) + line("State", n.state) + line("Email", n.email) + line("Phone", n.phone) + line("Website / LinkedIn", n.web) + "\n";
   }
-  body += `DONOR PROFILE REQUEST\n${line("Profile type", tl)}${line("Priority", d.priority)}${line("Needed by", d.neededBy)}${line("For", d.for)}${line("Referred by", d.referredBy)}${line("Additional context", d.context)}`;
+  body += `DONOR PROFILE REQUEST\n${line("Profile type", tl)}${line("Priority", d.priority)}${line("Requested by", d.neededBy)}${line("For", d.for)}${d.referral ? line("Referral", "Yes, referred by " + d.referredBy) : ""}${line("Additional context", d.context)}`;
   const subject = `Donor Profile Request (${d.type}${d.priority !== "Normal" ? ", " + d.priority + " priority" : ""}): ${d.who.name || "New record"}${d.who.id ? " (" + d.who.id + ")" : d.mode === "manual" && d.rec !== "existing" ? " – new record" : ""}`;
   return { subject, body };
 }
@@ -10069,22 +10089,21 @@ const LL_USES = [
   { k: "Visits", d: "Meetings in person. Leaves out anyone coded do not contact or do not solicit." }
 ];
 const LL_WHO = [
-  { k: "In a portfolio", d: "Households assigned to a fundraiser" },
-  { k: "Qualified prospects", d: "Rated and qualified, not yet giving" },
-  { k: "Donors in the area", d: "Anyone who's given in the window below" }
+  { k: "In a portfolio", d: "Households assigned to a fundraiser", on: true },
+  { k: "Qualified prospects", d: "Rated and qualified, not yet giving", on: false },
+  { k: "Additional donors in the area", d: "Current donors who aren't in a portfolio", on: false }
 ];
-const LL_COLS = ["Address", "Phone", "Email", "Giving history", "Fundraiser & prospect status", "Spouse / partner", "Last contact & last visit", "Open proposals"];
-const LL_COLS_ON = new Set(["Address", "Phone", "Giving history", "Fundraiser & prospect status", "Last contact & last visit"]);
+const LL_ADDR = [{ k: "Primary address", on: true }, { k: "Include seasonal", on: false }, { k: "Include unverified", on: false }];
+const LL_EXTRA = ["Board of Directors", "Board of Scholars", "Pipeline Parking Lot"];   // "Put on the list"
 function llForm() {
   LL.picked = new Map(); LL.st = "MI";
   const frs = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Fundraiser Roadshow shows households by primary address, by state and county, with each one's giving and last visit.</span>
       <button type="button" class="ah-ghost" id="rq-map">Look at the area in Fundraiser Roadshow</button></div>
     <div class="ah-grid2">${ahF("ll-from", "Visit dates: from *", `<input type="date" id="ll-from">`)}${ahF("ll-to", "To", `<input type="date" id="ll-to">`)}</div>
-    <div style="margin-top:12px"><span class="ah-l">Seasonal addresses</span><div class="ah-chips" role="radiogroup" aria-label="Seasonal addresses">
-      <label class="ah-chip"><input type="radio" name="ll-sea" value="use" checked> Use the address they'll be at on those dates</label>
-      <label class="ah-chip"><input type="radio" name="ll-sea" value="primary"> Primary addresses only</label></div>
-      <p class="ah-hint">With seasonal addresses, snowbirds who winter here are included and residents who are away that week are left out.</p></div>
+    <div style="margin-top:12px"><span class="ah-l">Addresses * <small class="ll-small">pick at least one</small></span><div class="ah-chips">${LL_ADDR.map(x =>
+      `<label class="ah-chip"><input type="checkbox" name="ll-addr" value="${esc(x.k)}"${x.on ? " checked" : ""}> ${esc(x.k)}</label>`).join("")}</div>
+      <p class="ah-hint">Seasonal adds the address they'll be at on the visit dates (snowbirds who winter here). Unverified adds addresses that haven't been confirmed.</p></div>
 
     <div style="margin-top:16px"><span class="ah-l">Where *</span>
     <div class="ll-where">
@@ -10099,14 +10118,14 @@ function llForm() {
       <div class="ll-map" id="ll-map"><div class="loading">Loading the map…</div></div>
     </div></div>
 
-    <div style="margin-top:16px"><span class="ah-l">Who to include *</span><div class="ll-opts">${LL_WHO.map((x, i) =>
-      `<label class="ll-opt"><input type="checkbox" name="ll-who" value="${esc(x.k)}"${i !== 1 ? " checked" : ""}><span><b>${esc(x.k)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</div>
-      <div class="ah-grid2" style="margin-top:10px">
-        ${ahF("ll-fr", "Whose portfolio", `<select id="ll-fr"><option value="">Any fundraiser</option>${frs.map(f => `<option>${esc(f)}</option>`).join("")}</select>`)}
-        ${ahF("ll-win", "Donors who gave in", `<select id="ll-win"><option>The last 12 months</option><option selected>The last 2 years</option><option>The last 5 years</option><option>Ever</option></select>`)}
-        ${ahF("ll-min", "Minimum giving (optional)", ahMoney("ll-min"))}
-        <div><span class="ah-l">Leave out</span><label class="ah-chip"><input type="checkbox" id="ll-recent"> Anyone met with in the last 6 months</label></div>
-      </div></div>
+    <div style="margin-top:16px"><span class="ah-l">Who to include *</span><div class="ll-opts">${LL_WHO.map(x =>
+      `<label class="ll-opt"><input type="checkbox" name="ll-who" value="${esc(x.k)}"${x.on ? " checked" : ""}><span><b>${esc(x.k)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</div>
+      <div id="ll-frwrap" class="ll-sub"><span class="ah-l">Whose portfolio</span><div class="ll-frs">
+        <label class="ll-frc"><input type="checkbox" name="ll-fr" value="" checked><i></i>All fundraisers</label>${frs.map(f =>
+        `<label class="ll-frc"><input type="checkbox" name="ll-fr" value="${esc(f)}"><i></i>${esc(f)}</label>`).join("")}</div></div>
+      <div id="ll-addwrap" class="ll-sub" hidden><span class="ah-l">Additional donors</span><div class="ah-chips">
+        <label class="ah-chip"><input type="checkbox" id="ll-lapsed"> Include lapsed donors</label></div>
+        <div style="margin-top:10px;max-width:280px">${ahF("ll-min", "Minimum giving (optional)", ahMoney("ll-min"))}</div></div></div>
 
     <div style="margin-top:16px"><span class="ah-l">How will this list be used? *</span><div class="ah-chips">${LL_USES.map(x =>
       `<label class="ah-chip"><input type="checkbox" name="ll-use" value="${x.k}"> ${x.k}</label>`).join("")}</div>
@@ -10114,10 +10133,11 @@ function llForm() {
         <ul>${LL_USES.map(x => `<li><b>${x.k}:</b> ${esc(x.d)}</li>`).join("")}</ul>
         Deceased constituents and anyone coded do not solicit are always left out. If you pick more than one use, the list marks which ways each household can be contacted instead of dropping them.</div></div>
 
-    <div style="margin-top:16px"><span class="ah-l">Put on the list</span><div class="ah-chips">${LL_COLS.map(c =>
-      `<label class="ah-chip"><input type="checkbox" name="ll-col" value="${esc(c)}"${LL_COLS_ON.has(c) ? " checked" : ""}> ${esc(c)}</label>`).join("")}</div></div>
+    <div style="margin-top:16px"><span class="ah-l">Put on the list</span><div class="ah-chips">${LL_EXTRA.map(c =>
+      `<label class="ah-chip"><input type="checkbox" name="ll-extra" value="${esc(c)}"> ${esc(c)}</label>`).join("")}</div>
+      <p class="ah-hint">Adds these groups in the area, even if they wouldn't otherwise be on the list.</p></div>
 
-    <div class="ah-grid2" style="margin-top:14px">${rqPriHtml()}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
+    <div class="ah-grid2" style="margin-top:14px">${rqPriHtml()}<div>${ahF("rq-when", "Requested by", `<input type="date" id="rq-when">`)}<p class="ah-hint" id="ll-week">Location lists can take up to a week to prepare.</p></div></div>
     <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">What it's for / anything else</label><textarea id="rq-dir" rows="3" placeholder="Trip or event, who's going, anyone you already plan to see"></textarea></div>`;
 }
 // Neighboring counties: shapes that share a border point (the map files share exact border points)
@@ -10170,6 +10190,20 @@ function llWire() {
     $("ll-count").innerHTML = LL.picked.size ? `About <b>${hh.toLocaleString("en-US")}</b> household${hh === 1 ? "" : "s"} on the Projections have a primary address in ${LL.picked.size === 1 ? "this county" : "these " + LL.picked.size + " counties"}, before the filters below.` : "";
   };
   st.onchange = () => { LL.st = st.value; LL.picked = new Map(); q.value = ""; res.hidden = true; draw(); };
+  // Whose portfolio: "All fundraisers" or any mix of names
+  const frBoxes = [...document.querySelectorAll('input[name="ll-fr"]')], allBox = frBoxes.find(x => !x.value);
+  frBoxes.forEach(x => x.onchange = () => {
+    if (!x.value && x.checked) frBoxes.forEach(y => { if (y.value) y.checked = false; });
+    if (x.value && x.checked) allBox.checked = false;
+    if (!frBoxes.some(y => y.checked)) allBox.checked = true; });
+  const whoSync = () => { const on = k => !!document.querySelector(`input[name="ll-who"][value="${k}"]:checked`);
+    $("ll-frwrap").hidden = !on("In a portfolio"); $("ll-addwrap").hidden = !on("Additional donors in the area"); };
+  document.querySelectorAll('input[name="ll-who"]').forEach(x => x.onchange = whoSync); whoSync();
+  const wk = () => { const d = $("rq-when").value, n = $("ll-week"); if (!d) { n.className = "ah-hint"; n.textContent = "Location lists can take up to a week to prepare."; return; }
+    const days = Math.round((new Date(d + "T12:00:00") - new Date()) / 864e5);
+    n.className = days < 7 ? "ah-hint ll-warn" : "ah-hint";
+    n.textContent = days < 7 ? "That's less than a week away. Location lists can take up to a week to prepare, so it may not be ready in time." : "Location lists can take up to a week to prepare."; };
+  $("rq-when").onchange = wk;
   q.oninput = () => {
     const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
     const s = countyShapesFor(LL.st), P = llPlaces(LL.st);
@@ -10188,9 +10222,11 @@ function llWire() {
 function llCollect(err) {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
   const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
-  const d = { from: v("ll-from"), to: v("ll-to"), seasonal: (document.querySelector('input[name="ll-sea"]:checked') || {}).value, state: LL.st,
-    counties: [...LL.picked.values()], who: all("ll-who"), fundraiser: v("ll-fr"), window: v("ll-win"), min: v("ll-min"), recent: !!($("ll-recent") || {}).checked,
-    uses: all("ll-use"), cols: all("ll-col"), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
+  const frs = all("ll-fr").filter(Boolean);
+  const d = { from: v("ll-from"), to: v("ll-to"), addr: all("ll-addr"), state: LL.st,
+    counties: [...LL.picked.values()], who: all("ll-who"), fundraisers: frs, lapsed: !!($("ll-lapsed") || {}).checked, min: v("ll-min"),
+    uses: all("ll-use"), extra: all("ll-extra"), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
+  if (!d.addr.length) err.push("Pick at least one kind of address.");
   if (!d.from) err.push("Add the visit dates.");
   if (d.to && d.to < d.from) err.push("The end date is before the start date.");
   if (!d.counties.length) err.push("Pick at least one county.");
@@ -10200,15 +10236,15 @@ function llCollect(err) {
 }
 function llEmail(d) {
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
-  const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraiser || "any fundraiser"})` : w === "Donors in the area" ? `Donors who gave in ${d.window.toLowerCase()}` : w);
+  const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraisers.length ? d.fundraisers.join(", ") : "all fundraisers"})`
+    : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}${d.min ? ", giving $" + Number(d.min).toLocaleString("en-US") + "+" : ""}` : w);
   const body = `FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the list is completed.\n\n`
     + `LOCATION LIST REQUEST\n${line("Visit dates", d.from + (d.to && d.to !== d.from ? " to " + d.to : ""))}`
-    + line("Addresses", d.seasonal === "primary" ? "Primary addresses only" : "Use seasonal addresses active on the visit dates")
+    + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit dates)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
-    + line("Include", who.join("; ")) + line("Minimum giving", d.min ? "$" + Number(d.min).toLocaleString("en-US") : "")
-    + (d.recent ? "Leave out: anyone met with in the last 6 months\n" : "")
-    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Put on the list", d.cols.join(", "))
-    + line("Priority", d.priority) + line("Needed by", d.neededBy) + line("What it's for / anything else", d.notes);
+    + line("Include", who.join("; "))
+    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Also put on the list", d.extra.join(", "))
+    + line("Priority", d.priority) + line("Requested by", d.neededBy) + line("What it's for / anything else", d.notes);
   const where = d.counties.length > 3 ? `${d.counties.length} counties, ${d.state}` : d.counties.map(c => c.replace(/ County$/, "")).join(", ") + ", " + d.state;
   return { subject: `Location List Request${d.priority !== "Normal" ? " (" + d.priority + " priority)" : ""}: ${where}, ${d.from}`, body };
 }
