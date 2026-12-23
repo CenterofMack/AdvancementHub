@@ -10338,8 +10338,8 @@ function llWire() {
       : `<span class="ah-hint" style="margin:0">No counties picked yet.</span>`;
     $("ll-picked").querySelectorAll("[data-llx]").forEach(b => b.onclick = () => { LL.picked.delete(b.dataset.llx); draw(); });
     const nearL = [...near].map(k => ({ k, l: label(k), n: P.byCo.get(k) || 0 })).sort((a, b) => b.n - a.n);
-    $("ll-nb").innerHTML = nearL.length ? `<div class="ll-nbrow"><span>Next door:</span>${nearL.map(x => `<button type="button" class="ll-add" data-lla="${x.k}">+ ${esc(x.l.replace(/ County$/, ""))}${x.n ? ` <small>${x.n}</small>` : ""}</button>`).join("")}</div>` : "";
-    $("ll-nb").querySelectorAll("[data-lla]").forEach(b => b.onclick = () => { LL.picked.set(b.dataset.lla, label(b.dataset.lla)); draw(); });
+    // Next-door counties show only as light shading on the map (click one there to add it)
+    $("ll-nb").innerHTML = "";
     const hh = [...LL.picked.keys()].reduce((t, k) => t + (P.byCo.get(k) || 0), 0);
     $("ll-count").innerHTML = LL.picked.size ? `About <b>${hh.toLocaleString("en-US")}</b> household${hh === 1 ? "" : "s"} on the Projections have a primary address in ${LL.picked.size === 1 ? "this county" : "these " + LL.picked.size + " counties"}, before the filters below.` : "";
   };
