@@ -8884,7 +8884,9 @@ async function hubSend(p) {
   try {
     res = await fetch(SUBMIT_URL, { method: "POST", signal: ctl ? ctl.signal : undefined, body: JSON.stringify({
       token, ref: p.ref, kind: p.kind, requests: p.requests, constituentName: p.constituentName || "", constituentId: p.constituentId || "",
-      subject: p.subject, bodyHtml: hubTextHtml(p.text), attachments }) });
+      subject: p.subject, bodyHtml: hubTextHtml(p.text), attachments,
+      // For Reporting › Tasks: logged with each request (the flow uses Normal / blank when they're missing)
+      priority: p.priority || "Normal", neededBy: p.neededBy || "" }) });
   } catch (x) { throw fail("unsure"); }
   finally { if (timer) clearTimeout(timer); }
   let d = null; try { d = await res.json(); } catch (x) { /* no JSON */ }
@@ -10565,7 +10567,7 @@ function rqSend() {
     if (!RQ.ref) RQ.ref = hubNewRef();
     const go = $("rq-go"); go.disabled = true; go.textContent = "Sending…"; $("rq-out").innerHTML = "";
     hubSend({ kind: RQ.type, requests: [RQ.type], ref: RQ.ref, constituentName: who ? who.name || "" : "", constituentId: who ? who.id || "" : "",
-      subject: `${m.subject} · Ref ${RQ.ref}`, text: m.body })
+      subject: `${m.subject} · Ref ${RQ.ref}`, text: m.body, priority: d.priority, neededBy: d.neededBy })
       .then(r => { RQ.sent = true; hubSentToast(RQ_TYPES[RQ.type].t + (who && who.name ? " for " + who.name : ""), RQ.ref, r.duplicate); },
         e => { go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Send request" : "Try again";
           $("rq-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(RQ.ref)}</span></div>`; });
