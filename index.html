@@ -8853,8 +8853,15 @@ const HUB_FILE_MAX = 20 * 1024 * 1024;   // attachments: all files together
 const hubNewRef = () => { const d = new Date(), p = n => String(n).padStart(2, "0");
   return `A-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; };
 // The plain email text as simple HTML: section headings (lines in capitals) in bold, links clickable
+// Marks a "Label: value" line in a Hub email so the label shows in bold (an invisible character, dropped when the email is built)
+const HUB_LBL = "\u2063";
 function hubTextHtml(text) {
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.45">` + String(text).split("\n").map(l => {
+    if (l.startsWith(HUB_LBL)) {   // "Label: value" → bold label
+      const t = l.slice(1), i = t.indexOf(": ");
+      const link = x => esc(x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+      return i > 0 ? `<b>${esc(t.slice(0, i))}:</b> ${link(t.slice(i + 2))}` : link(t);
+    }
     const e = esc(l).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
     return /^[A-Z0-9 /&()\u2013-]{3,}$/.test(l.trim()) && /[A-Z]/.test(l) ? `<b style="color:#004B5D">${e}</b>` : e;
   }).join("<br>") + `</div>`;
@@ -9456,7 +9463,7 @@ function ahSubmit() {
   if (d.requests.includes("pledge") || d.requests.includes("proposal") || d.requests.includes("projections")) to.push(AH_ROUTES.chris);
   if (d.requests.includes("gift")) to.push(AH_ROUTES.gifts);
   const money2 = x => x ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
-  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const line = (k, val) => val ? `${HUB_LBL}${k}: ${val}\n` : "";
   const c = d.constituent;
   const subject = `Action: ${c.name}${c.id ? " (" + c.id + ")" : ""} – ${d.action.category}${d.requests.length ? " + " + d.requests.map(r => AH_REQ[r]).join(", ") : ""}`;
 
@@ -10132,10 +10139,10 @@ function pfCollect(err) {
   return d;
 }
 function pfEmail(d) {
-  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const line = (k, val) => val ? `${HUB_LBL}${k}: ${val}\n` : "";
   const tl = (PF_TYPES.find(x => x.v === d.type) || {}).l || d.type;
   // Reporting is on the profile routing row: they log it in RE as an open action
-  let body = "FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the profile is completed.\n\n";
+  let body = HUB_LBL + "For Reporting: Please add this request in Raiser's Edge as an action and leave it open until the profile is completed.\n\n";
   if (d.mode === "search" || d.rec === "existing") {
     body += `CONSTITUENT\n${line("Name", d.who.name)}${line("Constituent ID", d.who.id)}${line("Fundraiser on record", d.who.fundraiser)}`;
     if (d.rec === "existing") body += "Entered manually by the requester (ID copied from Raiser's Edge).\n";
@@ -10321,15 +10328,16 @@ function llCollect(err) {
   return d;
 }
 function llEmail(d) {
-  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const line = (k, val) => val ? `${HUB_LBL}${k}: ${val}\n` : "";
   const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraisers.length ? d.fundraisers.join(", ") : "all fundraisers"})`
     : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}` : w);
-  const body = `LOCATION LIST REQUEST\n${line("Upcoming visit date", d.from)}`
-    + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit date)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
-    + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
-    + line("Include", who.join("; "))
-    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Additional options: include", d.extra.filter(x => x.on).map(x => x.k).join(", ")) + line("Additional options: leave off", d.extra.filter(x => !x.on).map(x => x.k).join(", "))
-    + line("Priority", d.priority) + line("Requested by", d.neededBy) + line("What it's for / anything else", d.notes);
+  const body = `VISIT\n${line("Upcoming visit date", d.from)}${line("Priority", d.priority)}${line("Requested by", d.neededBy)}\n`
+    + `WHERE\n${line("State", US_NAMES[d.state])}${line("Counties", d.counties.join(", "))}`
+    + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit date)" : a === "Include unverified" ? "Unverified" : "Primary").join(", ")) + "\n"
+    + `WHO TO INCLUDE\n${who.map(w => HUB_LBL + "• " + w + "\n").join("")}`
+    + line("Also include", d.extra.filter(x => x.on).map(x => x.k).join(", ")) + line("Leave off", d.extra.filter(x => !x.on).map(x => x.k).join(", ")) + "\n"
+    + `HOW THE LIST WILL BE USED\n${line("Used for", d.uses.join(", "))}Apply the solicit codes for each use.\n`
+    + (d.notes ? `\nNOTES\n${d.notes}\n` : "");
   const where = d.counties.length > 3 ? `${d.counties.length} counties, ${d.state}` : d.counties.map(c => c.replace(/ County$/, "")).join(", ") + ", " + d.state;
   return { subject: `Location List Request${d.priority !== "Normal" ? " (" + d.priority + " priority)" : ""}: ${where}, ${d.from}`, body };
 }
@@ -10565,7 +10573,7 @@ function rqSend() {
   }
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
   const money2 = x => x ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
-  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const line = (k, val) => val ? `${HUB_LBL}${k}: ${val}\n` : "";
   const p = RQ.pick, who = p ? `${p.Name}${p.ID ? " (" + p.ID + ")" : ""}` : "";
   const lvl = (document.querySelector('input[name="rq-lvl"]:checked') || {}).value || "";
   if (RQ_TYPES[t].needsWho && !p && !v("rq-dir")) err.push("Pick a constituent (or name them in Additional Directions).");
