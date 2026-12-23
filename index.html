@@ -1206,6 +1206,8 @@
   .tk-st i{font-size:10px}
   tr.tk-detail td{background:#F7F9FC;font-size:13px;white-space:normal}
   .tk-empty{padding:20px;text-align:center;color:var(--muted)}
+  .tk-live{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;font-size:12.5px;color:var(--muted)}
+  .tk-live .btn{padding:4px 12px;font-size:12.5px}
   .tk-how{margin-top:14px;font-size:13px}
   .tk-how summary{cursor:pointer;font-weight:600;color:#004B5D}
   @media (max-width:720px){.tk-tiles{grid-template-columns:1fr 1fr}}
@@ -1956,7 +1958,7 @@
   <!-- Tasks (first page of Reporting): every request sent from the Hub, assigned, started and completed. Preview: sample tasks. -->
   <section class="panel" id="panel-Tasks" hidden>
     <div class="head">
-      <div><h1>Reporting &amp; Research</h1><div class="asof">Tasks · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
+      <div><h1>Reporting &amp; Research</h1><div class="asof">Tasks · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
@@ -10451,11 +10453,70 @@ function tkSample() {
       neededBy: s[3] ? day(s[3]) : "", status: s[4], by: people[i % people.length], summary: s[5],
       doneBy: s[4] === "Completed" ? to : "", doneOn: s[4] === "Completed" ? day(Math.min(0, s[2] + 2)) : "", note: "" }; });
 }
-function tkOpen() { if (!TK.rows) TK.rows = tkSample(); tkRender(); }
+/* Live tasks: the "Hub – Tasks" flow (token → access check on the Reporting column) reads Hub Action Log.xlsx (ActionLog)
+   and the People table (TaskPeople in Hub Action Routing.xlsx), and saves changes back to the log row by Task ID.
+   Paste its address below. Until then (and in demo view) the page shows sample tasks. */
+const TASKS_URL = "PASTE_HUB_TASKS_URL";
+const TK_LIVE = () => !/^PASTE_/.test(TASKS_URL) && !window.HUB_DEMO;
+const TK_KIND = { profile: "Donor profile", location: "Location list", invoice: "Invoice", pledge: "Pledge", proposal: "Proposal",
+  gift: "Gift", contact: "Contact update", projections: "Projections update" };
+// Excel sends dates as text or as a day number (45,000-ish): both become YYYY-MM-DD
+function tkDate(v) {
+  if (v === null || v === undefined || v === "") return "";
+  if (typeof v === "number" || /^\d+(\.\d+)?$/.test(String(v))) { const d = new Date(Math.round((+v - 25569) * 864e5)); return isNaN(d) ? "" : d.toISOString().slice(0, 10); }
+  const d = new Date(v); return isNaN(d) ? "" : new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+}
+const tkPerson = e => { const x = String(e || "").trim(); if (!x.includes("@")) return x;
+  const n = x.split("@")[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
+function tkFromLog(r) {
+  const req = String(r["Request"] || "").trim().toLowerCase(), st = String(r["Status"] || "").trim();
+  return { ref: String(r["Task ID"] || "").trim(), type: TK_KIND[req] || "Other request",
+    who: r["Constituent"] ? { name: String(r["Constituent"]), id: String(r["Constituent ID"] || "") } : null,
+    assigned: String(r["Assigned To"] || "").trim(), priority: ["High", "Low"].includes(String(r["Priority"]).trim()) ? String(r["Priority"]).trim() : "Normal",
+    requested: tkDate(r["Submitted"]), neededBy: tkDate(r["Needed By"]),
+    status: st === "Completed" || st === "In progress" ? st : "Not started",
+    by: tkPerson(r["Submitted By"]), summary: String(r["Subject"] || "").replace(/\s*·\s*Ref\s+\S+\s*$/, ""),
+    doneBy: String(r["Completed By"] || ""), doneOn: tkDate(r["Completed On"]), note: String(r["Notes"] || ""), mailRef: String(r["Ref"] || "") };
+}
+function tkPost(body) {
+  return client.getUserIdentityToken()
+    .then(token => fetch(TASKS_URL, { method: "POST", body: JSON.stringify(Object.assign({ token }, body)) }))
+    .then(r => r.ok ? r.json() : Promise.reject(r.status));
+}
+function tkOpen(force) {
+  if (!TK_LIVE()) { TK.sample = true; if (!TK.rows) TK.rows = tkSample(); return tkRender(); }
+  TK.sample = false;
+  if (TK.rows && !force) return tkRender();
+  if (TK.loading) return;
+  TK.loading = true; TK.err = "";
+  const box = $("tk-body"); if (box && !TK.rows) box.innerHTML = `<div class="loading">Loading tasks…</div>`;
+  tkPost({ action: "list" }).then(d => {
+    // Rows with no one assigned (every action's own row) are kept as a record but aren't tasks; so are rows from before Tasks
+    TK.rows = (d.rows || []).filter(r => String(r["Task ID"] || "").trim() && String(r["Assigned To"] || "").trim() && String(r["Status"] || "") !== "Logged").map(tkFromLog);
+    TK.people = (d.people || []).filter(p => !/^no$/i.test(String(p.Active || "").trim())).map(p => String(p.Name || "").trim()).filter(Boolean);
+  }, e => { TK.err = e === 403 ? "You don't have access to Tasks (the Reporting column in Advancement Hub Access)." : "Tasks didn't load. Try again in a minute."; })
+    .finally(() => { TK.loading = false; tkRender(); });
+}
+// Save one task's changes to the log. If it doesn't save, put it back and say so.
+function tkSave(r, before) {
+  if (TK.sample) return;
+  TK.saving = (TK.saving || 0) + 1; TK.err = "";
+  tkPost({ action: "update", taskId: r.ref, status: r.status, assignedTo: r.assigned, completedBy: r.status === "Completed" ? r.doneBy : "",
+    completedOn: r.status === "Completed" ? r.doneOn : "", notes: r.note || "" })
+    .then(d => { if (!d || d.ok === false) throw 0; }, e => { throw e; })
+    .catch(() => { Object.assign(r, before); TK.err = `That change to ${r.type}${r.who ? " for " + r.who.name : ""} didn't save. Try again.`; })
+    .finally(() => { TK.saving--; tkRender(); });
+}
 // Demo view (and anything else that clears the Hub) sends "hub:reset": start Tasks over
-document.addEventListener("hub:reset", () => { TK.rows = null; TK.open = null; TK.closing = null; TK.who = ""; TK.type = ""; TK.q = ""; });
+document.addEventListener("hub:reset", () => { TK.rows = null; TK.people = null; TK.err = ""; TK.open = null; TK.closing = null; TK.who = ""; TK.type = ""; TK.q = ""; });
 function tkRender() {
   const box = $("tk-body"); if (!box) return;
+  if (!TK.sample && !TK.rows) {   // live, but nothing loaded yet
+    box.innerHTML = TK.loading ? `<div class="loading">Loading tasks…</div>`
+      : `<div class="mp-flag">${esc(TK.err || "Tasks haven't loaded.")}</div><button type="button" class="btn" id="tk-retry" style="margin-top:10px">Try again</button>`;
+    if ($("tk-retry")) $("tk-retry").onclick = () => tkOpen(true);
+    return;
+  }
   const today = new Date().toISOString().slice(0, 10), rows = TK.rows || [];
   const done = r => r.status === "Completed", late = r => !done(r) && r.neededBy && r.neededBy < today;
   const monthStart = today.slice(0, 8) + "01";
@@ -10474,12 +10535,14 @@ function tkRender() {
   const tile = (k, v, s, cls) => `<div class="tk-tile${cls ? " " + cls : ""}"><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–";
   const th = (k, l) => `<th class="${k === "who" || k === "type" ? "txt" : ""}"><button type="button" class="tk-sort" data-tks="${k}">${l}${TK.sort === k ? (TK.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
-  const people = [...new Set([...TK_PEOPLE.map(tkName), ...rows.map(r => r.assigned), ...rows.map(r => r.doneBy)].filter(Boolean))];
+  const people = [...new Set([...(TK.people && TK.people.length ? TK.people : TK_PEOPLE.map(tkName)), ...rows.map(r => r.assigned), ...rows.map(r => r.doneBy)].filter(Boolean))];
   const sel = (attr, val) => `<select class="tk-asg" ${attr}>${people.map(p => `<option${p === val ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>`;
   const stPill = s => `<span class="tk-st tk-st-${TK_ST[s].c}"><i>${TK_ST[s].ic}</i>${s}</span>`;
   const cols = comp ? 8 : 9;
   box.innerHTML = `
-    <div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> These are sample tasks. Nothing is saved, and changes here only last until the page reloads.</div>
+    ${TK.sample ? `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> These are sample tasks. Nothing is saved, and changes here only last until the page reloads.</div>`
+      : `<div class="tk-live"><span>From Hub Action Log.xlsx${TK.saving ? " · saving…" : ""}</span><button type="button" class="btn" id="tk-refresh">Refresh</button></div>`}
+    ${TK.err ? `<div class="mp-flag" style="margin:0 0 12px">${esc(TK.err)}</div>` : ""}
     <div class="tk-tiles">
       ${tile("Not started", openRows.filter(r => r.status === "Not started").length, "waiting for someone")}
       ${tile("In progress", openRows.filter(r => r.status === "In progress").length, "someone's on it")}
@@ -10506,13 +10569,13 @@ function tkRender() {
           ${comp ? `<td>${fmt(r.doneOn)}</td><td>${esc(r.doneBy)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>
             <td class="tk-btns"><button type="button" class="btn" data-tka="reopen|${i}">Reopen</button></td>`
           : `<td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
-            <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${r.assigned !== tkName(TK_DEFAULT_TO[r.type]) ? `<small>reassigned</small>` : ""}</td>
+            <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${TK.sample && r.assigned !== tkName(TK_DEFAULT_TO[r.type]) ? `<small>reassigned</small>` : ""}</td>
             <td>${stPill(r.status)}</td>
             <td class="tk-btns">${closing
               ? `<label class="tk-cl">Completed by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Save as completed</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
               : (r.status === "Not started" ? `<button type="button" class="btn" data-tka="start|${i}">Start</button>` : `<button type="button" class="btn" data-tka="unstart|${i}" title="Set back to Not started">Undo start</button>`)
                 + `<button type="button" class="btn primary" data-tka="done|${i}">Completed…</button>`}</td>`}
-        </tr>${open ? `<tr class="tk-detail"><td colspan="${cols}"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}<br><span class="sub">When this is live, the full request email shows here.</span></div></td></tr>` : ""}`; }).join("")}
+        </tr>${open ? `<tr class="tk-detail"><td colspan="${cols}"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}${r.mailRef ? `<br><span class="sub">Email reference ${esc(r.mailRef)}: search your inbox for it to see the full request.</span>` : `<br><span class="sub">When this is live, the full request email shows here.</span>`}</div></td></tr>` : ""}`; }).join("")}
     </tbody></table></div>` : `<p class="tk-empty">${comp ? `Nothing completed in ${TK.year}` : "No open tasks"}${TK.type ? " for " + esc(TK.type) : ""}${TK.who ? (comp ? " by " : " assigned to ") + esc(TK.who) : ""}.</p>`}
     <details class="tk-how"><summary>How Tasks will work</summary>
       <ul>
@@ -10525,19 +10588,22 @@ function tkRender() {
   box.querySelectorAll("[data-tkt]").forEach(b => b.onclick = () => { TK.type = b.dataset.tkt; tkRender(); });
   box.querySelectorAll("[data-tks]").forEach(b => b.onclick = () => { const k = b.dataset.tks; TK.dir = TK.sort === k ? -TK.dir : 1; TK.sort = k; tkRender(); });
   box.querySelectorAll("[data-tko]").forEach(b => b.onclick = () => { TK.open = TK.open === b.dataset.tko ? null : b.dataset.tko; tkRender(); });
-  box.querySelectorAll("[data-tkasg]").forEach(s => s.onchange = () => { rows[+s.dataset.tkasg].assigned = s.value; tkRender(); });
+  box.querySelectorAll("[data-tkasg]").forEach(s => s.onchange = () => { const r = rows[+s.dataset.tkasg], before = { assigned: r.assigned }; r.assigned = s.value; tkRender(); tkSave(r, before); });
+  if ($("tk-refresh")) $("tk-refresh").onclick = () => tkOpen(true);
   $("tk-who").onchange = e => { TK.who = e.target.value; tkRender(); };
   if ($("tk-year")) $("tk-year").onchange = e => { TK.year = +e.target.value; tkRender(); };
   const q = $("tk-q"); q.oninput = () => { TK.q = q.value; clearTimeout(TK.qt); TK.qt = setTimeout(() => { tkRender(); const n = $("tk-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   box.querySelectorAll("[data-tka]").forEach(b => b.onclick = () => {
     const [act, i] = b.dataset.tka.split("|"), r = rows[+i];
+    const before = { status: r.status, doneBy: r.doneBy, doneOn: r.doneOn, note: r.note };
     if (act === "start") r.status = "In progress";
     if (act === "unstart") r.status = "Not started";
     if (act === "reopen") { r.status = "Not started"; r.doneBy = r.doneOn = ""; }
     if (act === "done") TK.closing = r.ref;
     if (act === "cancel") TK.closing = null;
     if (act === "confirm") { const n = $("tk-note"), by = $("tk-by"); r.status = "Completed"; r.doneBy = by ? by.value : r.assigned; r.doneOn = today; if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
-    tkRender(); });
+    tkRender();
+    if (["start", "unstart", "reopen", "confirm"].includes(act)) tkSave(r, before); });
 }
 
 /* ===== Quick requests from Home =====
