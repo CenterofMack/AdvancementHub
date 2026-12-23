@@ -10214,8 +10214,8 @@ function pfCollect(err) {
 function pfEmail(d) {
   const line = (k, val) => val ? `${HUB_LBL}${k}: ${val}\n` : "";
   const tl = (PF_TYPES.find(x => x.v === d.type) || {}).l || d.type;
-  // Reporting is on the profile routing row: they log it in RE as an open action
-  let body = HUB_LBL + "For Reporting: Please add this request in Raiser's Edge as an action and leave it open until the profile is completed.\n\n";
+  // The RE action is added when the finished profile is sent, not when it's requested
+  let body = "";
   if (d.mode === "search" || d.rec === "existing") {
     body += `CONSTITUENT\n${line("Name", d.who.name)}${line("Constituent ID", d.who.id)}${line("Fundraiser on record", d.who.fundraiser)}`;
     if (d.rec === "existing") body += "Entered manually by the requester (ID copied from Raiser's Edge).\n";
