@@ -33,14 +33,15 @@
   /* Mackinac Center logo, full color, at the top of every page */
   .pagelogo{margin:0 0 14px;display:flex;justify-content:center}
   .pagelogo img{display:block;height:46px;width:auto;max-width:260px}
-  /* Other Reports menu */
+  /* Report menus (Advancement Reports) */
+  .tabsep{height:1px;background:var(--line);margin:6px 6px}
   .tabmenu{position:relative;display:flex}
   .tab.has-menu::after{content:" ▾";font-size:11px}
   .tabpop{position:absolute;left:0;top:100%;z-index:30;min-width:210px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(23,42,73,.20);padding:6px}
   .tabitem{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:9px 12px;border-radius:4px;cursor:pointer;color:var(--ink);font-weight:500;text-decoration:none}
   .tabitem:hover{background:#F0F3F8}
   .tabitem[aria-selected="true"]{color:var(--navy-deep);font-weight:600;border-left-color:var(--gold);background:#F7F9FC}
-  /* A group inside a menu (Other Reports › Studies) opens a second menu to the side */
+  /* A group inside a menu (Advancement Reports › Studies) opens a second menu to the side */
   .subgroup{position:relative}
   .tabitem.has-sub{display:flex;justify-content:space-between;align-items:center;gap:16px}
   .tabitem.has-sub::after{content:"▸";font-size:11px;color:var(--muted)}
@@ -1327,12 +1328,17 @@
     <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
          Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" hidden>Reporting &amp; Research</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections" aria-selected="false" hidden>Advancement Reports</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
-    <div class="tabmenu" id="other-menu" hidden>
-      <button class="tab has-menu" type="button" id="other-btn" aria-haspopup="true" aria-controls="other-pop" aria-expanded="false" aria-selected="false">Other Reports</button>
-      <div class="tabpop" id="other-pop" role="menu" hidden>
+    <!-- Advancement Reports: a menu. Its first five open the Advancement Reports page on that view (the switch at the top of
+         that page does the same); then Mailing Program, Media / Interviews and Studies, each its own page. -->
+    <div class="tabmenu" id="adv-menu" hidden>
+      <button class="tab has-menu" type="button" id="adv-btn" aria-haspopup="true" aria-controls="adv-pop" aria-expanded="false" aria-selected="false">Advancement Reports</button>
+      <div class="tabpop" id="adv-pop" role="menu" hidden>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-advgo="Slides" data-access="Board Slides" aria-selected="false" hidden>Board Slides</a>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-advgo="Other" data-access="Board Slides" aria-selected="false" hidden>Other Advancement Reports</a>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-advgo="Retention" data-access="Retention" aria-selected="false" hidden>Donor Retention</a>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-advgo="Pipeline" data-access="Projections" aria-selected="false" hidden>Pipeline Report</a>
+        <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-advgo="Proposals" data-access="Projections" aria-selected="false" hidden>Proposal Report</a>
+        <div class="tabsep" role="separator"></div>
         <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Mailing" data-access="Mailing Program" aria-selected="false" hidden>Mailing Program</a>
         <a class="tabitem" role="menuitem" href="#" target="_blank" rel="noopener" data-tab="Media" data-access="Projections" aria-selected="false" hidden>Media / Interviews</a>
         <!-- Studies: a group with its own side menu. To add a study, add a link inside the subpop. -->
@@ -1345,6 +1351,8 @@
         </div>
       </div>
     </div>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
   </nav>
   <div class="who" id="who"></div>
 </header>
@@ -2114,7 +2122,8 @@ function selectTab(name) {
   document.querySelectorAll("[data-rpv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rpv === RP_PAGE));
   if (typeof advPressed === "function") advPressed();
   document.querySelectorAll("[data-projv]").forEach(b => b.setAttribute("aria-pressed", b.dataset.projv === PROJ_VIEW));
-  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name));
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === name
+    && (!x.dataset.advgo || (ADV_PAGE === "Retention" ? x.dataset.advgo === "Retention" : x.dataset.advgo === BSV.view))));
   document.querySelectorAll(".tabmenu").forEach(m => m.querySelector(".has-menu").setAttribute("aria-selected", !!m.querySelector(`.tabpop [data-tab="${name}"]`)));
   document.querySelectorAll(".subgroup").forEach(g => g.querySelector(".has-sub").setAttribute("aria-selected", !!g.querySelector(`.subpop [data-tab="${name}"]`)));
   closeMenu();
@@ -2158,8 +2167,8 @@ function takeMarkedTab() {
 const START_TAB = takeMarkedTab();
 // The tab to open first: the one asked for from another copy of the Hub, if this person can see it
 function startTab(fallback) {
-  const t = START_TAB && document.querySelector(`[data-tab="${START_TAB}"]`);
-  return t && !t.hidden ? START_TAB : fallback;
+  const ok = START_TAB && [...document.querySelectorAll(`[data-tab="${START_TAB}"]`)].some(t => !t.hidden);
+  return ok ? START_TAB : fallback;
 }
 document.querySelectorAll("[data-tab]").forEach(t => {
   t.href = HUB_PAGE_URL;
@@ -2170,6 +2179,7 @@ document.querySelectorAll("[data-tab]").forEach(t => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // the browser opens it in a new tab
     e.preventDefault();
     try { localStorage.removeItem(OPEN_TAB_KEY); } catch (_) {}
+    if (t.dataset.advgo) return advGo(t.dataset.advgo);
     selectTab(t.dataset.tab);
   });
 });
@@ -2177,17 +2187,17 @@ function applyAccess(access) {
   ACCESS = access || {};
   document.querySelectorAll("[data-tab]").forEach(t => t.hidden = !(t.dataset.access === "*" || t.dataset.access.split("|").some(allowed)));   // "*" = everyone (Home); "A|B" = either
   document.querySelectorAll("[data-advv]").forEach(b => b.hidden = !allowed(b.dataset.advv === "Retention" ? "Retention" : (b.dataset.advv === "Pipeline" || b.dataset.advv === "Proposals") ? "Projections" : "Board Slides"));
-  // A menu (Other Reports, Studies) only shows if at least one report in it is allowed
+  // A menu (Advancement Reports, Studies) only shows if at least one report in it is allowed
   document.querySelectorAll(".subgroup").forEach(g => g.hidden = ![...g.querySelectorAll(".subpop [data-tab]")].some(x => !x.hidden));
   document.querySelectorAll(".tabmenu").forEach(m => m.hidden = ![...m.querySelectorAll(".tabpop [data-tab]")].some(x => !x.hidden));
 }
 
-/* ===== Report menus (Other Reports, Studies) =====
+/* ===== Report menus (Advancement Reports, Studies) =====
    To add a menu: copy one of the <div class="tabmenu"> blocks in the top bar. Nothing here needs to change. */
 const MENUS = [...document.querySelectorAll(".tabmenu")];
 function closeSub(g) { g.querySelector(".subpop").hidden = true; g.querySelector(".has-sub").setAttribute("aria-expanded", "false"); }
 function closeMenu() { MENUS.forEach(m => { m.querySelector(".tabpop").hidden = true; m.querySelector(".has-menu").setAttribute("aria-expanded", "false"); m.querySelectorAll(".subgroup").forEach(closeSub); }); }
-// Side menus (Other Reports › Studies): open on hover, or on click/Enter for touch and keyboard
+// Side menus (Advancement Reports › Studies): open on hover, or on click/Enter for touch and keyboard
 document.querySelectorAll(".subgroup").forEach(g => {
   const btn = g.querySelector(".has-sub"), pop = g.querySelector(".subpop");
   // Opens to the right, or to the left when there isn't room on the screen
@@ -4442,10 +4452,12 @@ function bsOtherThru() {
 }
 // The switch on both pages: Board Slides / Other stay on the Advancement Reports page; Donor Retention opens its page
 function advPressed() { document.querySelectorAll("[data-advv]").forEach(b => b.setAttribute("aria-pressed", ADV_PAGE === "Retention" ? b.dataset.advv === "Retention" : b.dataset.advv === BSV.view)); }
-document.querySelectorAll("button[data-advv]").forEach(b => b.addEventListener("click", () => {
-  if (b.dataset.advv === "Retention") return selectTab("Retention");
-  ADV_PAGE = "BoardSlides"; bsShowView(b.dataset.advv); selectTab("BoardSlides");
-}));
+// Opens Advancement Reports on one view (the page's switch and the Advancement Reports menu both use it)
+function advGo(v) {
+  if (v === "Retention") return selectTab("Retention");
+  ADV_PAGE = "BoardSlides"; bsShowView(v); selectTab("BoardSlides");
+}
+document.querySelectorAll("button[data-advv]").forEach(b => b.addEventListener("click", () => advGo(b.dataset.advv)));
 document.addEventListener("hub:reset", () => bsShowView("Slides"));
 
 /* ===== Advancement Reports: revenue by month =====
@@ -7444,7 +7456,7 @@ function amRender() {
 
   const L = AM.left;
   $("am-note").innerHTML = `Completed = RE's Completed checkbox. First visits = meetings whose type has “First Visit” in it (First Visit, Study/First Visit). Study (Tulip) meetings count as visits.
-    Left out (to clean up in RE): ${L.media.toLocaleString()} media / speaking actions (see Other Reports › Media / Interviews), ${L.junk.toLocaleString()} with a blank or “2022 Projections” type or marked “Never Completed”, ${L.otherCat.toLocaleString()} outside the five main categories (such as Advocacy), and ${L.noCon.toLocaleString()} with no constituent.`;
+    Left out (to clean up in RE): ${L.media.toLocaleString()} media / speaking actions (see Advancement Reports › Media / Interviews), ${L.junk.toLocaleString()} with a blank or “2022 Projections” type or marked “Never Completed”, ${L.otherCat.toLocaleString()} outside the five main categories (such as Advocacy), and ${L.noCon.toLocaleString()} with no constituent.`;
 }
 // One click handler for the whole tab
 document.addEventListener("click", e => {
@@ -7714,7 +7726,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "am-net") { AM.net = e.target.checked; amRender(); }
 });
 
-/* ===== Media / Interviews (Other Reports) =====
+/* ===== Media / Interviews (Advancement Reports menu) =====
    Media interviews and speaking engagements: RE actions with the type "Media Interview/Comms Speaking Engagement",
    from the same data as Action Management (AM.media, kept aside by amBuild). This year only, through today.
    Media vs Speaking Engagement is the "Media / Speaking Engagement" custom field; blank shows as Unspecified.
