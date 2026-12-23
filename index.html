@@ -9580,8 +9580,8 @@ function homeRender() {
         ${canSend() ? '<button type="button" class="hm-btn hm-btn2" id="hm-act">Submit an action</button>' : ""}
         ${canSend() ? '<button type="button" class="hm-btn hm-btn2" data-rq="invoice">Request Invoice</button>' : ""}
         ${allowed("Projections") ? '<button type="button" class="hm-btn hm-btn2" data-rq="projections">Update Current Year Projections</button>' : ""}
-        <button type="button" class="hm-btn hm-btn2 hm-off" data-rq="location" title="Not functional yet: shows a preview only">Request Location List</button>
-        <button type="button" class="hm-btn hm-btn2 hm-off" data-rq="profile" title="Not functional yet: shows a preview only">Request Donor Profile</button>
+        ${canSend() ? '<button type="button" class="hm-btn hm-btn2" data-rq="location">Request Location List</button>' : ""}
+        ${canSend() ? '<button type="button" class="hm-btn hm-btn2" data-rq="profile">Request Donor Profile</button>' : ""}
         <button type="button" class="hm-btn hm-btn2 hm-off" id="hm-pi" title="Not functional yet: nothing is saved">Update Philanthropic Interests</button>
         <div class="hm-legend"><span><i style="background:#006C85"></i>Functional</span><span><i style="background:#B3261E"></i>Not functional yet</span></div>
       </div>
@@ -10277,6 +10277,9 @@ function llWire() {
     list.querySelectorAll("[data-llfr]").forEach(b => b.onclick = e => { e.stopPropagation(); const f = b.dataset.llfr;
       if (!f) LL.frs.clear(); else LL.frs.has(f) ? LL.frs.delete(f) : LL.frs.add(f); frDraw(); });
   };
+  // Start on the fundraiser Liberty Workshop is filtered to (anyone can change it)
+  const homeFr = typeof HM !== "undefined" && HM.fr ? HM.fr : "";
+  if (homeFr && LL.frList.includes(homeFr)) LL.frs = new Set([homeFr]);
   $("ll-fr-btn").onclick = e => { e.stopPropagation(); $("ll-fr-list").hidden = !$("ll-fr-list").hidden; };
   $("rq-body").addEventListener("click", e => { if (!e.target.closest("#ll-fr") && $("ll-fr-list")) $("ll-fr-list").hidden = true; });
   frDraw();
@@ -10478,7 +10481,7 @@ const RQ_TYPES = {
   profile: { t: "Request Donor Profile", needsWho: true }
 };
 const RQ_LEVELS = ["L1", "L2", "L3"];   // donor profile depth
-const RQ_LIVE = { invoice: true, projections: true };
+const RQ_LIVE = { invoice: true, projections: true, profile: true, location: true };
 const RQ = { type: "", pick: null, ref: null, sent: false };
 function rqOpen(type) {
   RQ.type = type; RQ.pick = null; RQ.ref = null; RQ.sent = false;
@@ -10549,8 +10552,16 @@ function rqSend() {
     const d = prof ? pfCollect(err) : llCollect(err);
     $("rq-err").textContent = err.join(" ");
     if (err.length) { $("rq-out").innerHTML = ""; return; }
-    const m = prof ? pfEmail(d) : llEmail(d), to = prof ? AH_ROUTES.profiles : AH_ROUTES.locations, cc = prof ? "" : AH_ROUTES.reporting;
-    $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to <b>${esc(to)}</b>${cc ? `, copying <b>${esc(cc)}</b>` : ""} and you, and adds a task to Reporting › Tasks.</div><div class="ah-email">${esc(`To: ${to}\n${cc ? "Cc: " + cc + "\n" : ""}Subject: ${m.subject}\n\n${m.body}`)}</div>`;
+    const m = prof ? pfEmail(d) : llEmail(d), who = prof && d.who ? d.who : null;
+    // Sent through "Hub – Submit Action": who gets it comes from the "profile" or "location" row in Hub Action Routing.xlsx
+    if (RQ.sent) return;
+    if (!RQ.ref) RQ.ref = hubNewRef();
+    const go = $("rq-go"); go.disabled = true; go.textContent = "Sending…"; $("rq-out").innerHTML = "";
+    hubSend({ kind: RQ.type, requests: [RQ.type], ref: RQ.ref, constituentName: who ? who.name || "" : "", constituentId: who ? who.id || "" : "",
+      subject: `${m.subject} · Ref ${RQ.ref}`, text: m.body })
+      .then(r => { RQ.sent = true; hubSentToast(RQ_TYPES[RQ.type].t + (who && who.name ? " for " + who.name : ""), RQ.ref, r.duplicate); },
+        e => { go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Send request" : "Try again";
+          $("rq-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(RQ.ref)}</span></div>`; });
     return;
   }
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
