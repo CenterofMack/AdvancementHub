@@ -1193,7 +1193,11 @@
   .tk-high{background:#FBE3E1;color:#9A1F17}.tk-normal{background:#E6F2F5;color:#004B5D}.tk-low{background:#EEF0F3;color:#5A6474}
   .tk-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;border-radius:999px;padding:3px 10px 3px 8px;font-size:12.5px;white-space:nowrap}
   .tk-st i{font-style:normal;font-size:14px;line-height:1}
-  .tk-st-open{background:#EEF0F3;color:#3C4654}.tk-st-prog{background:#FFF3D6;color:#8A6410}.tk-st-done{background:#E3F1E8;color:#2E6B47}
+  .tk-st-open{background:#EEF0F3;color:#3C4654}.tk-st-cancel{background:#F6E9E9;color:#8A3030}
+  .tk-cancel{display:block;width:100%;margin-top:4px;border:0;background:none;color:#8A3030;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:2px}
+  .tk-ask{text-align:left;white-space:normal;max-width:180px;margin:0 0 6px;font-size:12px;color:#5A2020}
+  .tk-ask b{display:block;font-size:12.5px;color:#8A3030}
+  .btn.danger{background:#B3261E;border-color:#B3261E;color:#fff}.tk-st-prog{background:#FFF3D6;color:#8A6410}.tk-st-done{background:#E3F1E8;color:#2E6B47}
   .tk-asg{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #CBD5DF;border-radius:6px;background:#fff;max-width:180px}
   .tk-cl{display:block;font-size:12px;color:var(--muted);text-align:left;margin:0 0 4px}
   .tk-cl select{display:block;width:140px;margin-top:2px}
@@ -10428,7 +10432,7 @@ const tkName = n => window.HUB_DEMO ? (TK_ROLE[n] || n) : n;
 const TK_TYPES = Object.keys(TK_DEFAULT_TO);
 const TK_PRI = { High: 0, Normal: 1, Low: 2 };
 // Plain-English status: Not started → In progress → Completed
-const TK_ST = { "Not started": { ic: "○", c: "open" }, "In progress": { ic: "▶", c: "prog" }, "Completed": { ic: "✓", c: "done" } };
+const TK_ST = { "Not started": { ic: "○", c: "open" }, "In progress": { ic: "▶", c: "prog" }, "Completed": { ic: "✓", c: "done" }, "Cancelled": { ic: "✕", c: "cancel" } };
 const TK = { rows: null, view: "open", year: new Date().getFullYear(), type: "", who: "", q: "", sort: "pri", dir: 1, open: null, closing: null };
 function tkSample() {
   // Made-up households and requesters, so nobody mistakes a sample for a real request
@@ -10477,7 +10481,7 @@ function tkFromLog(r) {
     who: r["Constituent"] ? { name: String(r["Constituent"]), id: String(r["Constituent ID"] || "") } : null,
     assigned: String(r["Assigned To"] || "").trim(), priority: ["High", "Low"].includes(String(r["Priority"]).trim()) ? String(r["Priority"]).trim() : "Normal",
     requested: tkDate(r["Submitted"]), neededBy: tkDate(r["Needed By"]),
-    status: st === "Completed" || st === "In progress" ? st : "Not started",
+    status: ["Completed", "In progress", "Cancelled"].includes(st) ? st : "Not started",
     by: tkPerson(r["Submitted By"]), summary: String(r["Subject"] || "").replace(/\s*·\s*Ref\s+\S+\s*$/, ""),
     doneBy: String(r["Completed By"] || ""), doneOn: tkDate(r["Completed On"]), note: String(r["Notes"] || ""), mailRef: String(r["Ref"] || "") };
 }
@@ -10501,11 +10505,13 @@ function tkOpen(force) {
     .finally(() => { TK.loading = false; tkRender(); });
 }
 // Save one task's changes to the log. If it doesn't save, put it back and say so.
+// Completed or Cancelled: off the open list. Both record who and when (Completed By / Completed On in the log).
+const TK_CLOSED = r => r.status === "Completed" || r.status === "Cancelled";
 function tkSave(r, before) {
   if (TK.sample) return;
   TK.saving = (TK.saving || 0) + 1; TK.err = "";
-  tkPost({ action: "update", taskId: r.ref, status: r.status, assignedTo: r.assigned, completedBy: r.status === "Completed" ? r.doneBy : "",
-    completedOn: r.status === "Completed" ? r.doneOn : "", notes: r.note || "" })
+  tkPost({ action: "update", taskId: r.ref, status: r.status, assignedTo: r.assigned, completedBy: TK_CLOSED(r) ? r.doneBy : "",
+    completedOn: TK_CLOSED(r) ? r.doneOn : "", notes: r.note || "" })
     .then(d => { if (!d || d.ok === false) throw 0; }, e => { throw e; })
     .catch(() => { Object.assign(r, before); TK.err = `That change to ${r.type}${r.who ? " for " + r.who.name : ""} didn't save. Try again.`; })
     .finally(() => { TK.saving--; tkRender(); });
@@ -10521,11 +10527,12 @@ function tkRender() {
     return;
   }
   const today = new Date().toISOString().slice(0, 10), rows = TK.rows || [];
-  const done = r => r.status === "Completed", late = r => !done(r) && r.neededBy && r.neededBy < today;
+  const done = r => r.status === "Completed", late = r => !TK_CLOSED(r) && r.neededBy && r.neededBy < today;
   const monthStart = today.slice(0, 8) + "01";
-  const years = [...new Set([new Date().getFullYear(), ...rows.filter(done).map(r => +r.doneOn.slice(0, 4))])].sort((a, b) => b - a);
-  const comp = TK.view === "done";
-  let list = rows.filter(r => comp ? done(r) && r.doneOn.slice(0, 4) === String(TK.year) : !done(r));
+  // Views: open, done (Completed) and cancelled; the last two are kept by year
+  const comp = TK.view !== "open", want = TK.view === "cancelled" ? "Cancelled" : "Completed", word = TK.view === "cancelled" ? "Cancelled" : "Completed";
+  const years = [...new Set([new Date().getFullYear(), ...rows.filter(TK_CLOSED).map(r => +String(r.doneOn).slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+  let list = rows.filter(r => comp ? r.status === want && String(r.doneOn).slice(0, 4) === String(TK.year) : !TK_CLOSED(r));
   const base = list.slice(), byType = t => base.filter(r => r.type === t).length;
   if (TK.type) list = list.filter(r => r.type === TK.type);
   if (TK.who) list = list.filter(r => (comp ? r.doneBy : r.assigned) === TK.who);
@@ -10534,7 +10541,7 @@ function tkRender() {
     type: r => r.type, who: r => (r.who && r.who.name) || "", by: r => r.by, req: r => r.requested, need: r => r.neededBy || "9999",
     st: r => Object.keys(TK_ST).indexOf(r.status), asg: r => r.assigned, done: r => r.doneOn, dby: r => r.doneBy }[TK.sort] || (r => r.requested);
   list.sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * TK.dir; });
-  const openRows = rows.filter(r => !done(r));
+  const openRows = rows.filter(r => !TK_CLOSED(r));
   const tile = (k, v, s, cls) => `<div class="tk-tile${cls ? " " + cls : ""}"><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–";
   const th = (k, l) => `<th class="${k === "who" || k === "type" ? "txt" : ""}"><button type="button" class="tk-sort" data-tks="${k}">${l}${TK.sort === k ? (TK.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
@@ -10553,15 +10560,15 @@ function tkRender() {
       ${tile("Completed this month", rows.filter(r => done(r) && r.doneOn >= monthStart).length, rows.filter(r => done(r) && r.doneOn.slice(0, 4) === String(new Date().getFullYear())).length + " this year")}
     </div>
     <div class="tk-ctrls">
-      <div class="segbtn" role="group" aria-label="Which tasks"><button type="button" data-tkv="open" aria-pressed="${!comp}">Open tasks <small>${openRows.length}</small></button><button type="button" data-tkv="done" aria-pressed="${comp}">Completed tasks</button></div>
+      <div class="segbtn" role="group" aria-label="Which tasks"><button type="button" data-tkv="open" aria-pressed="${!comp}">Open tasks <small>${openRows.length}</small></button><button type="button" data-tkv="done" aria-pressed="${TK.view === "done"}">Completed tasks</button><button type="button" data-tkv="cancelled" aria-pressed="${TK.view === "cancelled"}">Cancelled tasks</button></div>
       ${comp ? `<label>Year <select id="tk-year">${years.map(y => `<option${y === TK.year ? " selected" : ""}>${y}</option>`).join("")}</select></label>` : ""}
-      <label>${comp ? "Completed by" : "Assigned to"} <select id="tk-who"><option value="">Everyone</option>${people.map(a => `<option${a === TK.who ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+      <label>${comp ? word + " by" : "Assigned to"} <select id="tk-who"><option value="">Everyone</option>${people.map(a => `<option${a === TK.who ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
       <input type="search" id="tk-q" placeholder="Search name, ID, requester" value="${esc(TK.q)}">
     </div>
     <div class="tk-types"><button type="button" data-tkt="" aria-pressed="${!TK.type}">All types <small>${base.length}</small></button>${TK_TYPES.filter(t => byType(t)).map(t =>
       `<button type="button" data-tkt="${esc(t)}" aria-pressed="${TK.type === t}">${esc(t)} <small>${byType(t)}</small></button>`).join("")}</div>
     ${list.length ? `<div class="bs-tablewrap"><table class="bs tk-tbl"><thead><tr>${th("pri", "Priority")}${th("type", "Task")}${th("who", "For")}${th("by", "Requested by")}${th("req", "Sent")}${comp
-        ? th("done", "Completed") + th("dby", "Completed by") + "<th></th>"
+        ? th("done", word) + th("dby", word + " by") + "<th></th>"
         : th("need", "Needed by") + th("asg", "Assigned to") + th("st", "Status") + "<th></th>"}</tr></thead><tbody>
       ${list.map(r => { const i = rows.indexOf(r), open = TK.open === r.ref, closing = TK.closing === r.ref;
         return `<tr class="${late(r) ? "tk-late" : ""}">
@@ -10574,20 +10581,23 @@ function tkRender() {
           : `<td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
             <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${TK.sample && r.assigned !== tkName(TK_DEFAULT_TO[r.type]) ? `<small>reassigned</small>` : ""}</td>
             <td>${stPill(r.status)}</td>
-            <td class="tk-btns">${closing
-              ? `<label class="tk-cl">Completed by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Save as completed</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
+            <td class="tk-btns">${closing && TK.closingKind === "cancel"
+              // Cancelling asks first: it takes the task off everyone's open list
+              ? `<div class="tk-ask"><b>Cancel this task?</b><span>It comes off the open list. You can reopen it later from Cancelled tasks.</span></div><label class="tk-cl">Cancelled by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Reason (optional)"><button type="button" class="btn danger" data-tka="confirmcancel|${i}">Yes, cancel task</button><button type="button" class="btn" data-tka="back|${i}">Keep it</button>`
+              : closing
+              ? `<label class="tk-cl">Completed by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Save as completed</button><button type="button" class="btn" data-tka="back|${i}">Cancel</button>`
               : (r.status === "Not started" ? `<button type="button" class="btn" data-tka="start|${i}">Start</button>` : `<button type="button" class="btn" data-tka="unstart|${i}" title="Set back to Not started">Undo start</button>`)
-                + `<button type="button" class="btn primary" data-tka="done|${i}">Completed…</button>`}</td>`}
+                + `<button type="button" class="btn primary" data-tka="done|${i}">Completed…</button><button type="button" class="tk-cancel" data-tka="askcancel|${i}">Cancel task</button>`}</td>`}
         </tr>${open ? `<tr class="tk-detail"><td colspan="${cols}"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}${r.mailRef ? `<br><span class="sub">Email reference ${esc(r.mailRef)}: search your inbox for it to see the full request.</span>` : `<br><span class="sub">When this is live, the full request email shows here.</span>`}</div></td></tr>` : ""}`; }).join("")}
-    </tbody></table></div>` : `<p class="tk-empty">${comp ? `Nothing completed in ${TK.year}` : "No open tasks"}${TK.type ? " for " + esc(TK.type) : ""}${TK.who ? (comp ? " by " : " assigned to ") + esc(TK.who) : ""}.</p>`}
+    </tbody></table></div>` : `<p class="tk-empty">${comp ? `Nothing ${word.toLowerCase()} in ${TK.year}` : "No open tasks"}${TK.type ? " for " + esc(TK.type) : ""}${TK.who ? (comp ? " by " : " assigned to ") + esc(TK.who) : ""}.</p>`}
     <details class="tk-how"><summary>How Tasks will work</summary>
       <ul>
         <li>Every request sent from the Hub becomes a task. One action that asks for three things makes three tasks.</li>
         <li>Each kind of task starts with a default person (${TK_TYPES.map(t => `${esc(t)}: ${esc(tkName(TK_DEFAULT_TO[t]))}`).join("; ")}). Anyone can change it in Assigned to.</li>
-        <li>A task goes <b>Not started</b> → <b>In progress</b> (Start) → <b>Completed</b>. Completed records who finished it, the date and an optional note. Reopen puts it back on the open list.</li>
+        <li>A task goes <b>Not started</b> → <b>In progress</b> (Start) → <b>Completed</b>. Completed records who finished it, the date and an optional note. <b>Cancel task</b> (it asks first) is for requests that are no longer needed: it records who cancelled it, when and why. Reopen puts either one back on the open list.</li>
         <li>Completed tasks are kept by year. Tasks are saved in a Hub Tasks table on SharePoint, not in Raiser's Edge.</li>
       </ul></details>`;
-  box.querySelectorAll("[data-tkv]").forEach(b => b.onclick = () => { TK.view = b.dataset.tkv; TK.who = ""; TK.type = ""; TK.closing = null; TK.sort = TK.view === "done" ? "done" : "pri"; TK.dir = TK.view === "done" ? -1 : 1; tkRender(); });
+  box.querySelectorAll("[data-tkv]").forEach(b => b.onclick = () => { TK.view = b.dataset.tkv; TK.who = ""; TK.type = ""; TK.closing = null; TK.sort = TK.view !== "open" ? "done" : "pri"; TK.dir = TK.view !== "open" ? -1 : 1; tkRender(); });
   box.querySelectorAll("[data-tkt]").forEach(b => b.onclick = () => { TK.type = b.dataset.tkt; tkRender(); });
   box.querySelectorAll("[data-tks]").forEach(b => b.onclick = () => { const k = b.dataset.tks; TK.dir = TK.sort === k ? -TK.dir : 1; TK.sort = k; tkRender(); });
   box.querySelectorAll("[data-tko]").forEach(b => b.onclick = () => { TK.open = TK.open === b.dataset.tko ? null : b.dataset.tko; tkRender(); });
@@ -10602,11 +10612,15 @@ function tkRender() {
     if (act === "start") r.status = "In progress";
     if (act === "unstart") r.status = "Not started";
     if (act === "reopen") { r.status = "Not started"; r.doneBy = r.doneOn = ""; }
-    if (act === "done") TK.closing = r.ref;
-    if (act === "cancel") TK.closing = null;
-    if (act === "confirm") { const n = $("tk-note"), by = $("tk-by"); r.status = "Completed"; r.doneBy = by ? by.value : r.assigned; r.doneOn = today; if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
+    if (act === "done") { TK.closing = r.ref; TK.closingKind = "done"; }
+    if (act === "askcancel") { TK.closing = r.ref; TK.closingKind = "cancel"; }
+    if (act === "back") TK.closing = null;
+    if (act === "confirm" || act === "confirmcancel") { const n = $("tk-note"), by = $("tk-by");
+      r.status = act === "confirm" ? "Completed" : "Cancelled"; r.doneBy = by ? by.value : r.assigned; r.doneOn = today;
+      if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
     tkRender();
-    if (["start", "unstart", "reopen", "confirm"].includes(act)) tkSave(r, before); });
+    if (act === "askcancel" && $("tk-note")) $("tk-note").focus();
+    if (["start", "unstart", "reopen", "confirm", "confirmcancel"].includes(act)) tkSave(r, before); });
 }
 
 /* ===== Quick requests from Home =====
