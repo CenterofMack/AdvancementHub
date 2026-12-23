@@ -10456,7 +10456,7 @@ function tkSample() {
 /* Live tasks: the "Hub – Tasks" flow (token → access check on the Reporting column) reads Hub Action Log.xlsx (ActionLog)
    and the People table (TaskPeople in Hub Action Routing.xlsx), and saves changes back to the log row by Task ID.
    Paste its address below. Until then (and in demo view) the page shows sample tasks. */
-const TASKS_URL = "PASTE_HUB_TASKS_URL";
+const TASKS_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/21/workflows/30062210f71c46c99455b618990f7f40/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=kawnoDj8FcjP5_m6zUhOH4QSOTV1fdh8bKJ8gX29YAY";
 const TK_LIVE = () => !/^PASTE_/.test(TASKS_URL) && !window.HUB_DEMO;
 const TK_KIND = { profile: "Donor profile", location: "Location list", invoice: "Invoice", pledge: "Pledge", proposal: "Proposal",
   gift: "Gift", contact: "Contact update", projections: "Projections update" };
