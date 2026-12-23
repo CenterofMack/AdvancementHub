@@ -1146,14 +1146,6 @@
   .ll-opt small{display:block;font-size:12px;color:var(--muted)}
   .ll-sub{margin-top:10px;border-left:3px solid #B7D6E0;padding:2px 0 2px 12px}
   .ll-small{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
-  .ll-frs{display:flex;flex-wrap:wrap;gap:6px}
-  .ll-frc{position:relative;display:inline-flex;align-items:center;gap:7px;border:1.5px solid #006C85;border-radius:999px;padding:5px 12px 5px 9px;font-size:13px;font-weight:600;color:#004B5D;background:#fff;cursor:pointer;user-select:none}
-  .ll-frc input{position:absolute;opacity:0;pointer-events:none}
-  .ll-frc i{width:15px;height:15px;border:1.5px solid #006C85;border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:11px;line-height:1;background:#fff}
-  .ll-frc:has(input:checked){background:#006C85;color:#fff}
-  .ll-frc:has(input:checked) i{background:#fff;color:#006C85}
-  .ll-frc:has(input:checked) i::before{content:"✓"}
-  .ll-frc:has(input:focus-visible){outline:2px solid #C59A3C;outline-offset:2px}
   .ll-warn{color:#9A1F17!important;font-weight:600}
   details.rq-more summary{cursor:pointer;list-style:none}
   details.rq-more summary::-webkit-details-marker{display:none}
@@ -1165,7 +1157,7 @@
   .ll-thumbs{display:flex;flex-direction:column;gap:6px;max-width:520px}
   .ll-th{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:6px 8px 6px 12px;background:#fff}
   .ll-th-n{flex:1;font-size:13.5px;font-weight:600;color:#004B5D}
-  .ll-th label{display:inline-flex;align-items:center;gap:5px;border:1px solid #CBD5DF;border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px;color:#5A6474;background:#fff}
+  .ll-th label{position:relative;display:inline-flex;align-items:center;gap:5px;border:1px solid #CBD5DF;border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px;color:#5A6474;background:#fff}
   .ll-th label input{position:absolute;opacity:0;pointer-events:none}
   .ll-th label span{font-size:15px;filter:grayscale(1);opacity:.55}
   .ll-th label em{font-style:normal}
