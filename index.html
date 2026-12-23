@@ -1180,7 +1180,7 @@
   .tk-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;border-radius:999px;padding:3px 10px 3px 8px;font-size:12.5px;white-space:nowrap}
   .tk-st i{font-style:normal;font-size:14px;line-height:1}
   .tk-st-open{background:#EEF0F3;color:#3C4654}.tk-st-prog{background:#FFF3D6;color:#8A6410}.tk-st-done{background:#E3F1E8;color:#2E6B47}
-  .tk-asg{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #CBD5DF;border-radius:6px;background:#fff;max-width:130px}
+  .tk-asg{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #CBD5DF;border-radius:6px;background:#fff;max-width:180px}
   .tk-cl{display:block;font-size:12px;color:var(--muted);text-align:left;margin:0 0 4px}
   .tk-cl select{display:block;width:140px;margin-top:2px}
   tr.tk-late td{background:#FFF6F5}
@@ -10260,6 +10260,9 @@ const TK_DEFAULT_TO = {
   "Projections update": "Chris", "Gift": "Gift team", "Contact update": "Reporting", "Other request": "Reporting"
 };
 const TK_PEOPLE = ["Chris", "Ryan", "Waters", "Gift team", "Reporting"];   // choices in "Assigned to"
+// Demo view shows job titles instead of staff names
+const TK_ROLE = { Chris: "Database Manager", Ryan: "Research", Waters: "Advancement Ops" };
+const tkName = n => window.HUB_DEMO ? (TK_ROLE[n] || n) : n;
 const TK_TYPES = Object.keys(TK_DEFAULT_TO);
 const TK_PRI = { High: 0, Normal: 1, Low: 2 };
 // Plain-English status: Not started → In progress → Completed
@@ -10268,7 +10271,9 @@ const TK = { rows: null, view: "open", year: new Date().getFullYear(), type: "",
 function tkSample() {
   const names = (typeof ROWS !== "undefined" && ROWS.length ? ROWS : []).slice(0, 40).map(r => ({ name: String(r.Name || ""), id: String(r.ID || "").trim() }));
   const pick = i => names.length ? names[(i * 7) % names.length] : { name: "Sample Household " + (i + 1), id: String(10000 + i) };
-  const people = ["Steve Caruso", "Dani Pohl", "Jim Walker", "Christopher A. Smith"];
+  // Requesters: the fundraisers on the Projections (made-up ones in demo view)
+  const frs = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(f => f && !/^no assigned/i.test(f)))];
+  const people = frs.length ? frs.slice(0, 5) : ["Fundraiser A", "Fundraiser B", "Fundraiser C"];
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const spec = [
     ["Donor profile", "High", -2, 5, "Not started", "L2 – Standard profile · for a lunch meeting"],
@@ -10286,12 +10291,14 @@ function tkSample() {
     ["Invoice", "Normal", -60, 0, "Completed", "$2,500.00 · table sponsor"],
     ["Proposal", "High", -120, 0, "Completed", "Standard Ask - Written Proposal/Grant · $50,000"]
   ];
-  return spec.map((s, i) => { const c = pick(i), to = TK_DEFAULT_TO[s[0]];
+  return spec.map((s, i) => { const c = pick(i), to = tkName(TK_DEFAULT_TO[s[0]]);
     return { ref: "H" + String(4100 + i), type: s[0], who: s[0] === "Location list" ? null : c, assigned: to, priority: s[1], requested: day(s[2]),
       neededBy: s[3] ? day(s[3]) : "", status: s[4], by: people[i % people.length], summary: s[5],
       doneBy: s[4] === "Completed" ? to : "", doneOn: s[4] === "Completed" ? day(Math.min(0, s[2] + 2)) : "", note: "" }; });
 }
 function tkOpen() { if (!TK.rows) TK.rows = tkSample(); tkRender(); }
+// Demo view (and anything else that clears the Hub) sends "hub:reset": start Tasks over
+document.addEventListener("hub:reset", () => { TK.rows = null; TK.open = null; TK.closing = null; TK.who = ""; TK.type = ""; TK.q = ""; });
 function tkRender() {
   const box = $("tk-body"); if (!box) return;
   const today = new Date().toISOString().slice(0, 10), rows = TK.rows || [];
@@ -10312,7 +10319,7 @@ function tkRender() {
   const tile = (k, v, s, cls) => `<div class="tk-tile${cls ? " " + cls : ""}"><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–";
   const th = (k, l) => `<th class="${k === "who" || k === "type" ? "txt" : ""}"><button type="button" class="tk-sort" data-tks="${k}">${l}${TK.sort === k ? (TK.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
-  const people = [...new Set([...TK_PEOPLE, ...rows.map(r => r.assigned), ...rows.map(r => r.doneBy)].filter(Boolean))];
+  const people = [...new Set([...TK_PEOPLE.map(tkName), ...rows.map(r => r.assigned), ...rows.map(r => r.doneBy)].filter(Boolean))];
   const sel = (attr, val) => `<select class="tk-asg" ${attr}>${people.map(p => `<option${p === val ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>`;
   const stPill = s => `<span class="tk-st tk-st-${TK_ST[s].c}"><i>${TK_ST[s].ic}</i>${s}</span>`;
   const cols = comp ? 8 : 9;
@@ -10344,7 +10351,7 @@ function tkRender() {
           ${comp ? `<td>${fmt(r.doneOn)}</td><td>${esc(r.doneBy)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>
             <td class="tk-btns"><button type="button" class="btn" data-tka="reopen|${i}">Reopen</button></td>`
           : `<td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
-            <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${r.assigned !== TK_DEFAULT_TO[r.type] ? `<small>reassigned</small>` : ""}</td>
+            <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${r.assigned !== tkName(TK_DEFAULT_TO[r.type]) ? `<small>reassigned</small>` : ""}</td>
             <td>${stPill(r.status)}</td>
             <td class="tk-btns">${closing
               ? `<label class="tk-cl">Completed by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Save as completed</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
@@ -10355,7 +10362,7 @@ function tkRender() {
     <details class="tk-how"><summary>How Tasks will work</summary>
       <ul>
         <li>Every request sent from the Hub becomes a task. One action that asks for three things makes three tasks.</li>
-        <li>Each kind of task starts with a default person (${TK_TYPES.map(t => `${esc(t)}: ${esc(TK_DEFAULT_TO[t])}`).join("; ")}). Anyone can change it in Assigned to.</li>
+        <li>Each kind of task starts with a default person (${TK_TYPES.map(t => `${esc(t)}: ${esc(tkName(TK_DEFAULT_TO[t]))}`).join("; ")}). Anyone can change it in Assigned to.</li>
         <li>A task goes <b>Not started</b> → <b>In progress</b> (Start) → <b>Completed</b>. Completed records who finished it, the date and an optional note. Reopen puts it back on the open list.</li>
         <li>Completed tasks are kept by year. Tasks are saved in a Hub Tasks table on SharePoint, not in Raiser's Edge.</li>
       </ul></details>`;
