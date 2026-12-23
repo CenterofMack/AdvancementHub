@@ -1496,10 +1496,10 @@
         <label class="bs-through" for="bs-month">Through <select id="bs-month" aria-label="Report through"></select></label>
       </div>
     </div>
-    <!-- Advancement Reports: Board Slides and Other Advancement Reports (this page), Donor Retention (its own page, Retention access) -->
+    <!-- Advancement Reports: Board Slides and Advancement Overview (this page), Donor Retention (its own page, Retention access) -->
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -1657,7 +1657,7 @@
     </div>
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -1688,7 +1688,7 @@
     </div>
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -1715,7 +1715,7 @@
     </div>
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -1804,7 +1804,7 @@
     </div>
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -1980,10 +1980,10 @@
         <label class="bs-through" for="rt-fr">Fundraiser <select id="rt-fr"><option value="">All fundraisers</option></select></label>
       </div>
     </div>
-    <!-- Advancement Reports: Board Slides and Other Advancement Reports (this page), Donor Retention (its own page, Retention access) -->
+    <!-- Advancement Reports: Board Slides and Advancement Overview (this page), Donor Retention (its own page, Retention access) -->
     <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
       <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Other Advancement Reports</button>
+      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
@@ -4323,7 +4323,7 @@ function load(year) {
 
 /* ===== Advancement Reports sub-tabs =====
    Board Slides: the monthly snapshot, with the "Through" month picker.
-   Other Advancement Reports: charts as of the latest Projections update (revenue by month, donor pyramid);
+   Advancement Overview: charts as of the latest Projections update (revenue by month, donor pyramid);
    the picker and the snapshot's "Through" date hide there. */
 const BSV = { view: "Slides" };
 function bsShowView(v) {
@@ -10024,10 +10024,10 @@ const HUB_SOURCES = {
     access: "Projections (editing: Edit Permissions (Projections))"
   },
   BoardSlides: {
-    from: "Board Slides: the monthly snapshot (Board Slides YYYY-MM.json) and the Board Slides History workbook. Other Advancement Reports: live gifts (Attribution) and the retention data.",
+    from: "Board Slides: the monthly snapshot (Board Slides YYYY-MM.json) and the Board Slides History workbook. Advancement Overview: live gifts (Attribution) and the retention data.",
     path: ["Projections – Monthly Static Copy / snapshot scripts › Board Slides YYYY-MM.json", "Board Slides History workbook (one row per year)", "Hub – Board Slides flow",
-      "Other Advancement Reports: Hub – Retention flow"],
-    related: "Board Slides are frozen as of the month picked, so they won't match the live pages mid-month. Other Advancement Reports are live.",
+      "Advancement Overview: Hub – Retention flow"],
+    related: "Board Slides are frozen as of the month picked, so they won't match the live pages mid-month. Advancement Overview are live.",
     access: "Board Slides"
   },
   Portfolios: {
