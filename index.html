@@ -1114,6 +1114,72 @@
   .ah-coming select{max-width:420px;opacity:.7}
   .rq-tip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#E6F2F5;border:1px solid #B7D6E0;border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
   .rq-levels{display:flex;flex-wrap:wrap;gap:8px}
+  .rq-note{background:#FFF8E6;border:1px solid #EBD9A6;border-radius:9px;padding:9px 13px;font-size:13px;line-height:1.45;margin:0 0 12px;color:#4A3D12}
+  .rq-note ul{margin:6px 0;padding-left:18px}
+  .rq-note li{margin:2px 0}
+  /* Location list */
+  .ll-where{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+  .ll-find{display:flex;gap:8px;align-items:flex-start}
+  .ll-find select{max-width:150px}
+  .ll-picked{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+  .ll-tag{display:inline-flex;align-items:center;gap:5px;background:#006C85;color:#fff;border-radius:999px;padding:4px 6px 4px 11px;font-size:13px;font-weight:600}
+  .ll-tag small{opacity:.8;font-weight:500}
+  .ll-tag button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:14px;line-height:1}
+  .ll-nbrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin:6px 0}
+  .ll-add{border:1px dashed #8FB8C4;background:#F3F8FA;color:#004B5D;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+  .ll-add small{color:var(--muted)}
+  .ll-count{font-size:13px;margin-top:8px}
+  .ll-map{border:1px solid var(--line);border-radius:10px;padding:8px;background:#FAFBFC;min-height:220px}
+  .ll-map svg{width:100%;height:auto;max-height:420px;display:block}
+  .ll-map path{fill:#E4E9EF;stroke:#fff;stroke-width:.8;cursor:pointer;outline:none}
+  .ll-map path:hover,.ll-map path:focus{fill:#C9D6E0}
+  .ll-map path.nb{fill:#CFE4EA}
+  .ll-map path.on{fill:#006C85}
+  .ll-key{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+  .ll-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:#006C85}
+  .ll-key i.nb{background:#CFE4EA}
+  .ll-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ll-opt{display:flex;gap:9px;align-items:flex-start;border:1px solid #CBD5DF;border-radius:9px;padding:9px 11px;cursor:pointer;background:#fff}
+  .ll-opt:has(input:checked){border-color:#006C85;background:#E6F2F5}
+  .ll-opt input{margin-top:3px;accent-color:#006C85}
+  .ll-opt b{display:block;font-size:13.5px;color:#004B5D}
+  .ll-opt small{display:block;font-size:12px;color:var(--muted)}
+  @media (max-width:720px){.ll-where,.ll-opts{grid-template-columns:1fr}}
+  /* Task List */
+  .tk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+  .tk-tile{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#F7F9FC}
+  .tk-tile span{display:block;font-size:12.5px;color:var(--muted)}
+  .tk-tile b{display:block;font-family:var(--serif);font-size:26px;color:var(--navy-deep)}
+  .tk-tile small{font-size:12px;color:var(--muted)}
+  .tk-tile.bad b{color:#B3261E}
+  .tk-ctrls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 10px;font-size:13.5px}
+  .tk-ctrls input[type=search]{padding:6px 10px;border:1px solid #CBD5DF;border-radius:8px;font:inherit;min-width:220px}
+  .tk-types{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .tk-types button{border:1px solid #CBD5DF;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;color:#004B5D;cursor:pointer}
+  .tk-types button[aria-pressed=true]{background:#006C85;border-color:#006C85;color:#fff}
+  .tk-types small{opacity:.7;font-weight:500;margin-left:3px}
+  table.tk-tbl{width:100%}
+  table.tk-tbl th,table.tk-tbl td{min-width:0}
+  table.tk-tbl th.txt,table.tk-tbl td.txt{position:static;box-shadow:none;min-width:150px}
+  table.tk-tbl td small{display:block;color:var(--muted);font-size:12px}
+  .tk-sort{border:0;background:none;font:inherit;font-weight:600;color:inherit;cursor:pointer;padding:0}
+  .tk-link{border:0;background:none;font:inherit;font-weight:600;color:#006C85;cursor:pointer;padding:0;text-decoration:underline}
+  .tk-pri{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+  .tk-high{background:#FBE3E1;color:#9A1F17}.tk-normal{background:#E6F2F5;color:#004B5D}.tk-low{background:#EEF0F3;color:#5A6474}
+  .tk-st{font-weight:600}.tk-st-open{color:#004B5D}.tk-st-prog{color:#A8822C}.tk-st-done{color:#2E6B47}
+  tr.tk-late td{background:#FFF6F5}
+  .tk-late-b{color:#B3261E;font-size:11.5px;text-transform:uppercase}
+  tr.tk-done td{color:#6B7380}
+  table.tk-tbl td.tk-btns{width:1%;text-align:right;white-space:nowrap}
+  .tk-btns .btn{display:block;width:100%;padding:4px 10px;font-size:12.5px;margin:0 0 4px}
+  .tk-btns .btn:last-child{margin-bottom:0}
+  .tk-btns input{display:block;padding:4px 8px;border:1px solid #CBD5DF;border-radius:6px;font:inherit;font-size:12.5px;width:140px;margin:0 0 4px}
+  table.tk-tbl td{white-space:normal}
+  tr.tk-detail td{background:#F7F9FC;font-size:13px;white-space:normal}
+  .tk-empty{padding:20px;text-align:center;color:var(--muted)}
+  .tk-how{margin-top:14px;font-size:13px}
+  .tk-how summary{cursor:pointer;font-weight:600;color:#004B5D}
+  @media (max-width:720px){.tk-tiles{grid-template-columns:1fr 1fr}}
   /* Gift Receipts */
   .rc-form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:10px 0 6px}
   .rc-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
@@ -1778,6 +1844,7 @@
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
     </div>
 
     <div class="card">
@@ -1805,6 +1872,7 @@
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
     </div>
 
     <div class="dc-section">
@@ -1818,6 +1886,18 @@
     </div>
     </div>
     <div id="dc-body"></div>
+  </section>
+  <!-- Task List (Reporting menu): every request sent from the Hub, to mark started and done. Preview: sample tasks. -->
+  <section class="panel" id="panel-Tasks" hidden>
+    <div class="head">
+      <div><h1>Reporting</h1><div class="asof">Task List · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
+    </div>
+    <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
+      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
+    </div>
+    <div class="card"><div id="tk-body"></div></div>
   </section>
   <section class="panel" id="panel-Retention" hidden>
     <div class="head">
@@ -1995,7 +2075,7 @@ function selectTab(name) {
   if (name === "Overview" || name === "Households") { PROJ_VIEW = name; name = "Projections"; }
   if (name === "Activity") { HM.page = "Recent"; name = "Home"; }   // Recent Activity now lives in Home › My Recent Activity
   if (name === "Retention") { ADV_PAGE = "Retention"; name = "BoardSlides"; }
-  if (name === "Receipts" || name === "Cleanup") { RP_PAGE = name; name = "Reporting"; }
+  if (name === "Receipts" || name === "Cleanup" || name === "Tasks") { RP_PAGE = name; name = "Reporting"; }
   if (name === "BoardSlides") {
     if (!allowed("Board Slides") && allowed("Retention")) ADV_PAGE = "Retention";
     if (!allowed("Retention")) ADV_PAGE = "BoardSlides";
@@ -2021,6 +2101,7 @@ function selectTab(name) {
   if (name === "Mailing" && !MP.loaded && !MP.loading) mpLoad();
   if (page === "Receipts") rcOpen();
   if (page === "Cleanup") dcOpen();
+  if (page === "Tasks" && typeof tkOpen === "function") tkOpen();
   if (name === "Media" && typeof mdOpen === "function") mdOpen();
   if (name === "Tulip" && !TU.loaded && !TU.loading) tuLoad();
   if (name === "Intern" && !IN.loaded && !IN.loading) inLoad();
@@ -8661,7 +8742,8 @@ if (window.BBSkyAddinClient && window.parent !== window) {
 const AH_ROUTES = {          // fill in the real addresses when the flow is built
   reporting: "Reporting@mackinac.org",
   chris: "Chris Smith",
-  gifts: "Incoming gifts inbox"
+  gifts: "Incoming gifts inbox",
+  profiles: "Rickel@mackinac.org"   // Request Donor Profile
 };
 const AH_SUMMARY_MAX = 255;   // RE action Summary limit (BLUF/Summary goes there)
 const AH_CATEGORIES = ["Meeting", "Phone Call", "Email", "Mail", "Task"];
@@ -9854,6 +9936,378 @@ const HUB_SOURCES = {
 </script>
 
 <script>
+
+/* ===== Request Donor Profile and Request Location List (Quick Hub Actions) =====
+   PREVIEW: Send shows the email that would go out. Nothing is sent or saved yet.
+   When these go live they use hubSend like Request Invoice, and each one also adds a row to the Reporting › Task List. */
+const PF_TYPES = [
+  { v: "L1", l: "L1 – Brief", d: "A quick look: who they are, giving to us and others, a few talking points." },
+  { v: "L2", l: "L2 – Standard profile", d: "The usual profile: background, family, career, giving, capacity and connections." },
+  { v: "L3", l: "L3 – Deep dive", d: "Everything in L2, plus deeper wealth, board, business and philanthropy research. Takes longer." },
+  { v: "Foundation", l: "Foundation", d: "A foundation: trustees and staff, assets, giving history, areas of interest and how to apply." }
+];
+const RQ_PRIORITIES = ["High", "Normal", "Low"];
+const PFQ = { mode: "search", rec: "" };
+const rqPriHtml = () => `<div><span class="ah-l">Priority</span><div class="ah-chips" role="radiogroup" aria-label="Priority">${RQ_PRIORITIES.map(p =>
+  `<label class="ah-chip"><input type="radio" name="rq-pri" value="${p}"${p === "Normal" ? " checked" : ""}> ${p}</label>`).join("")}</div></div>`;
+const rqPri = () => (document.querySelector('input[name="rq-pri"]:checked') || {}).value || "Normal";
+const rqStates = sel => Object.keys(US_NAMES).sort((a, b) => US_NAMES[a].localeCompare(US_NAMES[b]))
+  .map(a => `<option value="${a}"${a === sel ? " selected" : ""}>${esc(US_NAMES[a])}</option>`).join("");
+
+function pfForm() {
+  PFQ.mode = "search"; PFQ.rec = "";
+  return `
+    <div class="ah-mode" role="group" aria-label="How to find the constituent">
+      <button type="button" data-pfm="search" aria-pressed="true">Search the Projections</button>
+      <button type="button" data-pfm="manual" aria-pressed="false">Enter manually</button>
+    </div>
+    <p class="rq-note"><b>Search only looks at the household name on the Projections.</b> It doesn't search spouses, businesses, family foundations or other relationships. If the profile is for an affiliated record (a spouse's company, a family foundation, someone's business partner), use <b>Enter manually</b>.</p>
+    <div id="pf-search">${rqSearchHtml()}</div>
+    <div id="pf-manual" hidden>
+      <span class="ah-l">Is this person or organization already in Raiser's Edge?</span>
+      <div class="ah-chips" role="radiogroup" aria-label="Already in Raiser's Edge?">
+        <label class="ah-chip"><input type="radio" name="pf-rec" value="existing"> Yes, they have a record</label>
+        <label class="ah-chip"><input type="radio" name="pf-rec" value="new"> No, they need a new record</label>
+        <label class="ah-chip"><input type="radio" name="pf-rec" value="unsure"> Not sure</label>
+      </div>
+      <div id="pf-existing" hidden style="margin-top:12px">
+        <div class="ah-grid2">${ahF("pf-id", "Constituent ID *", ahText("pf-id", "Copy it from the record in RE"))}${ahF("pf-idname", "Name on the record", ahText("pf-idname", "Helps Reporting double-check"))}</div>
+      </div>
+      <div id="pf-new" hidden style="margin-top:12px">
+        <p class="ah-hint" style="margin:0 0 10px" id="pf-new-hint"></p>
+        <div class="ah-grid2">
+          ${ahF("pf-first", "First name *", ahText("pf-first"))}${ahF("pf-last", "Last name *", ahText("pf-last"))}
+          ${ahF("pf-gender", "Gender", `<select id="pf-gender"><option value="">—</option><option>Female</option><option>Male</option></select>`)}${ahF("pf-spouse", "Spouse / partner name", ahText("pf-spouse"))}
+          ${ahF("pf-title", "Job title", ahText("pf-title"))}${ahF("pf-co", "Company / organization", ahText("pf-co"))}
+          ${ahF("pf-city", "City", ahText("pf-city"))}${ahF("pf-st", "State", `<select id="pf-st"><option value="">—</option>${rqStates("")}</select>`)}
+          ${ahF("pf-email", "Email", ahText("pf-email"))}${ahF("pf-phone", "Phone", ahText("pf-phone"))}
+        </div>
+        <div style="margin-top:10px">${ahF("pf-web", "Website or LinkedIn", ahText("pf-web"))}</div>
+      </div>
+    </div>
+    <div class="ah-grid2" style="margin-top:14px">
+      <div><label class="ah-l" for="pf-type">Profile type</label><select id="pf-type">${PF_TYPES.map(x => `<option value="${x.v}"${x.v === "L2" ? " selected" : ""}>${esc(x.l)}</option>`).join("")}</select><p class="ah-hint" id="pf-type-d"></p></div>
+      ${rqPriHtml()}
+    </div>
+    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, visit, event)", ahText("rq-for"))}</div>
+    <div style="margin-top:12px">${ahF("pf-ref", "Referred by", ahText("pf-ref", "Who pointed you to them, if anyone"))}</div>
+    <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">Additional context</label><textarea id="rq-dir" rows="3" placeholder="What you already know, what you most want to learn, how they're connected to us"></textarea></div>`;
+}
+function pfWire() {
+  const setMode = m => { PFQ.mode = m;
+    document.querySelectorAll("[data-pfm]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pfm === m)));
+    $("pf-search").hidden = m !== "search"; $("pf-manual").hidden = m !== "manual"; };
+  document.querySelectorAll("[data-pfm]").forEach(b => b.onclick = () => setMode(b.dataset.pfm));
+  const rec = () => { PFQ.rec = (document.querySelector('input[name="pf-rec"]:checked') || {}).value || "";
+    $("pf-existing").hidden = PFQ.rec !== "existing"; $("pf-new").hidden = !(PFQ.rec === "new" || PFQ.rec === "unsure");
+    pfType(); };
+  document.querySelectorAll('input[name="pf-rec"]').forEach(r => r.onchange = rec);
+  const pfType = () => { const t = $("pf-type").value, x = PF_TYPES.find(y => y.v === t);
+    $("pf-type-d").textContent = x ? x.d : "";
+    $("pf-new-hint").textContent = (t === "Foundation" ? "For a foundation, the organization name and one other detail are enough. " : "First and last name, plus at least one other detail. ")
+      + (PFQ.rec === "unsure" ? "Reporting will search Raiser's Edge first." : "Reporting will still check Raiser's Edge first so we don't make a duplicate."); };
+  $("pf-type").onchange = pfType; pfType();
+}
+function pfCollect(err) {
+  const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
+  const type = v("pf-type"), d = { type, priority: rqPri(), neededBy: v("rq-when"), for: v("rq-for"), referredBy: v("pf-ref"), context: v("rq-dir"), mode: PFQ.mode };
+  if (PFQ.mode === "search") {
+    if (!RQ.pick) err.push("Pick a constituent, or use Enter manually.");
+    else d.who = { name: String(RQ.pick.Name || ""), id: String(RQ.pick.ID || "").trim(), fundraiser: RQ.pick.Solicitor || "" };
+    return d;
+  }
+  d.rec = PFQ.rec;
+  if (!PFQ.rec) { err.push("Say whether they're already in Raiser's Edge."); return d; }
+  if (PFQ.rec === "existing") {
+    d.who = { name: v("pf-idname"), id: v("pf-id") };
+    if (!d.who.id) err.push("Paste the constituent ID from Raiser's Edge.");
+    return d;
+  }
+  const n = { first: v("pf-first"), last: v("pf-last"), gender: v("pf-gender"), spouse: v("pf-spouse"), title: v("pf-title"), company: v("pf-co"),
+    city: v("pf-city"), state: v("pf-st"), email: v("pf-email"), phone: v("pf-phone"), web: v("pf-web") };
+  const others = ["gender", "spouse", "title", "company", "city", "state", "email", "phone", "web"].filter(k => n[k]).length;
+  const person = n.first && n.last && others >= 1;
+  const org = type === "Foundation" && n.company && (others - 1 >= 1 || n.first || n.last);
+  if (!person && !org) err.push(type === "Foundation" ? "Add the foundation's name and one other detail (or a first and last name plus one other detail)." : "Add a first and last name, plus at least one other detail.");
+  d.new = n; d.who = { name: [n.first, n.last].filter(Boolean).join(" ") || n.company, id: "" };
+  return d;
+}
+function pfEmail(d) {
+  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const tl = (PF_TYPES.find(x => x.v === d.type) || {}).l || d.type;
+  let body = "";
+  if (d.mode === "search" || d.rec === "existing") {
+    body += `CONSTITUENT\n${line("Name", d.who.name)}${line("Constituent ID", d.who.id)}${line("Fundraiser on record", d.who.fundraiser)}`;
+    if (d.rec === "existing") body += "Entered manually by the requester (ID copied from Raiser's Edge).\n";
+    body += "\n";
+  } else {
+    const n = d.new;
+    body += `${d.rec === "unsure" ? "NOT SURE IF THEY'RE IN RAISER'S EDGE" : "NEEDS A NEW RECORD"}\n`
+      + "Before creating anything, search Raiser's Edge to make sure a record doesn't already exist (other spellings, maiden names, spouse's record, business or foundation records).\n"
+      + line("First name", n.first) + line("Last name", n.last) + line("Gender", n.gender) + line("Spouse / partner", n.spouse) + line("Job title", n.title)
+      + line("Company / organization", n.company) + line("City", n.city) + line("State", n.state) + line("Email", n.email) + line("Phone", n.phone) + line("Website / LinkedIn", n.web) + "\n";
+  }
+  body += `DONOR PROFILE REQUEST\n${line("Profile type", tl)}${line("Priority", d.priority)}${line("Needed by", d.neededBy)}${line("For", d.for)}${line("Referred by", d.referredBy)}${line("Additional context", d.context)}`;
+  const subject = `Donor Profile Request (${d.type}${d.priority !== "Normal" ? ", " + d.priority + " priority" : ""}): ${d.who.name || "New record"}${d.who.id ? " (" + d.who.id + ")" : d.mode === "manual" && d.rec !== "existing" ? " – new record" : ""}`;
+  return { subject, body };
+}
+
+/* ----- Location list ----- */
+const LL = { st: "MI", picked: new Map(), nb: {} };   // picked: county key -> label
+const LL_USES = [
+  { k: "Calls", d: "Leaves out anyone coded do not call or with no phone number." },
+  { k: "Emails", d: "Leaves out anyone coded do not email, opted out, or with no email address." },
+  { k: "Mailing", d: "Leaves out anyone coded do not mail or no mail solicitations, and bad addresses." },
+  { k: "Visits", d: "Meetings in person. Leaves out anyone coded do not contact or do not solicit." }
+];
+const LL_WHO = [
+  { k: "In a portfolio", d: "Households assigned to a fundraiser" },
+  { k: "Qualified prospects", d: "Rated and qualified, not yet giving" },
+  { k: "Donors in the area", d: "Anyone who's given in the window below" }
+];
+const LL_COLS = ["Address", "Phone", "Email", "Giving history", "Fundraiser & prospect status", "Spouse / partner", "Last contact & last visit", "Open proposals"];
+const LL_COLS_ON = new Set(["Address", "Phone", "Giving history", "Fundraiser & prospect status", "Last contact & last visit"]);
+function llForm() {
+  LL.picked = new Map(); LL.st = "MI";
+  const frs = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
+  return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Fundraiser Roadshow shows households by primary address, by state and county, with each one's giving and last visit.</span>
+      <button type="button" class="ah-ghost" id="rq-map">Look at the area in Fundraiser Roadshow</button></div>
+    <div class="ah-grid2">${ahF("ll-from", "Visit dates: from *", `<input type="date" id="ll-from">`)}${ahF("ll-to", "To", `<input type="date" id="ll-to">`)}</div>
+    <div style="margin-top:12px"><span class="ah-l">Seasonal addresses</span><div class="ah-chips" role="radiogroup" aria-label="Seasonal addresses">
+      <label class="ah-chip"><input type="radio" name="ll-sea" value="use" checked> Use the address they'll be at on those dates</label>
+      <label class="ah-chip"><input type="radio" name="ll-sea" value="primary"> Primary addresses only</label></div>
+      <p class="ah-hint">With seasonal addresses, snowbirds who winter here are included and residents who are away that week are left out.</p></div>
+
+    <div style="margin-top:16px"><span class="ah-l">Where *</span>
+    <div class="ll-where">
+      <div>
+        <div class="ll-find"><select id="ll-st" aria-label="State">${rqStates("MI")}</select>
+          <div class="ah-search" style="flex:1"><input type="text" id="ll-q" autocomplete="off" placeholder="Type a city or county"><div class="ah-results" id="ll-res" hidden></div></div></div>
+        <p class="ah-hint">Pick a city to add its county, or click counties on the map. Cities come from the addresses on the Projections.</p>
+        <div id="ll-picked" class="ll-picked"></div>
+        <div id="ll-nb"></div>
+        <div id="ll-count" class="ll-count"></div>
+      </div>
+      <div class="ll-map" id="ll-map"><div class="loading">Loading the map…</div></div>
+    </div></div>
+
+    <div style="margin-top:16px"><span class="ah-l">Who to include *</span><div class="ll-opts">${LL_WHO.map((x, i) =>
+      `<label class="ll-opt"><input type="checkbox" name="ll-who" value="${esc(x.k)}"${i !== 1 ? " checked" : ""}><span><b>${esc(x.k)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</div>
+      <div class="ah-grid2" style="margin-top:10px">
+        ${ahF("ll-fr", "Whose portfolio", `<select id="ll-fr"><option value="">Any fundraiser</option>${frs.map(f => `<option>${esc(f)}</option>`).join("")}</select>`)}
+        ${ahF("ll-win", "Donors who gave in", `<select id="ll-win"><option>The last 12 months</option><option selected>The last 2 years</option><option>The last 5 years</option><option>Ever</option></select>`)}
+        ${ahF("ll-min", "Minimum giving (optional)", ahMoney("ll-min"))}
+        <div><span class="ah-l">Leave out</span><label class="ah-chip"><input type="checkbox" id="ll-recent"> Anyone met with in the last 6 months</label></div>
+      </div></div>
+
+    <div style="margin-top:16px"><span class="ah-l">How will this list be used? *</span><div class="ah-chips">${LL_USES.map(x =>
+      `<label class="ah-chip"><input type="checkbox" name="ll-use" value="${x.k}"> ${x.k}</label>`).join("")}</div>
+      <div class="rq-note" style="margin-top:10px"><b>Solicit codes are applied for you.</b> For each use you pick, Reporting removes the households whose solicit codes say not to contact them that way:
+        <ul>${LL_USES.map(x => `<li><b>${x.k}:</b> ${esc(x.d)}</li>`).join("")}</ul>
+        Deceased constituents and anyone coded do not solicit are always left out. If you pick more than one use, the list marks which ways each household can be contacted instead of dropping them.</div></div>
+
+    <div style="margin-top:16px"><span class="ah-l">Put on the list</span><div class="ah-chips">${LL_COLS.map(c =>
+      `<label class="ah-chip"><input type="checkbox" name="ll-col" value="${esc(c)}"${LL_COLS_ON.has(c) ? " checked" : ""}> ${esc(c)}</label>`).join("")}</div></div>
+
+    <div class="ah-grid2" style="margin-top:14px">${rqPriHtml()}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
+    <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">What it's for / anything else</label><textarea id="rq-dir" rows="3" placeholder="Trip or event, who's going, anyone you already plan to see"></textarea></div>`;
+}
+// Neighboring counties: shapes that share a border point (the map files share exact border points)
+function llNeighbors(st) {
+  if (LL.nb[st]) return LL.nb[st];
+  const s = countyShapesFor(st); if (!s) return null;
+  const pts = new Map(), nb = {};
+  s.list.forEach(c => { nb[c.key] = new Set();
+    (String(c.d).match(/-?\d+(\.\d+)?,-?\d+(\.\d+)?/g) || []).forEach(p => { if (!pts.has(p)) pts.set(p, new Set()); pts.get(p).add(c.key); }); });
+  pts.forEach(set => { if (set.size > 1) set.forEach(a => set.forEach(b => { if (a !== b) nb[a].add(b); })); });
+  return (LL.nb[st] = nb);
+}
+// Households by county, and city -> county, from the primary (preferred) address on the Projections
+function llPlaces(st) {
+  const rows = typeof ROWS !== "undefined" ? ROWS : [], ks = rows.length ? Object.keys(rows[0]) : [];
+  const stKey = ks.find(k => /preferred state/i.test(k)) || ks.find(k => /^state$/i.test(k));
+  const coKey = ks.find(k => /preferred county/i.test(k)) || ks.find(k => /^county$/i.test(k));
+  const cityKey = ks.find(k => /preferred city/i.test(k)) || ks.find(k => /^city$/i.test(k));
+  const byCo = new Map(), cities = new Map();
+  rows.forEach(r => { if (stateAbbr(r[stKey]) !== st) return;
+    const ck = countyKey(r[coKey]); if (!ck) return;
+    byCo.set(ck, (byCo.get(ck) || 0) + 1);
+    const city = String(r[cityKey] || "").trim(); if (!city) return;
+    const k = city.toLowerCase(); if (!cities.has(k)) cities.set(k, { name: city, co: new Map() });
+    const c = cities.get(k); c.co.set(ck, (c.co.get(ck) || 0) + 1); });
+  return { byCo, cities };
+}
+function llWire() {
+  const st = $("ll-st"), q = $("ll-q"), res = $("ll-res");
+  const ready = () => { if (LL.st === "MI") return loadGeo(); return loadCounties(); };
+  const draw = () => {
+    const s = countyShapesFor(LL.st), map = $("ll-map");
+    if (!s) { map.innerHTML = `<div class="loading">Loading the map…</div>`; ready().then(draw, () => { map.innerHTML = `<p class="ah-hint">The county map didn't load. Type the counties in the box on the left.</p>`; }); return; }
+    const P = llPlaces(LL.st), label = k => (s.list.find(c => c.key === k) || {}).label || k;
+    map.innerHTML = `<svg viewBox="${s.viewBox}" role="group" aria-label="Counties in ${esc(US_NAMES[LL.st])}">${s.list.map(c =>
+      `<path d="${c.d}" data-llc="${c.key}" class="${LL.picked.has(c.key) ? "on" : ""}" tabindex="0"><title>${esc(c.label)}${P.byCo.get(c.key) ? " · " + P.byCo.get(c.key) + " households" : ""}</title></path>`).join("")}</svg>
+      <div class="ll-key"><span><i class="on"></i>Included</span><span><i class="nb"></i>Next door</span></div>`;
+    const nb = llNeighbors(LL.st) || {}, near = new Set();
+    LL.picked.forEach((_, k) => (nb[k] || []).forEach(n => { if (!LL.picked.has(n)) near.add(n); }));
+    map.querySelectorAll("[data-llc]").forEach(p => { if (near.has(p.dataset.llc)) p.classList.add("nb");
+      const tog = () => { const k = p.dataset.llc; if (LL.picked.has(k)) LL.picked.delete(k); else LL.picked.set(k, label(k)); draw(); };
+      p.addEventListener("click", tog); p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } }); });
+    $("ll-picked").innerHTML = LL.picked.size ? [...LL.picked].map(([k, l]) => `<span class="ll-tag">${esc(l)}${P.byCo.get(k) ? ` <small>${P.byCo.get(k)}</small>` : ""}<button type="button" data-llx="${k}" aria-label="Remove ${esc(l)}">×</button></span>`).join("")
+      : `<span class="ah-hint" style="margin:0">No counties picked yet.</span>`;
+    $("ll-picked").querySelectorAll("[data-llx]").forEach(b => b.onclick = () => { LL.picked.delete(b.dataset.llx); draw(); });
+    const nearL = [...near].map(k => ({ k, l: label(k), n: P.byCo.get(k) || 0 })).sort((a, b) => b.n - a.n);
+    $("ll-nb").innerHTML = nearL.length ? `<div class="ll-nbrow"><span>Next door:</span>${nearL.map(x => `<button type="button" class="ll-add" data-lla="${x.k}">+ ${esc(x.l.replace(/ County$/, ""))}${x.n ? ` <small>${x.n}</small>` : ""}</button>`).join("")}</div>` : "";
+    $("ll-nb").querySelectorAll("[data-lla]").forEach(b => b.onclick = () => { LL.picked.set(b.dataset.lla, label(b.dataset.lla)); draw(); });
+    const hh = [...LL.picked.keys()].reduce((t, k) => t + (P.byCo.get(k) || 0), 0);
+    $("ll-count").innerHTML = LL.picked.size ? `About <b>${hh.toLocaleString("en-US")}</b> household${hh === 1 ? "" : "s"} on the Projections have a primary address in ${LL.picked.size === 1 ? "this county" : "these " + LL.picked.size + " counties"}, before the filters below.` : "";
+  };
+  st.onchange = () => { LL.st = st.value; LL.picked = new Map(); q.value = ""; res.hidden = true; draw(); };
+  q.oninput = () => {
+    const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.hidden = true; return; }
+    const s = countyShapesFor(LL.st), P = llPlaces(LL.st);
+    const cos = s ? s.list.filter(c => c.label.toLowerCase().includes(t)).slice(0, 6) : [];
+    const cits = [...P.cities.values()].filter(c => c.name.toLowerCase().startsWith(t)).slice(0, 8);
+    const lab = k => s ? ((s.list.find(c => c.key === k) || {}).label || k) : k;
+    const items = [...cits.map(c => { const co = [...c.co].sort((a, b) => b[1] - a[1]); return { keys: co.map(x => x[0]), html: `<b>${esc(c.name)}</b> <span class="sub">→ ${co.map(x => esc(lab(x[0]))).join(", ")}</span>` }; }),
+      ...cos.map(c => ({ keys: [c.key], html: `<b>${esc(c.label)}</b>` }))];
+    res.innerHTML = items.length ? items.map((x, i) => `<button type="button" data-llh="${i}">${x.html}</button>`).join("")
+      : `<div class="sub" style="padding:9px 12px">No city by that name on the Projections in ${esc(US_NAMES[LL.st])}. Type a county, or click it on the map.</div>`;
+    res.hidden = false;
+    res.querySelectorAll("[data-llh]").forEach(b => b.onclick = () => { items[+b.dataset.llh].keys.forEach(k => LL.picked.set(k, lab(k))); res.hidden = true; q.value = ""; draw(); });
+  };
+  draw();
+}
+function llCollect(err) {
+  const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
+  const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
+  const d = { from: v("ll-from"), to: v("ll-to"), seasonal: (document.querySelector('input[name="ll-sea"]:checked') || {}).value, state: LL.st,
+    counties: [...LL.picked.values()], who: all("ll-who"), fundraiser: v("ll-fr"), window: v("ll-win"), min: v("ll-min"), recent: !!($("ll-recent") || {}).checked,
+    uses: all("ll-use"), cols: all("ll-col"), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
+  if (!d.from) err.push("Add the visit dates.");
+  if (d.to && d.to < d.from) err.push("The end date is before the start date.");
+  if (!d.counties.length) err.push("Pick at least one county.");
+  if (!d.who.length) err.push("Pick who to include.");
+  if (!d.uses.length) err.push("Say how the list will be used.");
+  return d;
+}
+function llEmail(d) {
+  const line = (k, val) => val ? `${k}: ${val}\n` : "";
+  const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraiser || "any fundraiser"})` : w === "Donors in the area" ? `Donors who gave in ${d.window.toLowerCase()}` : w);
+  const body = `LOCATION LIST REQUEST\n${line("Visit dates", d.from + (d.to && d.to !== d.from ? " to " + d.to : ""))}`
+    + line("Addresses", d.seasonal === "primary" ? "Primary addresses only" : "Use seasonal addresses active on the visit dates")
+    + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
+    + line("Include", who.join("; ")) + line("Minimum giving", d.min ? "$" + Number(d.min).toLocaleString("en-US") : "")
+    + (d.recent ? "Leave out: anyone met with in the last 6 months\n" : "")
+    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Put on the list", d.cols.join(", "))
+    + line("Priority", d.priority) + line("Needed by", d.neededBy) + line("What it's for / anything else", d.notes);
+  const where = d.counties.length > 3 ? `${d.counties.length} counties, ${d.state}` : d.counties.map(c => c.replace(/ County$/, "")).join(", ") + ", " + d.state;
+  return { subject: `Location List Request${d.priority !== "Normal" ? " (" + d.priority + " priority)" : ""}: ${where}, ${d.from}`, body };
+}
+
+
+/* ===== Reporting › Task List =====
+   PREVIEW: sample tasks, nothing is saved. When it's live, every request sent from the Hub (Submit an action with
+   a pledge, proposal, invoice, gift or contact update; Request Invoice; Update Projections; Request Donor Profile;
+   Request Location List) adds a row to a Hub Tasks table, and Start / Mark done write back to it. */
+const TK_TYPES = ["Donor profile", "Location list", "Invoice", "Pledge", "Proposal", "Gift", "Contact update", "Projections update", "Other request"];
+const TK_PRI = { High: 0, Normal: 1, Low: 2 };
+const TK = { rows: null, status: "open", type: "", who: "", q: "", sort: "pri", dir: 1, open: null, closing: null };
+function tkSample() {
+  const names = (typeof ROWS !== "undefined" && ROWS.length ? ROWS : []).slice(0, 40).map(r => ({ name: String(r.Name || ""), id: String(r.ID || "").trim() }));
+  const pick = i => names.length ? names[(i * 7) % names.length] : { name: "Sample Household " + (i + 1), id: String(10000 + i) };
+  const people = ["Steve Caruso", "Dani Pohl", "Jim Walker", "Christopher A. Smith"];
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const spec = [
+    ["Donor profile", "Rickel", "High", -2, 5, "Open", "L2 – Standard profile · for a lunch meeting"],
+    ["Donor profile", "Rickel", "Normal", -9, 10, "In progress", "L3 – Deep dive"],
+    ["Location list", "Reporting", "Normal", -3, 12, "Open", "Kent, Ottawa · Calls, Visits"],
+    ["Invoice", "Reporting", "Normal", -1, 3, "Open", "$5,000.00 · EWMC sponsorship"],
+    ["Pledge", "Chris Smith", "High", -4, -1, "Open", "$25,000 over 3 years"],
+    ["Proposal", "Chris Smith", "Normal", -2, 0, "Open", "Standard Ask · $10,000"],
+    ["Contact update", "Reporting", "Low", -6, 0, "Open", "New address"],
+    ["Projections update", "Chris Smith", "Normal", -1, 0, "Done", "Q2 projected $2,500 → $5,000"],
+    ["Gift", "Incoming gifts inbox", "Normal", -5, 0, "Done", "Check, $1,000"],
+    ["Donor profile", "Rickel", "Low", -20, 0, "Done", "Foundation"],
+    ["Location list", "Reporting", "High", -8, -2, "In progress", "Collier, Lee (FL) · Visits · seasonal addresses"],
+    ["Other request", "Reporting", "Normal", -3, 0, "Open", "Mark as no mail"]
+  ];
+  return spec.map((s, i) => { const c = pick(i);
+    return { ref: "H" + String(4100 + i), type: s[0], who: s[0] === "Location list" ? null : c, assigned: s[1], priority: s[2], requested: day(s[3]),
+      neededBy: s[4] ? day(s[4]) : "", status: s[5], by: people[i % people.length], summary: s[6],
+      doneBy: s[5] === "Done" ? "Chris Smith" : "", doneOn: s[5] === "Done" ? day(s[3] + 1) : "", note: "" }; });
+}
+function tkOpen() { if (!TK.rows) TK.rows = tkSample(); tkRender(); }
+function tkRender() {
+  const box = $("tk-body"); if (!box) return;
+  const today = new Date().toISOString().slice(0, 10), rows = TK.rows || [];
+  const isOpen = r => r.status !== "Done", late = r => isOpen(r) && r.neededBy && r.neededBy < today;
+  const weekAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().slice(0, 10); })();
+  const assignees = [...new Set(rows.map(r => r.assigned))].sort();
+  let list = rows.filter(r => TK.status === "all" || (TK.status === "open" ? isOpen(r) : !isOpen(r)));
+  const byType = t => list.filter(r => r.type === t).length;
+  if (TK.type) list = list.filter(r => r.type === TK.type);
+  if (TK.who) list = list.filter(r => r.assigned === TK.who);
+  if (TK.q) { const q = TK.q.toLowerCase(); list = list.filter(r => [r.who && r.who.name, r.who && r.who.id, r.by, r.summary, r.ref].join(" ").toLowerCase().includes(q)); }
+  const key = { pri: r => TK_PRI[r.priority] * 1e9 + (r.neededBy ? Date.parse(r.neededBy) / 864e5 : 99999),
+    type: r => r.type, who: r => (r.who && r.who.name) || "", by: r => r.by, req: r => r.requested, need: r => r.neededBy || "9999", st: r => r.status, asg: r => r.assigned }[TK.sort];
+  list.sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * TK.dir; });
+  const openRows = rows.filter(isOpen);
+  const tile = (k, v, s, cls) => `<div class="tk-tile${cls ? " " + cls : ""}"><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+  const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–";
+  const th = (k, l) => `<th class="${k === "who" || k === "type" ? "txt" : ""}"><button type="button" class="tk-sort" data-tks="${k}">${l}${TK.sort === k ? (TK.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  box.innerHTML = `
+    <div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> These are sample tasks. Nothing is saved, and Start / Mark done only change this page until it's connected.</div>
+    <div class="tk-tiles">
+      ${tile("Open", openRows.length, openRows.filter(r => r.status === "In progress").length + " in progress")}
+      ${tile("High priority", openRows.filter(r => r.priority === "High").length, "open")}
+      ${tile("Past due", openRows.filter(late).length, "past the needed-by date", openRows.some(late) ? "bad" : "")}
+      ${tile("Done this week", rows.filter(r => r.status === "Done" && r.doneOn >= weekAgo).length, "")}
+    </div>
+    <div class="tk-ctrls">
+      <div class="segbtn" role="group" aria-label="Status">${[["open", "Open"], ["done", "Done"], ["all", "All"]].map(([k, l]) => `<button type="button" data-tkst="${k}" aria-pressed="${TK.status === k}">${l}</button>`).join("")}</div>
+      <label>Assigned to <select id="tk-who"><option value="">Everyone</option>${assignees.map(a => `<option${a === TK.who ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+      <input type="search" id="tk-q" placeholder="Search name, ID, requester" value="${esc(TK.q)}">
+    </div>
+    <div class="tk-types"><button type="button" data-tkt="" aria-pressed="${!TK.type}">All types <small>${list.length && !TK.type ? list.length : rows.filter(r => TK.status === "all" || (TK.status === "open" ? isOpen(r) : !isOpen(r))).length}</small></button>${TK_TYPES.filter(t => byType(t)).map(t =>
+      `<button type="button" data-tkt="${esc(t)}" aria-pressed="${TK.type === t}">${esc(t)} <small>${byType(t)}</small></button>`).join("")}</div>
+    ${list.length ? `<div class="bs-tablewrap"><table class="bs tk-tbl"><thead><tr>${th("pri", "Priority")}${th("type", "Task")}${th("who", "For")}${th("by", "Requested by")}${th("req", "Sent")}${th("need", "Needed by")}${th("asg", "Assigned to")}${th("st", "Status")}<th></th></tr></thead><tbody>
+      ${list.map(r => { const i = rows.indexOf(r), open = TK.open === r.ref;
+        return `<tr class="${late(r) ? "tk-late" : ""}${r.status === "Done" ? " tk-done" : ""}">
+          <td><span class="tk-pri tk-${r.priority.toLowerCase()}">${r.priority}</span></td>
+          <td class="txt"><button type="button" class="tk-link" data-tko="${r.ref}">${esc(r.type)}</button><small>${esc(r.summary)}</small></td>
+          <td class="txt">${r.who ? `${esc(r.who.name)}${r.who.id ? `<small>ID ${esc(r.who.id)}</small>` : ""}` : "<small>–</small>"}</td>
+          <td>${esc(r.by)}</td><td>${fmt(r.requested)}</td><td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
+          <td>${esc(r.assigned)}</td>
+          <td><span class="tk-st tk-st-${r.status === "Done" ? "done" : r.status === "In progress" ? "prog" : "open"}">${r.status}</span>${r.status === "Done" ? `<small>${esc(r.doneBy)} · ${fmt(r.doneOn)}</small>` : ""}</td>
+          <td class="tk-btns">${TK.closing === r.ref
+            ? `<input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Done</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
+            : (r.status === "Open" ? `<button type="button" class="btn" data-tka="start|${i}">Start</button>` : "")
+              + (r.status !== "Done" ? `<button type="button" class="btn primary" data-tka="done|${i}">Mark done</button>` : `<button type="button" class="btn" data-tka="reopen|${i}">Reopen</button>`)}</td>
+        </tr>${open ? `<tr class="tk-detail"><td colspan="9"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}<br><span class="sub">When this is live, the full request email shows here.</span></div></td></tr>` : ""}`; }).join("")}
+    </tbody></table></div>` : `<p class="tk-empty">Nothing ${TK.status === "done" ? "done" : TK.status === "open" ? "open" : ""} ${TK.type ? "for " + esc(TK.type) : ""}${TK.who ? " assigned to " + esc(TK.who) : ""}. 🎉</p>`}
+    <details class="tk-how"><summary>How the Task List will work</summary>
+      <ul>
+        <li>Every request sent from the Hub becomes a task: a donor profile (to Rickel), a location list, an invoice, a pledge or proposal to add, a gift, a contact update or a Projections change. One action that asks for three things makes three tasks.</li>
+        <li><b>Start</b> marks it in progress so others know you have it. <b>Mark done</b> records who finished it and when, with an optional note.</li>
+        <li>Tasks are saved in a Hub Tasks table on SharePoint (the same way Mark OK is saved in Hub Data Checks.xlsx), not in Raiser's Edge.</li>
+        <li>Later, if you'd like, fundraisers could see the status of their own requests on Home.</li>
+      </ul></details>`;
+  box.querySelectorAll("[data-tkst]").forEach(b => b.onclick = () => { TK.status = b.dataset.tkst; tkRender(); });
+  box.querySelectorAll("[data-tkt]").forEach(b => b.onclick = () => { TK.type = b.dataset.tkt; tkRender(); });
+  box.querySelectorAll("[data-tks]").forEach(b => b.onclick = () => { const k = b.dataset.tks; TK.dir = TK.sort === k ? -TK.dir : 1; TK.sort = k; tkRender(); });
+  box.querySelectorAll("[data-tko]").forEach(b => b.onclick = () => { TK.open = TK.open === b.dataset.tko ? null : b.dataset.tko; tkRender(); });
+  $("tk-who").onchange = e => { TK.who = e.target.value; tkRender(); };
+  const q = $("tk-q"); q.oninput = () => { TK.q = q.value; clearTimeout(TK.qt); TK.qt = setTimeout(() => { tkRender(); const n = $("tk-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  box.querySelectorAll("[data-tka]").forEach(b => b.onclick = () => {
+    const [act, i] = b.dataset.tka.split("|"), r = rows[+i], me = String(($("who") || {}).textContent || "").trim() || "You";
+    if (act === "start") r.status = "In progress";
+    if (act === "reopen") { r.status = "Open"; r.doneBy = r.doneOn = ""; }
+    if (act === "done") TK.closing = r.ref;
+    if (act === "cancel") TK.closing = null;
+    if (act === "confirm") { const n = $("tk-note"); r.status = "Done"; r.doneBy = me; r.doneOn = today; if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
+    tkRender(); if (act === "done" && $("tk-note")) $("tk-note").focus(); });
+}
+
 /* ===== Quick requests from Home =====
    LIVE (through the "Hub – Submit Action" flow, without Reporting): Request Invoice and Update Projections.
    PREVIEW (shows the email, nothing is sent): Request Location List, Request Donor Profile. */
@@ -9905,22 +10359,16 @@ function rqDraw() {
     </tbody></table></div>
     <p class="ah-hint">Leave “Change to” blank for anything that stays the same. Enter 0 to remove it.</p>
     ${dir("Why the change / anything else", 2)}`;
-  if (t === "location") form = `<div class="rq-tip"><span><b>Did you try looking at this area first?</b> The donor map shows households by state and county, with filters for fundraiser and giving.</span>
-      <button type="button" class="ah-ghost" id="rq-map">Look at donors on the map</button></div>
-    <div class="ah-grid2">${ahF("rq-area", "Area (city, county, ZIP or region)", ahText("rq-area", "e.g. Grand Rapids, or Kent and Ottawa counties"))}${ahF("rq-state", "State", ahText("rq-state", "e.g. MI"))}</div>
-    <div style="margin-top:12px"><span class="ah-l">Include</span><div class="ah-chips" id="rq-inc">${["Current donors", "Lapsed donors", "Prospects (never given)"].map((x, i) => `<label class="ah-chip"><input type="checkbox" value="${esc(x)}"${i < 2 ? " checked" : ""}> ${esc(x)}</label>`).join("")}</div></div>
-    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-min", "Minimum giving (optional)", ahMoney("rq-min"))}${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}</div>
-    ${dir("What it's for / Additional Directions (trip dates, event, who's going)")}`;
-  if (t === "profile") form = `${rqSearchHtml()}
-    <div style="margin-top:12px"><span class="ah-l">Profile level</span><div class="rq-levels" role="radiogroup" aria-label="Profile level">${RQ_LEVELS.map(l => `<label class="ah-chip"><input type="radio" name="rq-lvl" value="${l}"> ${l}</label>`).join("")}</div></div>
-    <div class="ah-grid2" style="margin-top:12px">${ahF("rq-when", "Needed by", `<input type="date" id="rq-when">`)}${ahF("rq-for", "For (meeting, visit, event)", ahText("rq-for"))}</div>
-    ${dir("Additional Directions")}`;
+  if (t === "location") form = llForm();
+  if (t === "profile") form = pfForm();
   const live = !!RQ_LIVE[t];
-  $("rq-body").innerHTML = (live ? "" : `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> Send shows the email that would go to Reporting. Nothing is sent yet.</div>`) + `
+  $("rq-body").innerHTML = (live ? "" : `<div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> Send shows the email that would go out. Nothing is sent yet.</div>`) + `
     ${form}
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="ah-submit" id="rq-go">${t === "projections" ? "Send update" : "Send request"}</button><span class="ah-hint" style="margin:0">${live ? "Sends by email to the people set up for this request, with a copy to you." : "Preview only: nothing is sent yet."}</span></div>
     <div class="ah-err" id="rq-err"></div><div id="rq-out"></div>`;
   if ($("rq-q")) rqWireSearch();
+  if (t === "profile") pfWire();
+  if (t === "location") llWire();
   if (t === "projections") rqPjRender();
   const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Home › Fundraiser Roadshow
     hmModalClose(); HM.page = "Roadshow"; selectTab("Home"); window.scrollTo(0, 0); };
@@ -9936,6 +10384,15 @@ function rqPjRender() {
   ref.innerHTML = `<div class="ah-pj-tiles">${tile(`Given so far${yr ? " in " + yr : ""}`, m(KEYS.curYear && r[KEYS.curYear]))}${tile("Still projected", m(r["Outstanding Projected"]))}${tile("Money in + projected", m(KEYS.total && r[KEYS.total]))}</div>`;
 }
 function rqSend() {
+  if (RQ.type === "profile" || RQ.type === "location") {
+    const err = [], prof = RQ.type === "profile";
+    const d = prof ? pfCollect(err) : llCollect(err);
+    $("rq-err").textContent = err.join(" ");
+    if (err.length) { $("rq-out").innerHTML = ""; return; }
+    const m = prof ? pfEmail(d) : llEmail(d), to = prof ? AH_ROUTES.profiles : AH_ROUTES.reporting;
+    $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to <b>${esc(to)}</b> with a copy to you, and adds a task to Reporting › Task List.</div><div class="ah-email">${esc(`To: ${to}\nSubject: ${m.subject}\n\n${m.body}`)}</div>`;
+    return;
+  }
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
   const money2 = x => x ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
