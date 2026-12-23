@@ -1166,7 +1166,12 @@
   .tk-link{border:0;background:none;font:inherit;font-weight:600;color:#006C85;cursor:pointer;padding:0;text-decoration:underline}
   .tk-pri{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
   .tk-high{background:#FBE3E1;color:#9A1F17}.tk-normal{background:#E6F2F5;color:#004B5D}.tk-low{background:#EEF0F3;color:#5A6474}
-  .tk-st{font-weight:600}.tk-st-open{color:#004B5D}.tk-st-prog{color:#A8822C}.tk-st-done{color:#2E6B47}
+  .tk-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;border-radius:999px;padding:3px 10px 3px 8px;font-size:12.5px;white-space:nowrap}
+  .tk-st i{font-style:normal;font-size:14px;line-height:1}
+  .tk-st-open{background:#EEF0F3;color:#3C4654}.tk-st-prog{background:#FFF3D6;color:#8A6410}.tk-st-done{background:#E3F1E8;color:#2E6B47}
+  .tk-asg{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #CBD5DF;border-radius:6px;background:#fff;max-width:130px}
+  .tk-cl{display:block;font-size:12px;color:var(--muted);text-align:left;margin:0 0 4px}
+  .tk-cl select{display:block;width:140px;margin-top:2px}
   tr.tk-late td{background:#FFF6F5}
   .tk-late-b{color:#B3261E;font-size:11.5px;text-transform:uppercase}
   tr.tk-done td{color:#6B7380}
@@ -1175,6 +1180,8 @@
   .tk-btns .btn:last-child{margin-bottom:0}
   .tk-btns input{display:block;padding:4px 8px;border:1px solid #CBD5DF;border-radius:6px;font:inherit;font-size:12.5px;width:140px;margin:0 0 4px}
   table.tk-tbl td{white-space:normal}
+  table.tk-tbl td:nth-child(5),table.tk-tbl td:nth-child(6){white-space:nowrap}
+  .tk-st i{font-size:10px}
   tr.tk-detail td{background:#F7F9FC;font-size:13px;white-space:normal}
   .tk-empty{padding:20px;text-align:center;color:var(--muted)}
   .tk-how{margin-top:14px;font-size:13px}
@@ -1842,9 +1849,9 @@
       <div><h1>Reporting</h1><div class="asof">Run Daily Gift Receipts · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
-      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
+      <button type="button" data-rpv="Receipts" aria-pressed="false">Run Daily Gift Receipts</button>
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
-      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
     </div>
 
     <div class="card">
@@ -1870,9 +1877,9 @@
       <div><h1>Reporting</h1><div class="asof">Data Cleanup · records to fix in Raiser's Edge, from the data the Hub already loads · work in progress</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
-      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
+      <button type="button" data-rpv="Receipts" aria-pressed="false">Run Daily Gift Receipts</button>
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
-      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
     </div>
 
     <div class="dc-section">
@@ -1887,15 +1894,15 @@
     </div>
     <div id="dc-body"></div>
   </section>
-  <!-- Task List (Reporting menu): every request sent from the Hub, to mark started and done. Preview: sample tasks. -->
+  <!-- Tasks (first page of Reporting): every request sent from the Hub, assigned, started and completed. Preview: sample tasks. -->
   <section class="panel" id="panel-Tasks" hidden>
     <div class="head">
-      <div><h1>Reporting</h1><div class="asof">Task List · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
+      <div><h1>Reporting</h1><div class="asof">Tasks · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
-      <button type="button" data-rpv="Receipts" aria-pressed="true">Run Daily Gift Receipts</button>
+      <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
+      <button type="button" data-rpv="Receipts" aria-pressed="false">Run Daily Gift Receipts</button>
       <button type="button" data-rpv="Cleanup" aria-pressed="false">Data Cleanup</button>
-      <button type="button" data-rpv="Tasks" aria-pressed="false">Task List</button>
     </div>
     <div class="card"><div id="tk-body"></div></div>
   </section>
@@ -2068,9 +2075,9 @@ let PROJ_VIEW = "Overview";
 // Advancement Reports holds two pages too: Board Slides / Other (panel-BoardSlides) and Donor Retention (panel-Retention).
 // selectTab("Retention") opens Advancement Reports on Donor Retention. Someone with only one of the two accesses gets that one.
 let ADV_PAGE = "BoardSlides";
-// Reporting holds Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup); RP_PAGE is the one showing.
+// Reporting holds Tasks (panel-Tasks), Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup); RP_PAGE is the one showing.
 // selectTab("Receipts") or selectTab("Cleanup") opens Reporting on that view.
-let RP_PAGE = "Receipts";
+let RP_PAGE = "Tasks";   // Reporting opens on Tasks
 function selectTab(name) {
   if (name === "Overview" || name === "Households") { PROJ_VIEW = name; name = "Projections"; }
   if (name === "Activity") { HM.page = "Recent"; name = "Home"; }   // Recent Activity now lives in Home › My Recent Activity
@@ -8743,7 +8750,8 @@ const AH_ROUTES = {          // fill in the real addresses when the flow is buil
   reporting: "Reporting@mackinac.org",
   chris: "Chris Smith",
   gifts: "Incoming gifts inbox",
-  profiles: "Rickel@mackinac.org"   // Request Donor Profile
+  profiles: "Rickel@mackinac.org",   // Request Donor Profile
+  locations: "Waters@mackinac.org; smith@mackinac.org"   // Request Location List (Reporting is copied to log it in RE)
 };
 const AH_SUMMARY_MAX = 255;   // RE action Summary limit (BLUF/Summary goes there)
 const AH_CATEGORIES = ["Meeting", "Phone Call", "Email", "Mail", "Task"];
@@ -10193,7 +10201,8 @@ function llCollect(err) {
 function llEmail(d) {
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
   const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraiser || "any fundraiser"})` : w === "Donors in the area" ? `Donors who gave in ${d.window.toLowerCase()}` : w);
-  const body = `LOCATION LIST REQUEST\n${line("Visit dates", d.from + (d.to && d.to !== d.from ? " to " + d.to : ""))}`
+  const body = `FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the list is completed.\n\n`
+    + `LOCATION LIST REQUEST\n${line("Visit dates", d.from + (d.to && d.to !== d.from ? " to " + d.to : ""))}`
     + line("Addresses", d.seasonal === "primary" ? "Primary addresses only" : "Use seasonal addresses active on the visit dates")
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
     + line("Include", who.join("; ")) + line("Minimum giving", d.min ? "$" + Number(d.min).toLocaleString("en-US") : "")
@@ -10205,107 +10214,132 @@ function llEmail(d) {
 }
 
 
-/* ===== Reporting › Task List =====
+/* ===== Reporting › Tasks =====
    PREVIEW: sample tasks, nothing is saved. When it's live, every request sent from the Hub (Submit an action with
    a pledge, proposal, invoice, gift or contact update; Request Invoice; Update Projections; Request Donor Profile;
-   Request Location List) adds a row to a Hub Tasks table, and Start / Mark done write back to it. */
-const TK_TYPES = ["Donor profile", "Location list", "Invoice", "Pledge", "Proposal", "Gift", "Contact update", "Projections update", "Other request"];
+   Request Location List) adds a row to a Hub Tasks table, and changes here write back to it. */
+// Who each kind of task goes to first. Anyone can reassign it from the list.
+const TK_DEFAULT_TO = {
+  "Donor profile": "Ryan", "Location list": "Waters", "Invoice": "Waters", "Pledge": "Chris", "Proposal": "Chris",
+  "Projections update": "Chris", "Gift": "Gift team", "Contact update": "Reporting", "Other request": "Reporting"
+};
+const TK_PEOPLE = ["Chris", "Ryan", "Waters", "Gift team", "Reporting"];   // choices in "Assigned to"
+const TK_TYPES = Object.keys(TK_DEFAULT_TO);
 const TK_PRI = { High: 0, Normal: 1, Low: 2 };
-const TK = { rows: null, status: "open", type: "", who: "", q: "", sort: "pri", dir: 1, open: null, closing: null };
+// Plain-English status: Not started → In progress → Completed
+const TK_ST = { "Not started": { ic: "○", c: "open" }, "In progress": { ic: "▶", c: "prog" }, "Completed": { ic: "✓", c: "done" } };
+const TK = { rows: null, view: "open", year: new Date().getFullYear(), type: "", who: "", q: "", sort: "pri", dir: 1, open: null, closing: null };
 function tkSample() {
   const names = (typeof ROWS !== "undefined" && ROWS.length ? ROWS : []).slice(0, 40).map(r => ({ name: String(r.Name || ""), id: String(r.ID || "").trim() }));
   const pick = i => names.length ? names[(i * 7) % names.length] : { name: "Sample Household " + (i + 1), id: String(10000 + i) };
   const people = ["Steve Caruso", "Dani Pohl", "Jim Walker", "Christopher A. Smith"];
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const spec = [
-    ["Donor profile", "Rickel", "High", -2, 5, "Open", "L2 – Standard profile · for a lunch meeting"],
-    ["Donor profile", "Rickel", "Normal", -9, 10, "In progress", "L3 – Deep dive"],
-    ["Location list", "Reporting", "Normal", -3, 12, "Open", "Kent, Ottawa · Calls, Visits"],
-    ["Invoice", "Reporting", "Normal", -1, 3, "Open", "$5,000.00 · EWMC sponsorship"],
-    ["Pledge", "Chris Smith", "High", -4, -1, "Open", "$25,000 over 3 years"],
-    ["Proposal", "Chris Smith", "Normal", -2, 0, "Open", "Standard Ask · $10,000"],
-    ["Contact update", "Reporting", "Low", -6, 0, "Open", "New address"],
-    ["Projections update", "Chris Smith", "Normal", -1, 0, "Done", "Q2 projected $2,500 → $5,000"],
-    ["Gift", "Incoming gifts inbox", "Normal", -5, 0, "Done", "Check, $1,000"],
-    ["Donor profile", "Rickel", "Low", -20, 0, "Done", "Foundation"],
-    ["Location list", "Reporting", "High", -8, -2, "In progress", "Collier, Lee (FL) · Visits · seasonal addresses"],
-    ["Other request", "Reporting", "Normal", -3, 0, "Open", "Mark as no mail"]
+    ["Donor profile", "High", -2, 5, "Not started", "L2 – Standard profile · for a lunch meeting"],
+    ["Donor profile", "Normal", -9, 10, "In progress", "L3 – Deep dive"],
+    ["Location list", "Normal", -3, 12, "Not started", "Kent, Ottawa · Calls, Visits"],
+    ["Invoice", "Normal", -1, 3, "Not started", "$5,000.00 · EWMC sponsorship"],
+    ["Pledge", "High", -4, -1, "Not started", "$25,000 over 3 years"],
+    ["Proposal", "Normal", -2, 0, "Not started", "Standard Ask · $10,000"],
+    ["Contact update", "Low", -6, 0, "Not started", "New address"],
+    ["Projections update", "Normal", -1, 0, "Completed", "Q2 projected $2,500 → $5,000"],
+    ["Gift", "Normal", -5, 0, "Completed", "Check, $1,000"],
+    ["Donor profile", "Low", -20, 0, "Completed", "Foundation"],
+    ["Location list", "High", -8, -2, "In progress", "Collier, Lee (FL) · Visits · seasonal addresses"],
+    ["Other request", "Normal", -3, 0, "Not started", "Mark as no mail"],
+    ["Invoice", "Normal", -60, 0, "Completed", "$2,500.00 · table sponsor"],
+    ["Proposal", "High", -120, 0, "Completed", "Standard Ask - Written Proposal/Grant · $50,000"]
   ];
-  return spec.map((s, i) => { const c = pick(i);
-    return { ref: "H" + String(4100 + i), type: s[0], who: s[0] === "Location list" ? null : c, assigned: s[1], priority: s[2], requested: day(s[3]),
-      neededBy: s[4] ? day(s[4]) : "", status: s[5], by: people[i % people.length], summary: s[6],
-      doneBy: s[5] === "Done" ? "Chris Smith" : "", doneOn: s[5] === "Done" ? day(s[3] + 1) : "", note: "" }; });
+  return spec.map((s, i) => { const c = pick(i), to = TK_DEFAULT_TO[s[0]];
+    return { ref: "H" + String(4100 + i), type: s[0], who: s[0] === "Location list" ? null : c, assigned: to, priority: s[1], requested: day(s[2]),
+      neededBy: s[3] ? day(s[3]) : "", status: s[4], by: people[i % people.length], summary: s[5],
+      doneBy: s[4] === "Completed" ? to : "", doneOn: s[4] === "Completed" ? day(Math.min(0, s[2] + 2)) : "", note: "" }; });
 }
 function tkOpen() { if (!TK.rows) TK.rows = tkSample(); tkRender(); }
 function tkRender() {
   const box = $("tk-body"); if (!box) return;
   const today = new Date().toISOString().slice(0, 10), rows = TK.rows || [];
-  const isOpen = r => r.status !== "Done", late = r => isOpen(r) && r.neededBy && r.neededBy < today;
-  const weekAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().slice(0, 10); })();
-  const assignees = [...new Set(rows.map(r => r.assigned))].sort();
-  let list = rows.filter(r => TK.status === "all" || (TK.status === "open" ? isOpen(r) : !isOpen(r)));
-  const byType = t => list.filter(r => r.type === t).length;
+  const done = r => r.status === "Completed", late = r => !done(r) && r.neededBy && r.neededBy < today;
+  const monthStart = today.slice(0, 8) + "01";
+  const years = [...new Set([new Date().getFullYear(), ...rows.filter(done).map(r => +r.doneOn.slice(0, 4))])].sort((a, b) => b - a);
+  const comp = TK.view === "done";
+  let list = rows.filter(r => comp ? done(r) && r.doneOn.slice(0, 4) === String(TK.year) : !done(r));
+  const base = list.slice(), byType = t => base.filter(r => r.type === t).length;
   if (TK.type) list = list.filter(r => r.type === TK.type);
-  if (TK.who) list = list.filter(r => r.assigned === TK.who);
-  if (TK.q) { const q = TK.q.toLowerCase(); list = list.filter(r => [r.who && r.who.name, r.who && r.who.id, r.by, r.summary, r.ref].join(" ").toLowerCase().includes(q)); }
+  if (TK.who) list = list.filter(r => (comp ? r.doneBy : r.assigned) === TK.who);
+  if (TK.q) { const q = TK.q.toLowerCase(); list = list.filter(r => [r.who && r.who.name, r.who && r.who.id, r.by, r.summary, r.ref, r.assigned, r.doneBy].join(" ").toLowerCase().includes(q)); }
   const key = { pri: r => TK_PRI[r.priority] * 1e9 + (r.neededBy ? Date.parse(r.neededBy) / 864e5 : 99999),
-    type: r => r.type, who: r => (r.who && r.who.name) || "", by: r => r.by, req: r => r.requested, need: r => r.neededBy || "9999", st: r => r.status, asg: r => r.assigned }[TK.sort];
+    type: r => r.type, who: r => (r.who && r.who.name) || "", by: r => r.by, req: r => r.requested, need: r => r.neededBy || "9999",
+    st: r => Object.keys(TK_ST).indexOf(r.status), asg: r => r.assigned, done: r => r.doneOn, dby: r => r.doneBy }[TK.sort] || (r => r.requested);
   list.sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * TK.dir; });
-  const openRows = rows.filter(isOpen);
+  const openRows = rows.filter(r => !done(r));
   const tile = (k, v, s, cls) => `<div class="tk-tile${cls ? " " + cls : ""}"><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–";
   const th = (k, l) => `<th class="${k === "who" || k === "type" ? "txt" : ""}"><button type="button" class="tk-sort" data-tks="${k}">${l}${TK.sort === k ? (TK.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  const people = [...new Set([...TK_PEOPLE, ...rows.map(r => r.assigned), ...rows.map(r => r.doneBy)].filter(Boolean))];
+  const sel = (attr, val) => `<select class="tk-asg" ${attr}>${people.map(p => `<option${p === val ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>`;
+  const stPill = s => `<span class="tk-st tk-st-${TK_ST[s].c}"><i>${TK_ST[s].ic}</i>${s}</span>`;
+  const cols = comp ? 8 : 9;
   box.innerHTML = `
-    <div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> These are sample tasks. Nothing is saved, and Start / Mark done only change this page until it's connected.</div>
+    <div class="hm-build" style="margin:0 0 14px"><b>Preview.</b> These are sample tasks. Nothing is saved, and changes here only last until the page reloads.</div>
     <div class="tk-tiles">
-      ${tile("Open", openRows.length, openRows.filter(r => r.status === "In progress").length + " in progress")}
-      ${tile("High priority", openRows.filter(r => r.priority === "High").length, "open")}
+      ${tile("Not started", openRows.filter(r => r.status === "Not started").length, "waiting for someone")}
+      ${tile("In progress", openRows.filter(r => r.status === "In progress").length, "someone's on it")}
       ${tile("Past due", openRows.filter(late).length, "past the needed-by date", openRows.some(late) ? "bad" : "")}
-      ${tile("Done this week", rows.filter(r => r.status === "Done" && r.doneOn >= weekAgo).length, "")}
+      ${tile("Completed this month", rows.filter(r => done(r) && r.doneOn >= monthStart).length, rows.filter(r => done(r) && r.doneOn.slice(0, 4) === String(new Date().getFullYear())).length + " this year")}
     </div>
     <div class="tk-ctrls">
-      <div class="segbtn" role="group" aria-label="Status">${[["open", "Open"], ["done", "Done"], ["all", "All"]].map(([k, l]) => `<button type="button" data-tkst="${k}" aria-pressed="${TK.status === k}">${l}</button>`).join("")}</div>
-      <label>Assigned to <select id="tk-who"><option value="">Everyone</option>${assignees.map(a => `<option${a === TK.who ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
+      <div class="segbtn" role="group" aria-label="Which tasks"><button type="button" data-tkv="open" aria-pressed="${!comp}">Open tasks <small>${openRows.length}</small></button><button type="button" data-tkv="done" aria-pressed="${comp}">Completed tasks</button></div>
+      ${comp ? `<label>Year <select id="tk-year">${years.map(y => `<option${y === TK.year ? " selected" : ""}>${y}</option>`).join("")}</select></label>` : ""}
+      <label>${comp ? "Completed by" : "Assigned to"} <select id="tk-who"><option value="">Everyone</option>${people.map(a => `<option${a === TK.who ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
       <input type="search" id="tk-q" placeholder="Search name, ID, requester" value="${esc(TK.q)}">
     </div>
-    <div class="tk-types"><button type="button" data-tkt="" aria-pressed="${!TK.type}">All types <small>${list.length && !TK.type ? list.length : rows.filter(r => TK.status === "all" || (TK.status === "open" ? isOpen(r) : !isOpen(r))).length}</small></button>${TK_TYPES.filter(t => byType(t)).map(t =>
+    <div class="tk-types"><button type="button" data-tkt="" aria-pressed="${!TK.type}">All types <small>${base.length}</small></button>${TK_TYPES.filter(t => byType(t)).map(t =>
       `<button type="button" data-tkt="${esc(t)}" aria-pressed="${TK.type === t}">${esc(t)} <small>${byType(t)}</small></button>`).join("")}</div>
-    ${list.length ? `<div class="bs-tablewrap"><table class="bs tk-tbl"><thead><tr>${th("pri", "Priority")}${th("type", "Task")}${th("who", "For")}${th("by", "Requested by")}${th("req", "Sent")}${th("need", "Needed by")}${th("asg", "Assigned to")}${th("st", "Status")}<th></th></tr></thead><tbody>
-      ${list.map(r => { const i = rows.indexOf(r), open = TK.open === r.ref;
-        return `<tr class="${late(r) ? "tk-late" : ""}${r.status === "Done" ? " tk-done" : ""}">
+    ${list.length ? `<div class="bs-tablewrap"><table class="bs tk-tbl"><thead><tr>${th("pri", "Priority")}${th("type", "Task")}${th("who", "For")}${th("by", "Requested by")}${th("req", "Sent")}${comp
+        ? th("done", "Completed") + th("dby", "Completed by") + "<th></th>"
+        : th("need", "Needed by") + th("asg", "Assigned to") + th("st", "Status") + "<th></th>"}</tr></thead><tbody>
+      ${list.map(r => { const i = rows.indexOf(r), open = TK.open === r.ref, closing = TK.closing === r.ref;
+        return `<tr class="${late(r) ? "tk-late" : ""}">
           <td><span class="tk-pri tk-${r.priority.toLowerCase()}">${r.priority}</span></td>
           <td class="txt"><button type="button" class="tk-link" data-tko="${r.ref}">${esc(r.type)}</button><small>${esc(r.summary)}</small></td>
           <td class="txt">${r.who ? `${esc(r.who.name)}${r.who.id ? `<small>ID ${esc(r.who.id)}</small>` : ""}` : "<small>–</small>"}</td>
-          <td>${esc(r.by)}</td><td>${fmt(r.requested)}</td><td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
-          <td>${esc(r.assigned)}</td>
-          <td><span class="tk-st tk-st-${r.status === "Done" ? "done" : r.status === "In progress" ? "prog" : "open"}">${r.status}</span>${r.status === "Done" ? `<small>${esc(r.doneBy)} · ${fmt(r.doneOn)}</small>` : ""}</td>
-          <td class="tk-btns">${TK.closing === r.ref
-            ? `<input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Done</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
-            : (r.status === "Open" ? `<button type="button" class="btn" data-tka="start|${i}">Start</button>` : "")
-              + (r.status !== "Done" ? `<button type="button" class="btn primary" data-tka="done|${i}">Mark done</button>` : `<button type="button" class="btn" data-tka="reopen|${i}">Reopen</button>`)}</td>
-        </tr>${open ? `<tr class="tk-detail"><td colspan="9"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}<br><span class="sub">When this is live, the full request email shows here.</span></div></td></tr>` : ""}`; }).join("")}
-    </tbody></table></div>` : `<p class="tk-empty">Nothing ${TK.status === "done" ? "done" : TK.status === "open" ? "open" : ""} ${TK.type ? "for " + esc(TK.type) : ""}${TK.who ? " assigned to " + esc(TK.who) : ""}. 🎉</p>`}
-    <details class="tk-how"><summary>How the Task List will work</summary>
+          <td>${esc(r.by)}</td><td>${fmt(r.requested)}</td>
+          ${comp ? `<td>${fmt(r.doneOn)}</td><td>${esc(r.doneBy)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>
+            <td class="tk-btns"><button type="button" class="btn" data-tka="reopen|${i}">Reopen</button></td>`
+          : `<td>${r.neededBy ? fmt(r.neededBy) + (late(r) ? ' <b class="tk-late-b">late</b>' : "") : "–"}</td>
+            <td>${sel(`data-tkasg="${i}" aria-label="Assigned to"`, r.assigned)}${r.assigned !== TK_DEFAULT_TO[r.type] ? `<small>reassigned</small>` : ""}</td>
+            <td>${stPill(r.status)}</td>
+            <td class="tk-btns">${closing
+              ? `<label class="tk-cl">Completed by ${sel(`id="tk-by"`, r.assigned)}</label><input type="text" id="tk-note" placeholder="Note (optional)"><button type="button" class="btn primary" data-tka="confirm|${i}">Save as completed</button><button type="button" class="btn" data-tka="cancel|${i}">Cancel</button>`
+              : (r.status === "Not started" ? `<button type="button" class="btn" data-tka="start|${i}">Start</button>` : `<button type="button" class="btn" data-tka="unstart|${i}" title="Set back to Not started">Undo start</button>`)
+                + `<button type="button" class="btn primary" data-tka="done|${i}">Completed…</button>`}</td>`}
+        </tr>${open ? `<tr class="tk-detail"><td colspan="${cols}"><div><b>Reference ${esc(r.ref)}</b> · ${esc(r.type)} requested by ${esc(r.by)} on ${fmt(r.requested)}. ${esc(r.summary)}.${r.note ? `<br><b>Note:</b> ${esc(r.note)}` : ""}<br><span class="sub">When this is live, the full request email shows here.</span></div></td></tr>` : ""}`; }).join("")}
+    </tbody></table></div>` : `<p class="tk-empty">${comp ? `Nothing completed in ${TK.year}` : "No open tasks"}${TK.type ? " for " + esc(TK.type) : ""}${TK.who ? (comp ? " by " : " assigned to ") + esc(TK.who) : ""}.</p>`}
+    <details class="tk-how"><summary>How Tasks will work</summary>
       <ul>
-        <li>Every request sent from the Hub becomes a task: a donor profile (to Rickel), a location list, an invoice, a pledge or proposal to add, a gift, a contact update or a Projections change. One action that asks for three things makes three tasks.</li>
-        <li><b>Start</b> marks it in progress so others know you have it. <b>Mark done</b> records who finished it and when, with an optional note.</li>
-        <li>Tasks are saved in a Hub Tasks table on SharePoint (the same way Mark OK is saved in Hub Data Checks.xlsx), not in Raiser's Edge.</li>
-        <li>Later, if you'd like, fundraisers could see the status of their own requests on Home.</li>
+        <li>Every request sent from the Hub becomes a task. One action that asks for three things makes three tasks.</li>
+        <li>Each kind of task starts with a default person (${TK_TYPES.map(t => `${esc(t)}: ${esc(TK_DEFAULT_TO[t])}`).join("; ")}). Anyone can change it in Assigned to.</li>
+        <li>A task goes <b>Not started</b> → <b>In progress</b> (Start) → <b>Completed</b>. Completed records who finished it, the date and an optional note. Reopen puts it back on the open list.</li>
+        <li>Completed tasks are kept by year. Tasks are saved in a Hub Tasks table on SharePoint, not in Raiser's Edge.</li>
       </ul></details>`;
-  box.querySelectorAll("[data-tkst]").forEach(b => b.onclick = () => { TK.status = b.dataset.tkst; tkRender(); });
+  box.querySelectorAll("[data-tkv]").forEach(b => b.onclick = () => { TK.view = b.dataset.tkv; TK.who = ""; TK.type = ""; TK.closing = null; TK.sort = TK.view === "done" ? "done" : "pri"; TK.dir = TK.view === "done" ? -1 : 1; tkRender(); });
   box.querySelectorAll("[data-tkt]").forEach(b => b.onclick = () => { TK.type = b.dataset.tkt; tkRender(); });
   box.querySelectorAll("[data-tks]").forEach(b => b.onclick = () => { const k = b.dataset.tks; TK.dir = TK.sort === k ? -TK.dir : 1; TK.sort = k; tkRender(); });
   box.querySelectorAll("[data-tko]").forEach(b => b.onclick = () => { TK.open = TK.open === b.dataset.tko ? null : b.dataset.tko; tkRender(); });
+  box.querySelectorAll("[data-tkasg]").forEach(s => s.onchange = () => { rows[+s.dataset.tkasg].assigned = s.value; tkRender(); });
   $("tk-who").onchange = e => { TK.who = e.target.value; tkRender(); };
+  if ($("tk-year")) $("tk-year").onchange = e => { TK.year = +e.target.value; tkRender(); };
   const q = $("tk-q"); q.oninput = () => { TK.q = q.value; clearTimeout(TK.qt); TK.qt = setTimeout(() => { tkRender(); const n = $("tk-q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   box.querySelectorAll("[data-tka]").forEach(b => b.onclick = () => {
-    const [act, i] = b.dataset.tka.split("|"), r = rows[+i], me = String(($("who") || {}).textContent || "").trim() || "You";
+    const [act, i] = b.dataset.tka.split("|"), r = rows[+i];
     if (act === "start") r.status = "In progress";
-    if (act === "reopen") { r.status = "Open"; r.doneBy = r.doneOn = ""; }
+    if (act === "unstart") r.status = "Not started";
+    if (act === "reopen") { r.status = "Not started"; r.doneBy = r.doneOn = ""; }
     if (act === "done") TK.closing = r.ref;
     if (act === "cancel") TK.closing = null;
-    if (act === "confirm") { const n = $("tk-note"); r.status = "Done"; r.doneBy = me; r.doneOn = today; if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
-    tkRender(); if (act === "done" && $("tk-note")) $("tk-note").focus(); });
+    if (act === "confirm") { const n = $("tk-note"), by = $("tk-by"); r.status = "Completed"; r.doneBy = by ? by.value : r.assigned; r.doneOn = today; if (n && n.value.trim()) r.note = n.value.trim(); TK.closing = null; }
+    tkRender(); });
 }
 
 /* ===== Quick requests from Home =====
@@ -10389,8 +10423,8 @@ function rqSend() {
     const d = prof ? pfCollect(err) : llCollect(err);
     $("rq-err").textContent = err.join(" ");
     if (err.length) { $("rq-out").innerHTML = ""; return; }
-    const m = prof ? pfEmail(d) : llEmail(d), to = prof ? AH_ROUTES.profiles : AH_ROUTES.reporting;
-    $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to <b>${esc(to)}</b> with a copy to you, and adds a task to Reporting › Task List.</div><div class="ah-email">${esc(`To: ${to}\nSubject: ${m.subject}\n\n${m.body}`)}</div>`;
+    const m = prof ? pfEmail(d) : llEmail(d), to = prof ? AH_ROUTES.profiles : AH_ROUTES.locations, cc = prof ? "" : AH_ROUTES.reporting;
+    $("rq-out").innerHTML = `<div class="mp-flag" style="margin-top:14px">Preview only. Nothing was sent. When this goes live, it goes to <b>${esc(to)}</b>${cc ? `, copying <b>${esc(cc)}</b>` : ""} and you, and adds a task to Reporting › Tasks.</div><div class="ah-email">${esc(`To: ${to}\n${cc ? "Cc: " + cc + "\n" : ""}Subject: ${m.subject}\n\n${m.body}`)}</div>`;
     return;
   }
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; }, t = RQ.type, err = [];
