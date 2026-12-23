@@ -8796,8 +8796,37 @@ const AH_GIFT_TYPES = ["Cash", "Gift in Kind", "Other", "Pledge", "Stock"];     
 const AH_INTERESTS = ["Civil Asset Forfeiture", "Criminal Justice", "Education", "Energy", "Environment", "Fiscal Policy",
   "Free Enterprise", "Healthcare", "Licensing & Regulation", "Workers for Opportunity", "Mackinac Center Legal Foundation",
   "Journalism", "Transparency Efforts", "Fund Studies", "Real Estate", "Manufacturing", "MCPP", "MCA"];
-// Special projects: picking one fills in Campaign and Fund on the Proposal and Pledge below.
-// Fill in campaign and fund exactly as they're named in RE. A blank one is left for the fundraiser to type.
+/* Campaigns (special projects): the dropdown lists RE's active campaigns, from Hub Campaigns.xlsx on SharePoint,
+   which the nightly "Hub – Campaigns Nightly" flow refreshes from RE (List campaigns). The "Hub – Campaigns" flow
+   hands that list to the Hub (token → HubAccess check, Home or Projections). Paste its address below.
+   Until it's connected, the dropdown falls back to AH_PROJECTS. Picking a campaign also fills in Campaign on the
+   Proposal and Pledge below. Reporting enters the action's custom fields (Campaign, plus the Additional info). */
+const CAMPAIGNS_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/22ad6913a3b04c7f883e317ab7282c98/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=FuoYNx03r2P3-8l5d9xSUiVXsMATNlk9_-AL2cKgqz4";
+const CAMPAIGNS = { list: null, loading: false };   // list: [{ id, description }] once loaded
+function ahCampaignsLoad() {
+  if (CAMPAIGNS.list || CAMPAIGNS.loading || /^PASTE_/.test(CAMPAIGNS_URL) || typeof client === "undefined" || !client) return;
+  CAMPAIGNS.loading = true;
+  client.getUserIdentityToken()
+    .then(token => fetch(CAMPAIGNS_URL, { method: "POST", body: JSON.stringify({ token }) }))
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      // The flow sends the nightly file as it is ("csv": the text, or SharePoint's { $content } wrapper), or a ready-made list
+      let rows = d && Array.isArray(d.campaigns) ? d.campaigns : [];
+      if (!rows.length && d && d.csv) {
+        let txt = typeof d.csv === "string" ? d.csv : d.csv.$content ? new TextDecoder().decode(Uint8Array.from(atob(d.csv.$content), ch => ch.charCodeAt(0))) : "";
+        const t = amParseCsv(txt.replace(/^\uFEFF/, "")), h = (t[0] || []).map(x => x.trim().toLowerCase());
+        const ci = h.indexOf("campaign id"), di = h.indexOf("description");
+        rows = t.slice(1).map(r => ({ id: ci >= 0 ? r[ci] : "", description: di >= 0 ? r[di] : "" }));
+      }
+      CAMPAIGNS.list = rows.map(c => ({ id: String(c.id || c["Campaign ID"] || "").trim(), description: String(c.description || c.Description || "").trim() }))
+        .filter(c => c.id || c.description).sort((a, b) => (a.description || a.id).localeCompare(b.description || b.id));
+      if (typeof ahProjOptions === "function") ahProjOptions();
+    })
+    .catch(() => {})
+    .finally(() => { CAMPAIGNS.loading = false; });
+}
+document.addEventListener("hub:reset", () => { CAMPAIGNS.list = null; CAMPAIGNS.loading = false; });
+// Used until the campaign list is connected
 const AH_PROJECTS = [
   { name: "2027 Evening with the Mackinac Center", campaign: "", fund: "" },
   { name: "Tulip Feasibility Study", campaign: "", fund: "" }
@@ -8918,7 +8947,8 @@ function ahDraftRestore(dr) {
   $("ah-proposal-gw-wrap").hidden = !$("ah-proposal-reason").value || $("ah-proposal-reason").value === "Standard Ask";
   if (!AH.dlAuto) $("ah-proposal-dl-note").textContent = "Changed by hand.";
   $("ah-proposal-gwname").hidden = !$("ah-proposal-gw").checked;
-  $("ah-proj-custom").hidden = $("ah-proj").value !== "custom";
+  if (f["ah-proj"] && ![...$("ah-proj").options].some(o => o.value === f["ah-proj"])) AH.projWanted = f["ah-proj"];   // campaigns still loading
+  ahProjSync();
   ahPjRender();
   if (f["ah-closes-sel"] && [...$("ah-closes-sel").options].some(o => o.value === f["ah-closes-sel"])) $("ah-closes-sel").value = f["ah-closes-sel"];
   if (f["ah-t-opp-sel"] && [...$("ah-t-opp-sel").options].some(o => o.value === f["ah-t-opp-sel"])) $("ah-t-opp-sel").value = f["ah-t-opp-sel"];
@@ -9027,9 +9057,10 @@ function ahDraw() {
     <div class="ah-card">${ahHead(2, "Tracking Items", "Answer any that apply")}
       <div class="ah-body">
         <div class="ah-sec">
-          <div class="ah-qh">Is this for a special project? <span class="ah-opt">(eventually to be linked to campaigns)</span></div>
-          <select id="ah-proj"><option value="">No special project</option>${AH_PROJECTS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("")}<option value="custom">Other (type it in)</option></select>
-          <input type="text" id="ah-proj-custom" placeholder="Special project name" aria-label="Special project name" style="margin-top:8px" hidden>
+          <div class="ah-qh">Is this for a campaign or special project?</div>
+          <select id="ah-proj" style="max-width:520px"></select>
+          <input type="text" id="ah-proj-custom" placeholder="Campaign or project name" aria-label="Campaign or project name" style="margin-top:8px;max-width:520px" hidden>
+          <div id="ah-proj-infowrap" hidden style="margin-top:8px;max-width:520px">${ahF("ah-proj-info", "Additional info", ahText("ah-proj-info", "e.g. Tulip or Intern Study"))}</div>
           <div class="ah-hint" id="ah-proj-note" hidden></div>
         </div>
         ${AH_GROUPS.map(g => `<div class="ah-sec">
@@ -9214,6 +9245,29 @@ function ahSetMode(mode) {
   ahPjRender();
 }
 
+// The campaign dropdown: RE's active campaigns once loaded, otherwise AH_PROJECTS. Keeps the current choice when it's rebuilt.
+function ahProjOptions() {
+  const sel = $("ah-proj"); if (!sel) return;
+  const cur = sel.value, live = CAMPAIGNS.list && CAMPAIGNS.list.length;
+  const opts = live ? CAMPAIGNS.list.map(c => [`c:${c.id}`, c.description ? `${c.description}${c.id ? " (" + c.id + ")" : ""}` : c.id])
+    : AH_PROJECTS.map((x, i) => [String(i), x.name]);
+  sel.innerHTML = `<option value="">No campaign or special project</option>${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}<option value="custom">Other (type it in)</option>`;
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  else if (AH.projWanted && [...sel.options].some(o => o.value === AH.projWanted)) { sel.value = AH.projWanted; AH.projWanted = null; }
+  ahProjSync();
+}
+// The chosen campaign: { id, name } (id is RE's Campaign ID when it came from RE)
+function ahProjPick() {
+  const v = ($("ah-proj") || {}).value || "";
+  if (v.startsWith("c:")) { const c = (CAMPAIGNS.list || []).find(x => "c:" + x.id === v); return c ? { id: c.id, name: c.description || c.id } : null; }
+  if (v === "custom") { const t = String(($("ah-proj-custom") || {}).value || "").trim(); return t ? { id: "", name: t } : null; }
+  const p = AH_PROJECTS[v]; return p ? { id: "", name: p.name, campaign: p.campaign, fund: p.fund } : null;
+}
+function ahProjSync() {
+  const v = ($("ah-proj") || {}).value || "";
+  if ($("ah-proj-custom")) $("ah-proj-custom").hidden = v !== "custom";
+  if ($("ah-proj-infowrap")) $("ah-proj-infowrap").hidden = !v;
+}
 function ahWire() {
   const q = $("ah-q"), res = $("ah-res");
   const showPick = () => {
@@ -9264,14 +9318,16 @@ function ahWire() {
   $("ah-proposal-gw").onchange = () => { $("ah-proposal-gwname").hidden = !$("ah-proposal-gw").checked; if ($("ah-proposal-gw").checked) $("ah-proposal-gwname").focus(); };
 
   // Special project: fills Campaign and Fund on the Proposal and Pledge (they can still be changed)
+  ahProjOptions(); ahCampaignsLoad();
   $("ah-proj").onchange = () => {
-    const custom = $("ah-proj").value === "custom";   // Other: a typed-in project name (until projects are mapped to RE campaigns)
-    $("ah-proj-custom").hidden = !custom; if (custom) $("ah-proj-custom").focus();
-    const p = AH_PROJECTS[$("ah-proj").value], note = $("ah-proj-note");
+    ahProjSync();
+    if ($("ah-proj").value === "custom") $("ah-proj-custom").focus();
+    const pk = ahProjPick(), note = $("ah-proj-note");
+    const p = pk ? { campaign: pk.id || pk.campaign || "", fund: pk.fund || "" } : null;
     if (!p) { note.hidden = true; return; }
     ["proposal", "pg"].forEach(k => {
-      if (p.campaign) $(`ah-${k}-camp`).value = p.campaign;
-      if (p.fund) $(`ah-${k}-fund`).value = p.fund;
+      if (p.campaign && $(`ah-${k}-camp`)) $(`ah-${k}-camp`).value = p.campaign;
+      if (p.fund && $(`ah-${k}-fund`)) $(`ah-${k}-fund`).value = p.fund;
     });
     const filled = [p.campaign && "Campaign", p.fund && "Fund"].filter(Boolean);
     note.textContent = filled.length ? `${filled.join(" and ")} filled in on the Proposal and Pledge / Incoming gift below.` : "";
@@ -9334,14 +9390,15 @@ function ahCollect() {
   const frs = [...(AH.frs || [])]; if (v("ah-fr-text")) frs.push(v("ah-fr-text"));
   const manual = AH.mode === "manual" && (v("ah-m-name") || v("ah-m-id"))
     ? { name: v("ah-m-name") || "(ID only)", id: v("ah-m-id"), sid: "", fr: "", typed: true } : null;
-  const proj = AH_PROJECTS[v("ah-proj")];
+  const proj = ahProjPick();
   return {
     // "pg" (Pledge / Incoming gift) is sent as pledge, gift or both, so each gets its own routing row
     constituent: AH.mode === "manual" ? manual : AH.pick,
     requests: AH.req.flatMap(k => { if (k !== "pg") return [k];
       const kind = (document.querySelector('input[name="ah-pg-kind"]:checked') || {}).value || "";
       return kind === "both" ? ["pledge", "gift"] : kind ? [kind] : []; }),
-    specialProject: proj ? proj.name : v("ah-proj") === "custom" ? v("ah-proj-custom") : "",
+    specialProject: proj ? proj.name : "",
+    campaign: proj ? { id: proj.id || "", name: proj.name, info: v("ah-proj-info") } : null,
     projections: (() => { const r = ahPjRow();
       return { year: ahPjYear(), onProjections: !!r, directions: v("ah-projections-dir"),
         changes: AH_PJ.map((x, i) => ({ field: x.k, label: x.l, now: ahPjNow(x, r), to: v("ah-pj-" + i) })).filter(c => c.to !== "") }; })(),
@@ -9404,7 +9461,8 @@ function ahSubmit() {
   const subject = `Action: ${c.name}${c.id ? " (" + c.id + ")" : ""} – ${d.action.category}${d.requests.length ? " + " + d.requests.map(r => AH_REQ[r]).join(", ") : ""}`;
 
   let body = `CONSTITUENT\n${line("Name", c.name)}${line("Constituent ID", c.id)}${line("Fundraiser on record", c.fr)}${c.sid ? line("RE record", RECORD_URL(c.sid)) : ""}${c.typed ? "Entered manually (not picked from RE)\n" : ""}`;
-  if (d.specialProject) body += `\nSPECIAL PROJECT\n${d.specialProject}\n`;
+  if (d.campaign) body += `\nCAMPAIGN / SPECIAL PROJECT\n${line("Campaign", d.campaign.name + (d.campaign.id ? " (Campaign ID " + d.campaign.id + ")" : ""))}${line("Additional info", d.campaign.info)}`
+    + "For Reporting: add these to the action's Campaign and additional info custom fields.\n";
   if (d.requests.includes("proposal")) body += `\nPROPOSAL\n${line("Ask amount", money2(d.proposal.askAmount))}${line("Reason", d.proposal.reason)}${line("Type of gift requested", d.proposal.giftType)}${line("Qualifies as", d.proposal.qualifiesAs)}${line("Deadline", d.proposal.deadline)}${line("Status", d.proposal.status)}${line("Campaign", d.proposal.campaign)}${line("Fund", d.proposal.fund)}${d.proposal.grantWriter ? `Needs the grant writer: Yes${d.proposal.grantWriterName ? " (" + d.proposal.grantWriterName + ")" : ""}\n` : ""}${line(AH_DIR, d.proposal.directions)}`;
   if (d.pgKind) { const g = d.pledge;
     body += `\nPLEDGE / INCOMING GIFT\n${line("Which", d.pgKind === "both" ? "Pledge and incoming gift" : d.pgKind === "pledge" ? "Pledge (paid later)" : "Incoming gift")}${line("Amount", money2(g.amount))}${line("Gift type", g.giftType)}${line("Campaign", g.campaign)}${line("Fund", g.fund)}${line("Expected", g.expected)}${line(AH_DIR, g.directions)}`; }
