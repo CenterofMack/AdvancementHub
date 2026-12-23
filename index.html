@@ -10196,8 +10196,7 @@ function llForm() {
       <div id="ll-frwrap" class="ll-sub"><span class="ah-l">Whose portfolio</span>
         <div class="ah-ms" id="ll-fr" style="max-width:520px"><button type="button" class="ah-ms-btn" id="ll-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ll-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div></div>
       <div id="ll-addwrap" class="ll-sub" hidden><span class="ah-l">Additional donors</span><div class="ah-chips">
-        <label class="ah-chip"><input type="checkbox" id="ll-lapsed"> Include lapsed donors</label></div>
-        <div style="margin-top:10px;max-width:280px">${ahF("ll-min", "Minimum giving (optional)", ahMoney("ll-min"))}</div></div></div>
+        <label class="ah-chip"><input type="checkbox" id="ll-lapsed"> Include lapsed donors</label></div></div></div>
 
     <div style="margin-top:16px"><span class="ah-l">How will this list be used? *</span><div class="ah-chips">${LL_USES.map(x =>
       `<label class="ah-chip"><input type="checkbox" name="ll-use" value="${x.k}"> ${x.k}</label>`).join("")}</div>
@@ -10312,7 +10311,7 @@ function llCollect(err) {
   const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
   const frs = [...LL.frs];
   const d = { from: v("ll-from"), addr: all("ll-addr"), state: LL.st,
-    counties: [...LL.picked.values()], who: all("ll-who"), fundraisers: frs, lapsed: !!($("ll-lapsed") || {}).checked, min: v("ll-min"),
+    counties: [...LL.picked.values()], who: all("ll-who"), fundraisers: frs, lapsed: !!($("ll-lapsed") || {}).checked,
     uses: all("ll-use"), extra: LL_EXTRA.map((x, i) => ({ k: x.k, on: (document.querySelector(`input[name="ll-ex${i}"]:checked`) || {}).value === "in" })), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
   if (!d.addr.length) err.push("Pick at least one kind of address.");
   if (!d.from) err.push("Add the upcoming visit date.");
@@ -10324,7 +10323,7 @@ function llCollect(err) {
 function llEmail(d) {
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
   const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraisers.length ? d.fundraisers.join(", ") : "all fundraisers"})`
-    : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}${d.min ? ", giving $" + Number(d.min).toLocaleString("en-US") + "+" : ""}` : w);
+    : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}` : w);
   const body = `LOCATION LIST REQUEST\n${line("Upcoming visit date", d.from)}`
     + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit date)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
