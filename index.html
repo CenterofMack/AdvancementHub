@@ -1155,6 +1155,24 @@
   .ll-frc:has(input:checked) i::before{content:"✓"}
   .ll-frc:has(input:focus-visible){outline:2px solid #C59A3C;outline-offset:2px}
   .ll-warn{color:#9A1F17!important;font-weight:600}
+  details.rq-more summary{cursor:pointer;list-style:none}
+  details.rq-more summary::-webkit-details-marker{display:none}
+  details.rq-more summary span{color:#006C85;font-weight:600;margin-left:6px;text-decoration:underline}
+  details.rq-more summary::before{content:"▸";display:inline-block;width:14px;color:#8A6410}
+  details.rq-more[open] summary::before{content:"▾"}
+  details.rq-more[open] summary span{display:none}
+  details.rq-more p{margin:8px 0 0}
+  .ll-thumbs{display:flex;flex-direction:column;gap:6px;max-width:520px}
+  .ll-th{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:6px 8px 6px 12px;background:#fff}
+  .ll-th-n{flex:1;font-size:13.5px;font-weight:600;color:#004B5D}
+  .ll-th label{display:inline-flex;align-items:center;gap:5px;border:1px solid #CBD5DF;border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px;color:#5A6474;background:#fff}
+  .ll-th label input{position:absolute;opacity:0;pointer-events:none}
+  .ll-th label span{font-size:15px;filter:grayscale(1);opacity:.55}
+  .ll-th label em{font-style:normal}
+  .ll-th label:has(input[value=in]:checked){background:#E3F1E8;border-color:#2E6B47;color:#2E6B47;font-weight:600}
+  .ll-th label:has(input[value=out]:checked){background:#FBE3E1;border-color:#B3261E;color:#9A1F17;font-weight:600}
+  .ll-th label:has(input:checked) span{filter:none;opacity:1}
+  .ll-th label:has(input:focus-visible){outline:2px solid #C59A3C;outline-offset:2px}
   @media (max-width:720px){.ll-where,.ll-opts{grid-template-columns:1fr}}
   /* Task List */
   .tk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
@@ -4839,6 +4857,9 @@ function countyShapesFor(a) {
   if (a === "MI" && GEO.data && GEO.data.mi) out = { viewBox: GEO.data.mi.viewBox, list: GEO.data.mi.counties.map(c => ({ key: countyKey(c.name), label: c.name + " County", d: c.d })) };
   else if (CTY.data && CTY.data[a]) out = { viewBox: CTY.data[a].viewBox,
     list: CTY.data[a].counties.map(c => ({ key: / city$/.test(c.type) ? countyKey(c.name + " city") : countyKey(c.name), label: titleCity(c.type), d: c.d })) };
+  // The map files draw each state right up to the frame's edge, so border lines (and corners like Kentucky's) were clipped: leave a small margin
+  if (out) { const v = String(out.viewBox).split(/[\s,]+/).map(Number);
+    if (v.length === 4 && v.every(isFinite)) { const m = Math.max(v[2], v[3]) * 0.02; out.viewBox = `${v[0] - m} ${v[1] - m} ${v[2] + 2 * m} ${v[3] + 2 * m}`; } }
   if (out) { out.keys = new Set(out.list.map(c => c.key)); CTY_CACHE[a] = out; }
   return out;
 }
@@ -10081,7 +10102,7 @@ function pfEmail(d) {
 }
 
 /* ----- Location list ----- */
-const LL = { st: "MI", picked: new Map(), nb: {} };   // picked: county key -> label
+const LL = { st: "MI", picked: new Map(), nb: {}, frs: new Set(), frList: [] };   // frs: fundraisers picked (none = all)   // picked: county key -> label
 const LL_USES = [
   { k: "Calls", d: "Leaves out anyone coded do not call or with no phone number." },
   { k: "Emails", d: "Leaves out anyone coded do not email, opted out, or with no email address." },
@@ -10094,10 +10115,11 @@ const LL_WHO = [
   { k: "Additional donors in the area", d: "Current donors who aren't in a portfolio", on: false }
 ];
 const LL_ADDR = [{ k: "Primary address", on: true }, { k: "Include seasonal", on: false }, { k: "Include unverified", on: false }];
-const LL_EXTRA = ["Board of Directors", "Board of Scholars", "Pipeline Parking Lot"];   // "Put on the list"
+// Additional Options: groups to include (👍) or leave off (👎), each with its starting choice
+const LL_EXTRA = [{ k: "Board of Directors", on: true }, { k: "Board of Scholars", on: false }, { k: "Pipeline Parking Lot", on: false }];
 function llForm() {
-  LL.picked = new Map(); LL.st = "MI";
-  const frs = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
+  LL.picked = new Map(); LL.st = "MI"; LL.frs = new Set();
+  const frs = LL.frList = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Fundraiser Roadshow shows households by primary address, by state and county, with each one's giving and last visit.</span>
       <button type="button" class="ah-ghost" id="rq-map">Look at the area in Fundraiser Roadshow</button></div>
     <div class="ah-grid2">${ahF("ll-from", "Visit dates: from *", `<input type="date" id="ll-from">`)}${ahF("ll-to", "To", `<input type="date" id="ll-to">`)}</div>
@@ -10120,22 +10142,24 @@ function llForm() {
 
     <div style="margin-top:16px"><span class="ah-l">Who to include *</span><div class="ll-opts">${LL_WHO.map(x =>
       `<label class="ll-opt"><input type="checkbox" name="ll-who" value="${esc(x.k)}"${x.on ? " checked" : ""}><span><b>${esc(x.k)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</div>
-      <div id="ll-frwrap" class="ll-sub"><span class="ah-l">Whose portfolio</span><div class="ll-frs">
-        <label class="ll-frc"><input type="checkbox" name="ll-fr" value="" checked><i></i>All fundraisers</label>${frs.map(f =>
-        `<label class="ll-frc"><input type="checkbox" name="ll-fr" value="${esc(f)}"><i></i>${esc(f)}</label>`).join("")}</div></div>
+      <div id="ll-frwrap" class="ll-sub"><span class="ah-l">Whose portfolio</span>
+        <div class="ah-ms" id="ll-fr" style="max-width:520px"><button type="button" class="ah-ms-btn" id="ll-fr-btn" aria-haspopup="listbox"></button><div class="ah-ms-list" id="ll-fr-list" role="listbox" aria-multiselectable="true" hidden></div></div></div>
       <div id="ll-addwrap" class="ll-sub" hidden><span class="ah-l">Additional donors</span><div class="ah-chips">
         <label class="ah-chip"><input type="checkbox" id="ll-lapsed"> Include lapsed donors</label></div>
         <div style="margin-top:10px;max-width:280px">${ahF("ll-min", "Minimum giving (optional)", ahMoney("ll-min"))}</div></div></div>
 
     <div style="margin-top:16px"><span class="ah-l">How will this list be used? *</span><div class="ah-chips">${LL_USES.map(x =>
       `<label class="ah-chip"><input type="checkbox" name="ll-use" value="${x.k}"> ${x.k}</label>`).join("")}</div>
-      <div class="rq-note" style="margin-top:10px"><b>Solicit codes are applied for you.</b> For each use you pick, Reporting removes the households whose solicit codes say not to contact them that way:
+      <details class="rq-note rq-more" style="margin-top:10px"><summary><b>Solicit codes are applied for you.</b> <span>See how</span></summary>
+        <p>For each use you pick, Reporting removes the households whose solicit codes say not to contact them that way:</p>
         <ul>${LL_USES.map(x => `<li><b>${x.k}:</b> ${esc(x.d)}</li>`).join("")}</ul>
-        Deceased constituents and anyone coded do not solicit are always left out. If you pick more than one use, the list marks which ways each household can be contacted instead of dropping them.</div></div>
+        <p>Deceased constituents and anyone coded do not solicit are always left out. If you pick more than one use, the list marks which ways each household can be contacted instead of dropping them.</p></details></div>
 
-    <div style="margin-top:16px"><span class="ah-l">Put on the list</span><div class="ah-chips">${LL_EXTRA.map(c =>
-      `<label class="ah-chip"><input type="checkbox" name="ll-extra" value="${esc(c)}"> ${esc(c)}</label>`).join("")}</div>
-      <p class="ah-hint">Adds these groups in the area, even if they wouldn't otherwise be on the list.</p></div>
+    <div style="margin-top:16px"><span class="ah-l">Additional options</span><div class="ll-thumbs">${LL_EXTRA.map((x, i) =>
+      `<div class="ll-th" role="radiogroup" aria-label="${esc(x.k)}"><span class="ll-th-n">${esc(x.k)}</span>
+        <label title="Include"><input type="radio" name="ll-ex${i}" value="in"${x.on ? " checked" : ""}><span aria-hidden="true">👍</span><em>Include</em></label>
+        <label title="Leave off"><input type="radio" name="ll-ex${i}" value="out"${x.on ? "" : " checked"}><span aria-hidden="true">👎</span><em>Leave off</em></label></div>`).join("")}</div>
+      <p class="ah-hint">Whether to put these groups in the area on the list. Change any of them if you need to.</p></div>
 
     <div class="ah-grid2" style="margin-top:14px">${rqPriHtml()}<div>${ahF("rq-when", "Requested by", `<input type="date" id="rq-when">`)}<p class="ah-hint" id="ll-week">Location lists can take up to a week to prepare.</p></div></div>
     <div class="ah-full" style="margin-top:12px"><label class="ah-l" for="rq-dir">What it's for / anything else</label><textarea id="rq-dir" rows="3" placeholder="Trip or event, who's going, anyone you already plan to see"></textarea></div>`;
@@ -10190,12 +10214,18 @@ function llWire() {
     $("ll-count").innerHTML = LL.picked.size ? `About <b>${hh.toLocaleString("en-US")}</b> household${hh === 1 ? "" : "s"} on the Projections have a primary address in ${LL.picked.size === 1 ? "this county" : "these " + LL.picked.size + " counties"}, before the filters below.` : "";
   };
   st.onchange = () => { LL.st = st.value; LL.picked = new Map(); q.value = ""; res.hidden = true; draw(); };
-  // Whose portfolio: "All fundraisers" or any mix of names
-  const frBoxes = [...document.querySelectorAll('input[name="ll-fr"]')], allBox = frBoxes.find(x => !x.value);
-  frBoxes.forEach(x => x.onchange = () => {
-    if (!x.value && x.checked) frBoxes.forEach(y => { if (y.value) y.checked = false; });
-    if (x.value && x.checked) allBox.checked = false;
-    if (!frBoxes.some(y => y.checked)) allBox.checked = true; });
+  // Whose portfolio: a dropdown with a check mark next to each one picked (like Submit an action's Fundraiser(s)); none picked = all
+  const frDraw = () => {
+    $("ll-fr-btn").innerHTML = LL.frs.size ? [...LL.frs].map(f => `<span class="tag">${esc(f)}</span>`).join("") : `<span class="tag">All fundraisers</span>`;
+    const list = $("ll-fr-list");
+    list.innerHTML = `<button type="button" role="option" aria-checked="${!LL.frs.size}" data-llfr=""><span class="ck">${LL.frs.size ? "" : "✓"}</span>All fundraisers</button>`
+      + LL.frList.map(f => `<button type="button" role="option" aria-checked="${LL.frs.has(f)}" data-llfr="${esc(f)}"><span class="ck">${LL.frs.has(f) ? "✓" : ""}</span>${esc(f)}</button>`).join("");
+    list.querySelectorAll("[data-llfr]").forEach(b => b.onclick = e => { e.stopPropagation(); const f = b.dataset.llfr;
+      if (!f) LL.frs.clear(); else LL.frs.has(f) ? LL.frs.delete(f) : LL.frs.add(f); frDraw(); });
+  };
+  $("ll-fr-btn").onclick = e => { e.stopPropagation(); $("ll-fr-list").hidden = !$("ll-fr-list").hidden; };
+  $("rq-body").addEventListener("click", e => { if (!e.target.closest("#ll-fr") && $("ll-fr-list")) $("ll-fr-list").hidden = true; });
+  frDraw();
   const whoSync = () => { const on = k => !!document.querySelector(`input[name="ll-who"][value="${k}"]:checked`);
     $("ll-frwrap").hidden = !on("In a portfolio"); $("ll-addwrap").hidden = !on("Additional donors in the area"); };
   document.querySelectorAll('input[name="ll-who"]').forEach(x => x.onchange = whoSync); whoSync();
@@ -10222,10 +10252,10 @@ function llWire() {
 function llCollect(err) {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
   const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
-  const frs = all("ll-fr").filter(Boolean);
+  const frs = [...LL.frs];
   const d = { from: v("ll-from"), to: v("ll-to"), addr: all("ll-addr"), state: LL.st,
     counties: [...LL.picked.values()], who: all("ll-who"), fundraisers: frs, lapsed: !!($("ll-lapsed") || {}).checked, min: v("ll-min"),
-    uses: all("ll-use"), extra: all("ll-extra"), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
+    uses: all("ll-use"), extra: LL_EXTRA.map((x, i) => ({ k: x.k, on: (document.querySelector(`input[name="ll-ex${i}"]:checked`) || {}).value === "in" })), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
   if (!d.addr.length) err.push("Pick at least one kind of address.");
   if (!d.from) err.push("Add the visit dates.");
   if (d.to && d.to < d.from) err.push("The end date is before the start date.");
@@ -10243,7 +10273,7 @@ function llEmail(d) {
     + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit dates)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
     + line("Include", who.join("; "))
-    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Also put on the list", d.extra.join(", "))
+    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Include", d.extra.filter(x => x.on).map(x => x.k).join(", ")) + line("Leave off", d.extra.filter(x => !x.on).map(x => x.k).join(", "))
     + line("Priority", d.priority) + line("Requested by", d.neededBy) + line("What it's for / anything else", d.notes);
   const where = d.counties.length > 3 ? `${d.counties.length} counties, ${d.state}` : d.counties.map(c => c.replace(/ County$/, "")).join(", ") + ", " + d.state;
   return { subject: `Location List Request${d.priority !== "Normal" ? " (" + d.priority + " priority)" : ""}: ${where}, ${d.from}`, body };
