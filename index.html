@@ -10134,7 +10134,8 @@ function pfCollect(err) {
 function pfEmail(d) {
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
   const tl = (PF_TYPES.find(x => x.v === d.type) || {}).l || d.type;
-  let body = "";
+  // Reporting is on the profile routing row: they log it in RE as an open action
+  let body = "FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the profile is completed.\n\n";
   if (d.mode === "search" || d.rec === "existing") {
     body += `CONSTITUENT\n${line("Name", d.who.name)}${line("Constituent ID", d.who.id)}${line("Fundraiser on record", d.who.fundraiser)}`;
     if (d.rec === "existing") body += "Entered manually by the requester (ID copied from Raiser's Edge).\n";
@@ -10324,8 +10325,7 @@ function llEmail(d) {
   const line = (k, val) => val ? `${k}: ${val}\n` : "";
   const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraisers.length ? d.fundraisers.join(", ") : "all fundraisers"})`
     : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}${d.min ? ", giving $" + Number(d.min).toLocaleString("en-US") + "+" : ""}` : w);
-  const body = `FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the list is completed.\n\n`
-    + `LOCATION LIST REQUEST\n${line("Upcoming visit date", d.from)}`
+  const body = `LOCATION LIST REQUEST\n${line("Upcoming visit date", d.from)}`
     + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit date)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
     + line("Include", who.join("; "))
