@@ -10172,17 +10172,17 @@ function llForm() {
   const frs = LL.frList = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
   return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Fundraiser Roadshow shows households by primary address, by state and county, with each one's giving and last visit.</span>
       <button type="button" class="ah-ghost" id="rq-map">Look at the area in Fundraiser Roadshow</button></div>
-    <div class="ah-grid2">${ahF("ll-from", "Visit dates: from *", `<input type="date" id="ll-from">`)}${ahF("ll-to", "To", `<input type="date" id="ll-to">`)}</div>
+    <div style="max-width:300px">${ahF("ll-from", "Upcoming visit date *", `<input type="date" id="ll-from">`)}</div>
     <div style="margin-top:12px"><span class="ah-l">Addresses * <small class="ll-small">pick at least one</small></span><div class="ah-chips">${LL_ADDR.map(x =>
       `<label class="ah-chip"><input type="checkbox" name="ll-addr" value="${esc(x.k)}"${x.on ? " checked" : ""}> ${esc(x.k)}</label>`).join("")}</div>
-      <p class="ah-hint">Seasonal adds the address they'll be at on the visit dates (snowbirds who winter here). Unverified adds addresses that haven't been confirmed.</p></div>
+      <p class="ah-hint">Seasonal adds the address they'll be at on the visit date (snowbirds who winter here). Unverified adds addresses that haven't been confirmed.</p></div>
 
     <div style="margin-top:16px"><span class="ah-l">Where *</span>
     <div class="ll-where">
       <div>
         <div class="ll-find"><select id="ll-st" aria-label="State">${rqStates("MI")}</select>
-          <div class="ah-search" style="flex:1"><input type="text" id="ll-q" autocomplete="off" placeholder="Type a city or county"><div class="ah-results" id="ll-res" hidden></div></div></div>
-        <p class="ah-hint">Pick a city to add its county, or click counties on the map. Cities come from the addresses on the Projections.</p>
+          <div class="ah-search" style="flex:1"><input type="text" id="ll-q" autocomplete="off" placeholder="Type a county"><div class="ah-results" id="ll-res" hidden></div></div></div>
+        <p class="ah-hint" id="ll-findhint">Type a county, or click counties on the map.</p>
         <div id="ll-picked" class="ll-picked"></div>
         <div id="ll-nb"></div>
         <div id="ll-count" class="ll-count"></div>
@@ -10244,6 +10244,10 @@ function llWire() {
   const ready = () => { if (LL.st === "MI") return loadGeo(); return loadCounties(); };
   const draw = () => {
     const s = countyShapesFor(LL.st), map = $("ll-map");
+    // The Projections data has no city column today, so the box searches counties. If a city column is added, cities show up on their own.
+    const hasCity = llPlaces(LL.st).cities.size > 0;
+    q.placeholder = hasCity ? "Type a city or county" : "Type a county";
+    $("ll-findhint").textContent = hasCity ? "Pick a city to add its county, or click counties on the map. Cities come from the addresses on the Projections." : "Type a county, or click counties on the map.";
     if (!s) { map.innerHTML = `<div class="loading">Loading the map…</div>`; ready().then(draw, () => { map.innerHTML = `<p class="ah-hint">The county map didn't load. Type the counties in the box on the left.</p>`; }); return; }
     const P = llPlaces(LL.st), label = k => (s.list.find(c => c.key === k) || {}).label || k;
     map.innerHTML = `<svg viewBox="${s.viewBox}" role="group" aria-label="Counties in ${esc(US_NAMES[LL.st])}">${s.list.map(c =>
@@ -10293,7 +10297,7 @@ function llWire() {
     const items = [...cits.map(c => { const co = [...c.co].sort((a, b) => b[1] - a[1]); return { keys: co.map(x => x[0]), html: `<b>${esc(c.name)}</b> <span class="sub">→ ${co.map(x => esc(lab(x[0]))).join(", ")}</span>` }; }),
       ...cos.map(c => ({ keys: [c.key], html: `<b>${esc(c.label)}</b>` }))];
     res.innerHTML = items.length ? items.map((x, i) => `<button type="button" data-llh="${i}">${x.html}</button>`).join("")
-      : `<div class="sub" style="padding:9px 12px">No city by that name on the Projections in ${esc(US_NAMES[LL.st])}. Type a county, or click it on the map.</div>`;
+      : `<div class="sub" style="padding:9px 12px">No ${P.cities.size ? "city or county" : "county"} by that name in ${esc(US_NAMES[LL.st])}. Check the spelling, or click it on the map.</div>`;
     res.hidden = false;
     res.querySelectorAll("[data-llh]").forEach(b => b.onclick = () => { items[+b.dataset.llh].keys.forEach(k => LL.picked.set(k, lab(k))); res.hidden = true; q.value = ""; draw(); });
   };
@@ -10303,12 +10307,11 @@ function llCollect(err) {
   const v = id => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
   const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
   const frs = [...LL.frs];
-  const d = { from: v("ll-from"), to: v("ll-to"), addr: all("ll-addr"), state: LL.st,
+  const d = { from: v("ll-from"), addr: all("ll-addr"), state: LL.st,
     counties: [...LL.picked.values()], who: all("ll-who"), fundraisers: frs, lapsed: !!($("ll-lapsed") || {}).checked, min: v("ll-min"),
     uses: all("ll-use"), extra: LL_EXTRA.map((x, i) => ({ k: x.k, on: (document.querySelector(`input[name="ll-ex${i}"]:checked`) || {}).value === "in" })), priority: rqPri(), neededBy: v("rq-when"), notes: v("rq-dir") };
   if (!d.addr.length) err.push("Pick at least one kind of address.");
-  if (!d.from) err.push("Add the visit dates.");
-  if (d.to && d.to < d.from) err.push("The end date is before the start date.");
+  if (!d.from) err.push("Add the upcoming visit date.");
   if (!d.counties.length) err.push("Pick at least one county.");
   if (!d.who.length) err.push("Pick who to include.");
   if (!d.uses.length) err.push("Say how the list will be used.");
@@ -10319,11 +10322,11 @@ function llEmail(d) {
   const who = d.who.map(w => w === "In a portfolio" ? `In a portfolio (${d.fundraisers.length ? d.fundraisers.join(", ") : "all fundraisers"})`
     : w === "Additional donors in the area" ? `Additional donors in the area${d.lapsed ? ", including lapsed donors" : ""}${d.min ? ", giving $" + Number(d.min).toLocaleString("en-US") + "+" : ""}` : w);
   const body = `FOR REPORTING: Please add this request in Raiser's Edge as an action and leave it open until the list is completed.\n\n`
-    + `LOCATION LIST REQUEST\n${line("Visit dates", d.from + (d.to && d.to !== d.from ? " to " + d.to : ""))}`
-    + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit dates)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
+    + `LOCATION LIST REQUEST\n${line("Upcoming visit date", d.from)}`
+    + line("Addresses", d.addr.map(a => a === "Include seasonal" ? "Seasonal (active on the visit date)" : a === "Include unverified" ? "Unverified" : "Primary").join(", "))
     + line("State", US_NAMES[d.state]) + line("Counties", d.counties.join(", "))
     + line("Include", who.join("; "))
-    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Include", d.extra.filter(x => x.on).map(x => x.k).join(", ")) + line("Leave off", d.extra.filter(x => !x.on).map(x => x.k).join(", "))
+    + line("Used for", d.uses.join(", ") + " (apply the solicit codes for each)") + line("Additional options: include", d.extra.filter(x => x.on).map(x => x.k).join(", ")) + line("Additional options: leave off", d.extra.filter(x => !x.on).map(x => x.k).join(", "))
     + line("Priority", d.priority) + line("Requested by", d.neededBy) + line("What it's for / anything else", d.notes);
   const where = d.counties.length > 3 ? `${d.counties.length} counties, ${d.state}` : d.counties.map(c => c.replace(/ County$/, "")).join(", ") + ", " + d.state;
   return { subject: `Location List Request${d.priority !== "Normal" ? " (" + d.priority + " priority)" : ""}: ${where}, ${d.from}`, body };
