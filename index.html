@@ -1326,7 +1326,7 @@
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Projections" data-access="Projections" aria-selected="false" hidden>Projections</a>
     <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
          Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" hidden>Reporting</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" hidden>Reporting &amp; Research</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections" aria-selected="false" hidden>Advancement Reports</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
@@ -1867,7 +1867,7 @@
   <!-- Gift Receipts: runs "Receipts – 2027 Daily Gift Receipts" through the "Hub – Receipts" flow and lists the batch files (Reporting access) -->
   <section class="panel" id="panel-Receipts" hidden>
     <div class="head">
-      <div><h1>Reporting</h1><div class="asof">Run Daily Gift Receipts · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
+      <div><h1>Reporting &amp; Research</h1><div class="asof">Run Daily Gift Receipts · receipt letters and envelopes from Raiser's Edge, one file each, in the same order</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
@@ -1895,7 +1895,7 @@
   <!-- Data Cleanup (Reporting menu): things to fix in Raiser's Edge, gathered from what the Hub already loads. Work in progress. -->
   <section class="panel" id="panel-Cleanup" hidden>
     <div class="head">
-      <div><h1>Reporting</h1><div class="asof">Data Cleanup · records to fix in Raiser's Edge, from the data the Hub already loads · work in progress</div></div>
+      <div><h1>Reporting &amp; Research</h1><div class="asof">Data Cleanup · records to fix in Raiser's Edge, from the data the Hub already loads · work in progress</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
@@ -1918,7 +1918,7 @@
   <!-- Tasks (first page of Reporting): every request sent from the Hub, assigned, started and completed. Preview: sample tasks. -->
   <section class="panel" id="panel-Tasks" hidden>
     <div class="head">
-      <div><h1>Reporting</h1><div class="asof">Tasks · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
+      <div><h1>Reporting &amp; Research</h1><div class="asof">Tasks · donor profiles, location lists, invoices, pledges, proposals and other requests sent from the Hub · preview</div></div>
     </div>
     <div class="segbtn rp-switch" role="group" aria-label="Reporting view">
       <button type="button" data-rpv="Tasks" aria-pressed="true">Tasks</button>
@@ -4406,7 +4406,7 @@ function proposalReportRender() {
     </div>
     <div class="prr-legend">${PRR_OUT.map(x => `<span><i style="background:${x.c}"></i>${x.t}</span>`).join("")}</div>
     <div class="prr-bigout">${outBar(S)}</div>
-    ${aged.length ? `<p class="prr-note">⚠ ${n(aged.length)} asked proposal${aged.length === 1 ? " has" : "s have"} been waiting more than a year (${short(aged.reduce((t, o) => t + (o.ask > 1 ? o.ask : 0), 0))}). They're listed in Reporting › Data Cleanup.</p>` : ""}
+    ${aged.length ? `<p class="prr-note">⚠ ${n(aged.length)} asked proposal${aged.length === 1 ? " has" : "s have"} been waiting more than a year (${short(aged.reduce((t, o) => t + (o.ask > 1 ? o.ask : 0), 0))}). They're listed in Reporting &amp; Research › Data Cleanup.</p>` : ""}
   </div>
   <div class="card"><div class="card-head"><div><h2>Year by year</h2><div class="sub">Each row is the proposals asked that year and where they stand today. Click a year to look at it.</div></div></div>
     <div class="bs-tablewrap"><table class="bs prr-tbl"><thead><tr><th class="txt">Asked in</th><th>Asked</th><th>$ asked</th><th>Funded</th><th>$ raised</th><th>Win rate</th><th>Declined</th><th>Closed</th><th>Waiting</th><th class="txt">Outcome</th><th>Median days</th><th>Closed that year</th></tr></thead>
@@ -9813,7 +9813,7 @@ function homeOpenRender() {
         <td>${o.askDate ? opDate(o.askDate) : "–"}</td><td>${o.ask > 1 ? money(o.ask) : "–"}</td><td>${ooDays(o) === null ? "–" : ooDays(o).toLocaleString()}</td>
         <td class="txt">${esc(o.fundraisers.join(", ") || o.assigned || "–")}</td><td class="txt">${oppMoreBtn("data-hmopp", i)}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="hm-muted">${HMO.st === "Open" ? "No proposals asked and waiting." : "No proposals waiting to be asked."}</p>`) +
-    `<p class="hm-src">From the Opportunities data (RE opportunity query). Data checks on these proposals are in Reporting › Data Cleanup.</p>`;
+    `<p class="hm-src">From the Opportunities data (RE opportunity query). Data checks on these proposals are in Reporting &amp; Research › Data Cleanup.</p>`;
   box.querySelectorAll("[data-hmo]").forEach(b => b.onclick = () => { HMO.st = b.dataset.hmo; homeOpenRender(); });
   box.querySelectorAll("[data-hmos]").forEach(b => b.onclick = () => {
     const k = b.dataset.hmos;
