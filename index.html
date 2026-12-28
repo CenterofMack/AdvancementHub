@@ -459,6 +459,19 @@
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-ints{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int{display:flex;align-items:center;gap:6px;border:1px solid #CBD5DF;border-radius:9px;padding:5px 6px 5px 12px;background:#fff;font-size:13.5px;font-weight:600;color:#1C2533;transition:all .15s}
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int .nm{flex:1}
+  /* Philanthropic interests: closed until opened with the arrow, after the "please review" message */
+  #panel-ActionHub button.ah-head{width:100%;border:0;text-align:left;cursor:pointer;font:inherit}
+  #panel-ActionHub button.ah-head .ah-arrow{font-size:15px;line-height:1;transition:transform .15s}
+  #panel-ActionHub button.ah-head[aria-expanded=true] .ah-arrow{transform:rotate(180deg)}
+  .ah-ask{position:fixed;inset:0;z-index:10000;background:rgba(12,28,36,.55);display:grid;place-items:center;padding:20px}
+  .ah-askbox{position:relative;background:#fff;border-radius:12px;max-width:520px;width:100%;padding:24px 26px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  .ah-askbox h3{margin:0 28px 10px 0;font-family:var(--serif);font-size:19px;color:#004B5D}
+  .ah-askbox p{margin:0 0 12px;font-size:14.5px;line-height:1.5}
+  .ah-askbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .ah-askbtns a,.ah-askbtns button{font:inherit;font-size:14px;font-weight:600;border-radius:8px;padding:10px 16px;cursor:pointer;text-decoration:none;border:1px solid #006C85}
+  .ah-askbtns a{background:#fff;color:#006C85}
+  .ah-askbtns button{background:#006C85;color:#fff}
+  .ah-askx{position:absolute;top:12px;right:14px;border:0;background:none;font-size:24px;line-height:1;color:var(--muted);cursor:pointer}
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int.up{background:#EAF5EE;border-color:#2E6B47}
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-int.down{background:#FBECEC;border-color:#B3261E}
   :is(#panel-ActionHub,#pi-body,#rq-body) .ah-th{border:1px solid #CBD5DF;background:#fff;border-radius:7px;width:34px;height:30px;cursor:pointer;display:grid;place-items:center;padding:0;color:#7A8494}
@@ -8860,7 +8873,7 @@ const AH_PJ = [
 ];
 const ahPjNow = (x, r) => r ? (x.cur ? x.cur(r) : num(r[x.k])) : 0;
 const AH_GIFT_TYPES = ["Cash", "Gift in Kind", "Other", "Pledge", "Stock"];             // RE gift type
-// Philanthropic interests: thumbs up (would give) or thumbs down (won't give). Sent in the Submit an action email; someone enters
+// Philanthropic interests: thumbs up (would give) or thumbs down (won't give). Sent in the Submit an action email; Reporting enters
 // them in RE by hand (Prospect management › Giving preferences), since no SKY API endpoint for those fields was found (Dec 28, 2026).
 // Issues first, then programs, then the two entities. RE's list (Tables › Prospect Interests) should use these same names.
 const AH_INTERESTS = [
@@ -9002,7 +9015,7 @@ function ahDraftSave() {
   root.querySelectorAll("#ah-proposal-qual input").forEach((el, i) => { f["qual" + i] = el.checked; });
   const pick = AH.pick ? { name: AH.pick.name, id: AH.pick.id, sid: AH.pick.sid, fr: AH.pick.fr } : null;
   try {
-    if (any) localStorage.setItem(AH_DRAFT_KEY, JSON.stringify({ at: Date.now(), mode: AH.mode, pick, req: AH.req, frs: [...AH.frs], ints: AH.ints, dlAuto: AH.dlAuto,
+    if (any) localStorage.setItem(AH_DRAFT_KEY, JSON.stringify({ at: Date.now(), mode: AH.mode, pick, req: AH.req, frs: [...AH.frs], ints: AH.ints, intOk: !!AH.intOk, dlAuto: AH.dlAuto,
       ref: AH.ref || "", files: (AH.files || []).map(x => x.name), f }));
     else ahDraftClear();
   } catch (x) { /* storage full or off: carry on without a draft */ }
@@ -9013,6 +9026,7 @@ function ahDraftRestore(dr) {
   AH.mode = dr.mode === "manual" ? "manual" : "search";
   AH.req = [...new Set((Array.isArray(dr.req) ? dr.req : []).map(k => k === "pledge" || k === "gift" ? "pg" : k))]; AH.dlAuto = dr.dlAuto !== false;
   AH.ref = dr.ref || null; AH.sent = false; AH.files = []; AH.ints = Object.fromEntries(Object.entries(dr.ints || {}).filter(([k]) => AH_INTERESTS.includes(k)));
+  AH.intOk = !!dr.intOk; AH.intOpen = AH.intOk && Object.keys(AH.ints).length > 0; AH.intWho = undefined;
   if (dr.pick) { const rows = typeof ROWS !== "undefined" ? ROWS : [];
     const row = rows.find(r => dr.pick.sid && String(r["System Record ID"] || "").trim() === dr.pick.sid) || null;
     AH.pick = Object.assign({}, dr.pick, { row }); } else AH.pick = null;
@@ -9191,9 +9205,9 @@ function ahDraw() {
     </div>
   </div>
 
-  <div class="ah-card">${ahHead(5, "Philanthropic interests", "Optional")}
-    <div class="ah-body">
-      <p class="ah-hint" style="margin:0 0 10px">Thumbs up if they'd give to it, thumbs down if they won't. Leave blank if it didn't come up.</p>
+  <div class="ah-card"><button type="button" class="ah-head" id="ah-int-head" aria-expanded="false" aria-controls="ah-int-body"><span class="n">5</span><h3>Philanthropic interests</h3><span class="sub2" id="ah-int-count">Optional</span><span class="ah-arrow" aria-hidden="true">▾</span></button>
+    <div class="ah-body" id="ah-int-body" hidden>
+      <p class="ah-hint" style="margin:0 0 10px"><b>Only mark what's new or different from their profile.</b> Thumbs up if they'd give to it, thumbs down if they won't. Leave the rest blank.</p>
       <div id="ah-int-re" style="margin:0 0 12px" hidden></div>
       <div class="ah-ints" id="ah-int">${AH_INTERESTS.map((x, i) => `<div class="ah-int" data-ah-int="${i}"><span class="nm">${esc(x)}</span>
         <button type="button" class="ah-th t-up" data-v="up" aria-pressed="false" aria-label="${esc(x)}: would give" title="Would give">${AH_THUMB}</button>
@@ -9230,13 +9244,59 @@ function ahIntRender() {
     row.classList.toggle("up", v === "up"); row.classList.toggle("down", v === "down");
     row.querySelectorAll(".ah-th").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   });
+  const n = Object.keys(AH.ints).length, c = $("ah-int-count"); if (c) c.textContent = n ? `${n} marked` : "Optional";
+}
+// Open or close the list
+function ahIntShow(open) {
+  AH.intOpen = !!open; const h = $("ah-int-head"); if (!h) return;
+  h.setAttribute("aria-expanded", String(AH.intOpen)); $("ah-int-body").hidden = !AH.intOpen;
+}
+const AH_INT_RESET = () => { AH.ints = {}; AH.intOk = false; AH.intOpen = false; };
+// Who the thumbs belong to. A different constituent clears them and asks for the review again.
+const ahIntWho = () => AH.mode === "manual" ? "manual" : AH.pick ? "re:" + (AH.pick.sid || AH.pick.id || AH.pick.name) : "";
+function ahIntSync() {
+  const who = ahIntWho();
+  if (AH.intWho !== who) { if (AH.intWho !== undefined) AH_INT_RESET(); AH.intWho = who; }
+  ahIntShow(AH.intOpen && AH.intOk); ahIntRender(); ahIntLink();
+}
+// The arrow: pick someone first, then review their profile, then the list opens
+function ahIntToggle() {
+  if (AH.intOpen) { ahIntShow(false); return; }
+  const manual = AH.mode === "manual", name = manual ? ($("ah-m-name").value.trim() || $("ah-m-id").value.trim()) : AH.pick ? AH.pick.name : "";
+  if (name && AH.intOk) { ahIntShow(true); return; }
+  ahIntAsk(name, manual);
+}
+function ahIntAsk(name, manual) {
+  const sid = !manual && AH.pick ? AH.pick.sid : "", box = document.createElement("div");
+  box.className = "ah-ask"; box.id = "ah-ask"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "ah-ask-t");
+  box.innerHTML = `<div class="ah-askbox"><button type="button" class="ah-askx" aria-label="Close">×</button>` + (name
+    ? `<h3 id="ah-ask-t">${esc(name)}</h3><p>Please review the constituent's currently assigned giving preferences (under prospect management tab) before submitting.</p>
+      ${sid ? "" : `<p class="ah-hint">There's no profile link for this person, so look them up in Raiser's Edge first.</p>`}
+      <div class="ah-askbtns">${sid ? `<a href="${esc(PROSPECT_URL(sid))}" target="_blank" rel="noopener">See Constituent Profile ↗</a>` : ""}<button type="button" id="ah-ask-ok">Okay - I reviewed Constituent Profile</button></div>`
+    : `<h3 id="ah-ask-t">Pick a constituent first</h3><p>Choose the constituent at the top of the form, then open Philanthropic interests.</p>
+      <div class="ah-askbtns"><button type="button" id="ah-ask-go">Go to Constituent</button></div>`) + `</div>`;
+  const close = () => { box.remove(); document.removeEventListener("keydown", key, true); };
+  const back = () => { close(); $("ah-int-head").focus(); };
+  // Esc closes just this message, not the whole form; Tab stays inside it
+  const key = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); back(); }
+    else if (e.key === "Tab") { const f = [...box.querySelectorAll("a,button")], i = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+  };
+  document.addEventListener("keydown", key, true);
+  box.querySelector(".ah-askx").onclick = back;
+  document.body.appendChild(box);
+  const ok = $("ah-ask-ok"), go = $("ah-ask-go");
+  if (ok) ok.onclick = () => { AH.intOk = true; close(); ahIntShow(true); ahDraftSoon(); $("ah-int-head").focus(); };
+  if (go) go.onclick = () => { close(); const q = $(manual ? "ah-m-name" : "ah-q"); q.scrollIntoView({ block: "center" }); q.focus(); };
+  (box.querySelector(".ah-askbtns a") || ok || go).focus();
 }
 // Link to the constituent's current giving preferences in RE. Only for someone picked from the search (a manual entry has no RE record to open).
 function ahIntLink() {
   const box = $("ah-int-re"); if (!box) return;
   const sid = AH.mode === "search" && AH.pick ? AH.pick.sid : "";
   box.hidden = !sid;
-  box.innerHTML = sid ? `<a href="${esc(PROSPECT_URL(sid))}" target="_blank" rel="noopener" style="color:#006C85;font-size:13.5px;font-weight:600">See their currently assigned giving preferences under prospect management tab ↗</a>` : "";
+  box.innerHTML = sid ? `<a href="${esc(PROSPECT_URL(sid))}" target="_blank" rel="noopener" style="color:#006C85;font-size:13.5px;font-weight:600">See Constituent Profile ↗</a>` : "";
 }
 
 // Update Projections: the chosen constituent's Projections row (manual entries match by constituent ID)
@@ -9248,7 +9308,7 @@ function ahPjRow() {
 }
 const ahPjYear = () => typeof KEYS !== "undefined" && KEYS.curYear ? KEYS.curYear.replace("Money In ", "") : "";
 function ahPjRender() {
-  ahIntLink();
+  ahIntSync();
   ahOppRender();
   const ref = $("ah-pj-ref"); if (!ref) return;
   const r = ahPjRow(), yr = ahPjYear(), m = v => { const n = num(v); return n ? money(n) : "–"; };
@@ -9463,7 +9523,12 @@ function ahWire() {
     if (AH.ints[x] === b.dataset.v) delete AH.ints[x]; else AH.ints[x] = b.dataset.v;
     ahIntRender(); ahDraftSoon();
   });
-  ahIntRender();
+  $("ah-int-head").onclick = ahIntToggle;
+  // Manual entry: changing the name or ID to someone else clears the thumbs (filling in a blank one doesn't)
+  ["ah-m-name", "ah-m-id"].forEach(id => { const el = $(id); let was = el.value.trim();
+    el.onfocus = () => { was = el.value.trim(); };
+    el.onchange = () => { const now = el.value.trim(); if (was && now !== was) { AH_INT_RESET(); ahIntSync(); } was = now; }; });
+  ahIntSync();
 
   $("ah-closes").onchange = ahOpenActRender;
   $("ah-closes-sel").onchange = ahOpenActRender;
@@ -9487,7 +9552,7 @@ function ahWire() {
   };
   filesDraw();;
   $("ah-go").onclick = ahSubmit;
-  $("ah-clear").onclick = () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraftClear(); ahDraw(); };
+  $("ah-clear").onclick = () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH_INT_RESET(); AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraftClear(); ahDraw(); };
   // Draft: save a moment after any typing or change
   const root = $("ah-root"); root.oninput = root.onchange = e => { if (e && e.target && e.target.type === "file") return; ahDraftSoon(); };
 }
@@ -9593,8 +9658,9 @@ function ahSubmit() {
     if (t.openProposal) out.push("Related to open proposal: " + (t.openProposal.id === "other" ? "Not listed (see Additional requests for Reporting)" : t.openProposal.label));
     if (out.length) body += `\nADDITIONAL TRACKING\n${out.join("\n")}\n`; }
 
-  if (d.interests.up.length || d.interests.down.length) body += `\nPHILANTHROPIC INTERESTS\n${line("Thumbs up (would give)", d.interests.up.join(", "))}${line("Thumbs down (won't give)", d.interests.down.join(", "))}`
-    + "For Reporting: add these in RE under Prospect management, Giving preferences.\n" + (c.sid ? line("Giving preferences in RE", PROSPECT_URL(c.sid)) : "");
+  if (d.interests.up.length || d.interests.down.length) body += `\nGIVING PREFERENCES TO UPDATE IN RE\n${line("Add to Philanthropic interests", d.interests.up.join(", "))}${line("Add to Will not give to", d.interests.down.join(", "))}`
+    + "If one is already in the other list, remove it there first.\n" + line("Fundraiser reviewed the current profile", AH.intOk ? "Yes" : "No")
+    + (c.sid ? line("Where to update it (Prospect management tab)", PROSPECT_URL(c.sid)) : "");
   if (d.reportingRequests) body += `\nADDITIONAL REQUESTS FOR REPORTING\n${d.reportingRequests}\n`;
   if (d.attachments.length) body += `\nATTACHMENTS\n${d.attachments.join("\n")}\n`;
   AH.preview = body;
@@ -9612,7 +9678,7 @@ function ahSubmit() {
       ahDraftClear();
       hubSentToast(`Action for ${c.name || "the constituent"}`, ref, r.duplicate);
       // Fresh form for the next action
-      AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraw();
+      AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH_INT_RESET(); AH.dlAuto = true; AH.ref = null; AH.sent = false; ahDraw();
     }, e => {
       go.disabled = false; go.textContent = e && (e.kind === "access" || e.kind === "demo") ? "Submit action" : "Try again";
       $("ah-out").innerHTML = `<div class="ah-fail">${esc(hubSendMsg(e))}<span class="ah-hint">Reference ${esc(AH.ref)}</span></div>`;
@@ -9621,7 +9687,7 @@ function ahSubmit() {
 
 // Build the form the first time the tab is opened
 // The Action Hub now opens as a pop-up from Home (ahOpen), not as a tab
-document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH.ints = {}; AH.dlAuto = true; AH.ref = null; AH.sent = false; const r = $("ah-root"); if (r) r.innerHTML = ""; });
+document.addEventListener("hub:reset", () => { AH.mode = "search"; AH.pick = null; AH.req = []; AH.files = []; AH_INT_RESET(); AH.dlAuto = true; AH.ref = null; AH.sent = false; const r = $("ah-root"); if (r) r.innerHTML = ""; });
 </script>
 <script>
 /* ===== Home =====
@@ -10004,7 +10070,7 @@ const HUB_SOURCES = {
     path: ["Projections workbook › ProjectionsTable › Hub – Data flow", "RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Hub – Action Management flow",
       "RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Hub Opportunities Export script › Hub – Opportunities flow",
       "Quick Hub Actions (Submit an action, Request Invoice, Update Projections) › Hub – Submit Action flow › who gets the email: /Permissions/Hub Action Routing.xlsx (Routing table) › sent from smith@ with a copy to the sender › logged in /Permissions/Hub Action Log.xlsx (ActionLog table)"],
-    related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. Submit an action always goes to Reporting; Request Invoice and Update Projections skip Reporting. Philanthropic interests are part of Submit an action and go out in its email.",
+    related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. Submit an action always goes to Reporting; Request Invoice and Update Projections skip Reporting. Philanthropic interests are part of Submit an action and go out in its email; Reporting enters them in RE (Prospect management, Giving preferences).",
     access: "Projections gives all of Home. The Home column (for people without Projections, e.g. interns) gives Home with Quick Hub Actions only: Submit an action and Request Invoice, no portfolio, actions or proposals. Update Projections needs Projections. Hub – Submit Action checks the same columns before it sends"
   },
   Overview: {
