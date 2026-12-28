@@ -1350,10 +1350,11 @@
     <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
          Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" title="Free Market Engine Room (Research &amp; Reporting)" hidden><span class="tab-2l">Free Market Engine Room<small>Research &amp; Reporting</small></span></a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections|Mailing Program|Study - Tulip|Study - Intern" aria-selected="false" hidden>Reports</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections|Study - Tulip|Study - Intern" aria-selected="false" hidden>Reports</a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Mailing" data-access="Mailing Program" aria-selected="false" hidden>Mailing Program</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
-    <!-- Mailing Program, Media / Interviews and Studies are sub-tabs of Reports (the switch at the top of each Reports page) -->
+    <!-- Media / Interviews and Studies are sub-tabs of Reports (the switch at the top of each Reports page) -->
   </nav>
   <div class="who" id="who"></div>
 </header>
@@ -1523,7 +1524,6 @@
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
       <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
       <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
     </div>
@@ -1675,16 +1675,6 @@
         </div>
       </div>
     </div>
-    <div class="segbtn pf-views adv-switch" role="group" aria-label="Report">
-      <button type="button" data-advv="Slides" aria-pressed="true">Board Slides</button>
-      <button type="button" data-advv="Other" aria-pressed="false">Advancement Overview</button>
-      <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
-      <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
-      <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
-      <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
-      <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
-    </div>
     <div id="mp-msg"></div>
     <div id="mp-Internal" hidden>
       <div class="segbtn mp-views" role="group" aria-label="Report">
@@ -1712,7 +1702,6 @@
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
       <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
       <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
     </div>
@@ -1739,7 +1728,6 @@
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
       <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
       <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
     </div>
@@ -1828,7 +1816,6 @@
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
       <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
       <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
     </div>
@@ -2002,7 +1989,6 @@
       <button type="button" data-advv="Retention" aria-pressed="false">Donor Retention</button>
       <button type="button" data-advv="Pipeline" aria-pressed="false">Pipeline Report</button>
       <button type="button" data-advv="Proposals" aria-pressed="false">Proposal Report</button>
-      <button type="button" data-advv="Mailing" aria-pressed="false">Mailing Program</button>
       <button type="button" data-advv="Media" aria-pressed="false">Media / Interviews</button>
       <button type="button" data-advv="Studies" aria-pressed="false">Studies</button>
     </div>
@@ -2164,11 +2150,11 @@ function selectTab(name) {
   if (name === "Activity") { HM.page = "Recent"; name = "Home"; }   // Recent Activity now lives in Home › My Recent Activity
   if (name === "Retention") { ADV_PAGE = "Retention"; name = "BoardSlides"; }
   if (name === "Receipts" || name === "Cleanup" || name === "Tasks") { RP_PAGE = name; name = "Reporting"; }
-  // Mailing Program, Media / Interviews and the studies are pages inside Reports
-  if (["Mailing", "Media", "Tulip", "Intern"].includes(name)) { ADV_PAGE = name; name = "BoardSlides"; }
+  // Media / Interviews and the studies are pages inside Reports (Mailing Program is its own tab)
+  if (["Media", "Tulip", "Intern"].includes(name)) { ADV_PAGE = name; name = "BoardSlides"; }
   if (name === "BoardSlides" && !advCan(ADV_PAGE === "BoardSlides" ? BSV.view : ADV_PAGE)) {
     // The page last shown isn't open to this person: start on the first one that is
-    const first = ["Slides", "Retention", "Pipeline", "Mailing", "Media", "Tulip", "Intern"].find(advCan);
+    const first = ["Slides", "Retention", "Pipeline", "Media", "Tulip", "Intern"].find(advCan);
     if (first === "Slides" || first === "Pipeline") { ADV_PAGE = "BoardSlides"; if (BSV.view !== first) bsShowView(first); }
     else if (first) ADV_PAGE = first;
   }
@@ -4508,7 +4494,6 @@ function bsOtherThru() {
 function advCan(v) {
   if (v === "Retention") return allowed("Retention");
   if (v === "Pipeline" || v === "Proposals" || v === "Media") return allowed("Projections");
-  if (v === "Mailing") return allowed("Mailing Program");
   if (v === "Tulip") return allowed("Study - Tulip");
   if (v === "Intern") return allowed("Study - Intern");
   if (v === "Studies") return allowed("Study - Tulip") || allowed("Study - Intern");
@@ -4521,7 +4506,7 @@ function advPressed() {
   document.querySelectorAll("[data-study]").forEach(b => b.setAttribute("aria-pressed", b.dataset.study === ADV_PAGE));
 }
 function advGo(v) {
-  if (v === "Retention" || v === "Mailing" || v === "Media") return selectTab(v);
+  if (v === "Retention" || v === "Media") return selectTab(v);
   if (v === "Studies") return selectTab(advCan(STUDY_PAGE) ? STUDY_PAGE : advCan("Tulip") ? "Tulip" : "Intern");
   ADV_PAGE = "BoardSlides"; bsShowView(v); selectTab("BoardSlides");
 }
