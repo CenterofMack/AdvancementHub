@@ -1286,7 +1286,7 @@
   table.prr-tbl td.txt:first-child,table.prr-tbl th.txt:first-child{min-width:90px}
   table.rs-tbl td.txt:first-child{min-width:160px}
   .prr-tbl .prr-out{min-width:110px}
-  /* Fundraiser Roadshow */
+  /* Location Management */
   .rs-checks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
   .rs-chk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:13.5px;cursor:pointer;background:#fff;user-select:none}
   .rs-chk input{position:absolute;opacity:0;pointer-events:none}
@@ -1352,7 +1352,7 @@
     <!-- Reporting: one page for Reporting-team tools (Reporting access). The switch at the top of the page picks the view:
          Run Daily Gift Receipts (panel-Receipts) and Data Cleanup (panel-Cleanup). Future cleanup projects get a button there too. -->
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Reporting" data-access="Reporting" aria-selected="false" title="Free Market Engine Room (Research &amp; Reporting)" hidden><span class="tab-2l">Free Market Engine Room<small>Research &amp; Reporting</small></span></a>
-    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections|Study - Tulip|Study - Intern" aria-selected="false" title="Mike J. Reitz Center for Reporting (Reports)" hidden><span class="tab-2l">Mike J. Reitz Center for Reporting<small>Reports</small></span></a>
+    <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="BoardSlides" data-access="Board Slides|Retention|Projections|Study - Tulip|Study - Intern" aria-selected="false" title="Michael J. Reitz Center for Reporting (Reports)" hidden><span class="tab-2l">Michael J. Reitz Center for Reporting<small>Reports</small></span></a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="Mailing" data-access="Mailing Program" aria-selected="false" hidden>Mailing Program</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="StrategicPlan" data-access="Strategic Plan" aria-selected="false" hidden>Strategic Plan</a>
     <a class="tab" role="tab" href="#" target="_blank" rel="noopener" data-tab="EWMC" data-access="EWMC" aria-selected="false" hidden>2027 EWMC</a>
@@ -1379,7 +1379,7 @@
         <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Proposals" aria-pressed="false">Proposal Management</button>
         <button type="button" data-hmp="Changes" aria-pressed="false">Donor Changes</button>
-        <button type="button" data-hmp="Roadshow" aria-pressed="false">Fundraiser Roadshow</button>
+        <button type="button" data-hmp="Roadshow" aria-pressed="false">Location Management</button>
         <button type="button" data-hmp="Stats" aria-pressed="false">Portfolio Stats</button>
       </div>
       <label class="hm-pick">Fundraiser <select id="hm-fr"><option value="">All fundraisers</option></select></label>
@@ -1429,7 +1429,7 @@
       <div class="card conc" id="conc"></div>
       <div class="card" id="pf-all"></div>
     </div>
-    <!-- Fundraiser Roadshow: where the portfolio is, for planning visits (rsRender) -->
+    <!-- Location Management: where the portfolio is, for planning visits (rsRender) -->
     <div class="hm-page" data-hmpage="Roadshow" hidden>
       <div class="card" id="rs-box"></div>
     </div>
@@ -1515,7 +1515,7 @@
 
   <section class="panel" id="panel-BoardSlides" hidden>
     <div class="head">
-      <div><h1>Mike J. Reitz Center for Reporting</h1><div class="asof" id="bs-asof"></div></div>
+      <div><h1>Michael J. Reitz Center for Reporting</h1><div class="asof" id="bs-asof"></div></div>
       <div class="actions" id="bs-through-wrap">
         <label class="bs-through" for="bs-month">Through <select id="bs-month" aria-label="Report through"></select></label>
       </div>
@@ -2364,7 +2364,7 @@ $("rc-run").addEventListener("click", rcRun);
 $("rc-refresh").addEventListener("click", () => rcList());
 $("rc-range").addEventListener("change", () => { $("rc-to-wrap").hidden = !$("rc-range").checked; if ($("rc-range").checked && !$("rc-to").value) $("rc-to").value = $("rc-from").value; });
 
-/* ===== Home › Fundraiser Roadshow: plan visits and work the portfolio on a map =====
+/* ===== Home › Location Management: plan visits and work the portfolio on a map =====
    Each household goes in ONE group, the first that fits (so nothing is counted twice when several are checked):
      Donors this year   given or projected for the Projections year (KEYS.total > 0)
      Speculative        a Speculative amount, nothing projected
@@ -2455,7 +2455,7 @@ function rsDraw(box) {
   const ix = rsIndexes();
   on.forEach(x => { x.visit = rsVisit(ix, x.r); x.opps = rsOpps(ix, x.r); x.stale = AM.loaded && (!x.visit || rsMonthsAgo(x.visit.d) >= 12); });
   const shown = RS.stale ? on.filter(x => x.stale) : on;
-  const head = `<div class="card-head"><div><h2>Fundraiser Roadshow${who ? " — " + esc(who) : ""}</h2>
+  const head = `<div class="card-head"><div><h2>Location Management${who ? " — " + esc(who) : ""}</h2>
       <div class="sub">Check who to include, then click a state or county to see who's there. ${esc(rsYear())} figures, preferred addresses.</div></div></div>
     <div class="rs-checks" role="group" aria-label="Who to include (click to turn on or off)">
       ${RS_GROUPS.map(x => `<label class="rs-chk${RS.inc[x.k] ? " on" : ""}" style="--c:${x.c}"><input type="checkbox" data-rsg="${x.k}"${RS.inc[x.k] ? " checked" : ""}><i></i>${esc(x.t)} <b>${counts[x.k].toLocaleString("en-US")}</b></label>`).join("")}
@@ -4762,7 +4762,7 @@ function tdYearSwitch(id) {
 function tdWireYear(box) {
   box.querySelectorAll("[data-tdk]").forEach(b => b.onclick = () => { PF.tdKey = b.dataset.tdk; renderTopDonors(); });
 }
-function renderTopDonors() { renderPyramid(); renderConcentration(); ppIntro(); }   // the Donors map was retired (Home › Fundraiser Roadshow replaced it)
+function renderTopDonors() { renderPyramid(); renderConcentration(); ppIntro(); }   // the Donors map was retired (Home › Location Management replaced it)
 
 function renderPyramid() {
   const box = $("td-pyr"); if (!box) return;
@@ -5074,7 +5074,7 @@ function renderPipeline() {
   $("pl-ppl").onchange = e => { PF.plPPL = e.target.checked; PF.plSel = null; renderPipeline(); };
   box.querySelectorAll("tr[data-plc]").forEach(tr => tr.onclick = () => { PF.plClass = tr.dataset.plc === PF.plClass ? "" : tr.dataset.plc; PF.plSel = null; renderPipeline(); });
   box.querySelectorAll("button[data-pli]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.pli]));
-  // the Pipeline and Combined maps were retired (Home › Fundraiser Roadshow replaced them)
+  // the Pipeline and Combined maps were retired (Home › Location Management replaced them)
   renderPipePyr();
 }
 
@@ -10080,13 +10080,13 @@ function plgPanel(p) {
   hubPanel(p.householdName, p.assigned || "", html, "Open Pledge in RE", p.id ? GIFT_URL(p.id) : "");
 }
 // ----- Data Cleanup: one row per pledge flag -----
-const PLG_FLAGS = { subtype: "Subtype doesn't match", unapplied: "Gift not applied", duplicate: "Possible duplicate", nosubtype: "No subtype", pastdue: "Past due", activezero: "Active, $0 owed" };
+const PLG_FLAGS = { subtype: "Subtype doesn't match", unapplied: "Gift not applied", duplicate: "Possible duplicate", nosubtype: "Pledge type blank", paynosubtype: "Gift applied blank", pastdue: "Past due", activezero: "Active, $0 owed" };
 // The mark's flag name stays the same when an amount changes; a new gift, payment or due date makes a new flag
 const plgFlagKey = f => (PLG_FLAGS[f.code] || f.code) + (f.ref ? " " + f.ref : "");
 function plgFlagRows() {
   const out = [];
   PLG.rows.forEach(p => p.flags.forEach(f => { const key = plgFlagKey(f); out.push({ p, f, key, k: chkKey("Pledge", p.giftId, key) }); }));
-  const at = (x) => x.f.code === "unapplied" ? (x.p.gifts.find(g => g.giftId === x.f.ref) || {}).amount || 0 : x.f.code === "subtype" ? (x.p.payments.filter(y => y.giftId === x.f.ref).reduce((t, y) => t + y.applied, 0)) : x.p.balance || x.p.amount;
+  const at = (x) => x.f.code === "unapplied" ? (x.p.gifts.find(g => g.giftId === x.f.ref) || {}).amount || 0 : x.f.code === "subtype" || x.f.code === "paynosubtype" ? (x.p.payments.filter(y => y.giftId === x.f.ref).reduce((t, y) => t + y.applied, 0)) : x.p.balance || x.p.amount;
   out.forEach(x => x.amt = at(x));
   const ord = Object.keys(PLG_FLAGS);
   return out.sort((a, b) => a.f.level - b.f.level || ord.indexOf(a.f.code) - ord.indexOf(b.f.code) || b.amt - a.amt);
@@ -10096,13 +10096,13 @@ function plgCheckCard() {
   const head = sub => `<div class="card"><div class="card-head"><div><h2>Pledges to check</h2><div class="sub">${sub}</div></div>`;
   if (!PLG.loaded) return head("Pledges and payments whose data looks off.") + "</div>" + (PLG.err ? `<p class="rc-muted">${esc(PLG.err)}</p>` : `<div class="loading" style="padding:12px 0">Loading pledges…</div>`) + "</div>";
   const all = plgFlagRows(), todo = all.filter(plgNeeds), base = PLG.ok ? all : todo;
-  const codes = Object.keys(PLG_FLAGS).filter(c => base.some(x => x.f.code === c));
+  const codes = Object.keys(PLG_FLAGS).filter(c => /nosubtype/.test(c) || base.some(x => x.f.code === c));   // the two blank checks always show
   if (PLG.chk && !codes.includes(PLG.chk)) PLG.chk = "";
   const list = base.filter(x => !PLG.chk || x.f.code === PLG.chk);
   PLG.drawn = list;
   const b = (v, l, n) => `<button type="button" data-pgc="${v}" aria-pressed="${PLG.chk === v}">${esc(l)} <span class="cnt">(${n})</span></button>`;
   const info = PLG.info, warn = [info.lookupsFailed ? `Payments couldn't be checked on ${info.lookupsFailed} pledge${info.lookupsFailed === 1 ? "" : "s"} this morning.` : "", info.paymentsNotFound ? `${info.paymentsNotFound} payment${info.paymentsNotFound === 1 ? " wasn't" : "s weren't"} in the payments query, so ${info.paymentsNotFound === 1 ? "its subtype" : "their subtypes"} couldn't be checked.` : ""].filter(Boolean).join(" ");
-  return head(`Pledges and payments that may need fixing in RE, the ones that can change a total first. Gifts are checked through ${esc(opDate(info.incomeThrough || ""))}, the latest gift in the Projections workbook. ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone." : "Marks are added by people with Edit Permissions (Projections)."}`) +
+  return head(`Pledges and payments that may need fixing in RE, the ones that can change a total first. Gifts are checked through ${esc(opDate(info.incomeThrough || ""))}, the latest gift in the Projections workbook. The two "blank" checks cover only pledges dated 2027 or later and gifts applied to them. ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone." : "Marks are added by people with Edit Permissions (Projections)."}`) +
     `<div class="card-tools"><label><input type="checkbox" id="pg-showok"${PLG.ok ? " checked" : ""}> Show the ${(all.length - todo.length).toLocaleString("en-US")} already marked OK</label></div></div>
     ${warn ? `<p class="hm-od">${esc(warn)}</p>` : ""}
     ${codes.length > 1 ? `<div class="segbtn dc-issues" role="group" aria-label="Which check">${b("", "All", base.length)}${codes.map(c => b(c, PLG_FLAGS[c], base.filter(x => x.f.code === c).length)).join("")}</div>` : ""}
@@ -10439,8 +10439,8 @@ const LL_EXTRA = [{ k: "Board of Directors", on: true }, { k: "Board of Scholars
 function llForm() {
   LL.picked = new Map(); LL.st = "MI"; LL.frs = new Set();
   const frs = LL.frList = [...new Set((typeof ROWS !== "undefined" ? ROWS : []).map(r => String(r.Solicitor || "").trim()).filter(Boolean))].sort();
-  return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Fundraiser Roadshow shows households by primary address, by state and county, with each one's giving and last visit.</span>
-      <button type="button" class="ah-ghost" id="rq-map">Look at the area in Fundraiser Roadshow</button></div>
+  return `<div class="rq-tip"><span><b>Did you look at this area first?</b> Location Management shows households by primary address, by state and county, with each one's giving and last visit.</span>
+      <button type="button" class="ah-ghost" id="rq-map">Look at the area in Location Management</button></div>
     <div style="max-width:300px">${ahF("ll-from", "Upcoming visit date *", `<input type="date" id="ll-from">`)}</div>
     <div style="margin-top:12px"><span class="ah-l">Addresses * <small class="ll-small">pick at least one</small></span><div class="ah-chips">${LL_ADDR.map(x =>
       `<label class="ah-chip"><input type="checkbox" name="ll-addr" value="${esc(x.k)}"${x.on ? " checked" : ""}> ${esc(x.k)}</label>`).join("")}</div>
@@ -10873,7 +10873,7 @@ function rqDraw() {
   if (t === "profile") pfWire();
   if (t === "location") llWire();
   if (t === "projections") rqPjRender();
-  const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Home › Fundraiser Roadshow
+  const m = $("rq-map"); if (m) m.onclick = () => {   // the donor map: Home › Location Management
     hmModalClose(); HM.page = "Roadshow"; selectTab("Home"); window.scrollTo(0, 0); };
   $("rq-go").onclick = rqSend;
 }
