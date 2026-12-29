@@ -1254,7 +1254,6 @@
   .pg-k.Verified{background:#E1F0E7;color:#22573A}
   .pg-k.Unverified{background:#FBF0DC;color:#7A4B00}
   .pg-more{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-  .dc-gap{margin-top:18px}
   .hmo-next{font-size:13px;color:var(--muted);margin-right:12px;white-space:nowrap}
   .hmo-next b{color:var(--navy);font-size:14px;margin-left:4px}
   .hmo-ar{font-size:10px;color:var(--muted);opacity:.7}
@@ -1378,8 +1377,9 @@
         <button type="button" data-hmp="Recent" aria-pressed="false">My Recent Activity</button>
         <button type="button" data-hmp="Actions" aria-pressed="false">Action Management</button>
         <button type="button" data-hmp="Proposals" aria-pressed="false">Proposal Management</button>
-        <button type="button" data-hmp="Changes" aria-pressed="false">Donor Changes</button>
+        <button type="button" data-hmp="Pledges" aria-pressed="false">Pledge Management</button>
         <button type="button" data-hmp="Roadshow" aria-pressed="false">Location Management</button>
+        <button type="button" data-hmp="Changes" aria-pressed="false">Donor Changes</button>
         <button type="button" data-hmp="Stats" aria-pressed="false">Portfolio Stats</button>
       </div>
       <label class="hm-pick">Fundraiser <select id="hm-fr"><option value="">All fundraisers</option></select></label>
@@ -1433,15 +1433,14 @@
     <div class="hm-page" data-hmpage="Roadshow" hidden>
       <div class="card" id="rs-box"></div>
     </div>
+    <!-- Pledge Management: pledges with a balance (plgRender). Pledge data checks are in Data Cleanup, not here -->
+    <div class="hm-page" data-hmpage="Pledges" hidden><div class="card" id="hm-pledges"></div></div>
     <div class="hm-page" data-hmpage="Proposals" hidden>
       <div class="segbtn hm-subnav" role="group" aria-label="Proposal Management">
         <button type="button" data-hmq="open" aria-pressed="true">Open Proposals</button>
-        <button type="button" data-hmq="pledges" aria-pressed="false">Open Pledges</button>
         <button type="button" data-hmq="hist" aria-pressed="false">Proposal History</button>
       </div>
       <div data-hmqsec="open"><div class="card" id="hm-open"></div></div>
-      <!-- Open Pledges: pledges with a balance (plRender). Pledge data checks are in Data Cleanup, not here -->
-      <div data-hmqsec="pledges" hidden><div class="card" id="hm-pledges"></div></div>
       <!-- Proposal History: the All Opportunities view (formerly in Portfolio Management) -->
       <div data-hmqsec="hist" hidden>
       <div id="op-msg"></div>
@@ -1951,7 +1950,8 @@
     <div class="dc-section">
     <h2 class="dc-h">Data Cleanup</h2>
     <div class="segbtn dc-views" role="group" aria-label="Cleanup list">
-      <button type="button" data-dcv="Proposals" aria-pressed="true">Opportunities &amp; pledges</button>
+      <button type="button" data-dcv="Proposals" aria-pressed="true">Opportunities</button>
+      <button type="button" data-dcv="Pledges" aria-pressed="false">Pledges</button>
       <button type="button" data-dcv="Addresses" aria-pressed="false">Addresses &amp; counties</button>
       <button type="button" data-dcv="Deceased" aria-pressed="false">Deceased</button>
       <button type="button" data-dcv="Actions" aria-pressed="false">Actions</button>
@@ -2614,8 +2614,9 @@ function rsOpen() {
 
 /* ===== Data Cleanup (Reporting menu) =====
    One place for the checks the Hub already runs elsewhere, as lists to work through in RE:
-     Opportunities & pledges  pledge flags (worked out by the Hub Pledges Export script) and the opportunity flags (opFlag),
-                              both with "Reviewed: OK" marks (Hub - Data Checks)
+     Opportunities        the flags from Proposal Management (opFlag)
+     Pledges              the flags worked out by the Hub Pledges Export script (plgCheckCard)
+                          Both have "Reviewed: OK" marks (Hub - Data Checks)
      Addresses & counties     households whose state or county in RE doesn't match a real place, or that have none
      Deceased                 households marked Deceased in the Projections workbook (couples may need only one spouse marked)
      Actions                  actions Action Management leaves out: 2022 Projections, Never Completed, blank type, no constituent
@@ -2686,7 +2687,8 @@ function dcMediaVariants() {
     .map(g => Object.entries(g).sort((a, b) => b[1] - a[1])).sort((a, b) => a[0][0].localeCompare(b[0][0]));
 }
 function dcCount(view) {
-  if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length + (PLG.loaded ? plgFlagRows().filter(plgNeeds).length : 0) : null;
+  if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length : null;
+  if (view === "Pledges") return PLG.loaded ? plgFlagRows().filter(plgNeeds).length : null;
   if (view === "Addresses") return ROWS.length ? dcAddressIssues().list.filter(x => x.kind !== "No address").length : null;
   if (view === "Deceased") return ROWS.length ? dcDeceased().length : null;
   if (view === "Actions") return AM.loaded ? (AM.skipped || []).length : null;
@@ -2709,18 +2711,21 @@ function dcRender() {
   const v = DC.view;
   if (v === "Proposals") {
     if (!ROWS.length) { body.innerHTML = dcNoData("Opportunities need Projections access."); return; }
-    const plgCard = plgCheckCard();   // pledges first, then opportunities
-    if (!OP.loaded) { body.innerHTML = plgCard + (OP.loading ? dcWait("opportunities") : dcNoData("Opportunities didn't load. Open Home › Proposal Management to retry.")); plgCheckBind(); return; }
+    if (!OP.loaded) { body.innerHTML = OP.loading ? dcWait("opportunities") : dcNoData("Opportunities didn't load. Open Home › Proposal Management to retry."); return; }
     const flagged = OP.rows.filter(o => o.flag), todo = flagged.filter(opNeeds), ok = flagged.length - todo.length;
     const list = (DC.showOk ? flagged : todo).sort((a, b) => String(a.flag).localeCompare(String(b.flag)) || String(a.householdName || "").localeCompare(String(b.householdName || "")));
-    body.innerHTML = plgCard + `<div class="card dc-gap"><div class="card-head"><div><h2>Opportunities to check</h2>
+    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Opportunities to check</h2>
         <div class="sub">Opportunities whose data looks off (only shown here). ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone, with an optional note; marks are saved in Hub Data Checks.xlsx (Permissions folder), not in RE." : "Marks are added by people with Edit Permissions (Projections)."}</div></div>
         <div class="card-tools"><label><input type="checkbox" id="dc-showok"${DC.showOk ? " checked" : ""}> Show the ${ok.toLocaleString("en-US")} already marked OK</label></div></div>
       ${!list.length ? `<p class="rc-muted">Nothing to check. 🎉</p>` : dcTable(["Household", "Opportunity", "Status", "Assigned fundraiser", "Check"],
         list.map(o => `<tr><td class="txt">${oppNameBtn(o)}</td><td class="txt">${esc(o.name)}<small>${esc(o.purpose || "")}</small></td>
           <td class="txt">${esc(o.status || o.group || "")}</td><td class="txt">${esc(o.assigned || "None")}</td><td class="txt dc-chk">${opChkCell(o)}</td></tr>`))}</div>`;
     const s = $("dc-showok"); if (s) s.onchange = () => { DC.showOk = s.checked; dcRender(); };
-    plgCheckBind();
+    return;
+  }
+  if (v === "Pledges") {
+    if (!allowed("Projections")) { body.innerHTML = dcNoData("Pledges need Projections access."); return; }
+    body.innerHTML = plgCheckCard(); plgCheckBind();
     return;
   }
   if (v === "Addresses") {
@@ -7034,7 +7039,7 @@ function rgRender() {
         ${hasFund ? `<td class="txt">${esc(g.fund || "–")}</td>` : ""}${hasApp ? `<td class="txt">${esc(g.appeal || "–")}</td>` : ""}${hasType ? `<td class="txt">${esc(g.giftType || "–")}</td>` : ""}
         <td class="txt">${esc(frOf(g))}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="notice"><p>No gifts${RA.gSize !== "all" || RA.gFr ? " match these filters" : ""} in the last ${RA_DAYS} days.</p></div>`}
-    <p class="bs-note">From the Projections workbook's gift data, the same gifts counted in Money In, credited to the household they belong to. Pledge payments are included; pledges themselves aren't, because their payments count instead. Open pledges are in Liberty Workshop › Proposal Management.${daf ? " A “DAF pledge” is a donor-advised fund pledge kept in the data so it counts against projections." : ""}</p>`;
+    <p class="bs-note">From the Projections workbook's gift data, the same gifts counted in Money In, credited to the household they belong to. Pledge payments are included; pledges themselves aren't, because their payments count instead. Open pledges are in Liberty Workshop › Pledge Management.${daf ? " A “DAF pledge” is a donor-advised fund pledge kept in the data so it counts against projections." : ""}</p>`;
   box.querySelectorAll("[data-rgs]").forEach(b => b.onclick = () => { RA.gSize = b.dataset.rgs; rgRender(); });
   $("rg-fr").onchange = e => { RA.gFr = e.target.value; rgRender(); };
   box.querySelectorAll("button[data-rgi]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.rgi]));
@@ -9787,8 +9792,10 @@ function homeShow() {
     HM.want.ops = true;
     if (!OP.loaded && !OP.loading) opLoad();                      // opening the page starts the opportunity data
     if (HM.prop === "open") homeOpenRender();
-    else if (HM.prop === "pledges") { if (!PLG.loaded && !PLG.loading) plgLoad(); plgRender(); }   // pledges load only when opened
     else opEnsure();
+  } else if (HM.page === "Pledges") {
+    if (!PLG.loaded && !PLG.loading) plgLoad();                   // pledges load only when opened
+    plgRender();
   } else if (HM.page === "Changes" || HM.page === "Stats") {
     if (ROWS.length && KEYS.curYear) renderPortfolios();   // draws Donor Changes for Home's fundraiser (shared with Portfolio Management)
   } else if (HM.page === "Roadshow") {
@@ -9805,7 +9812,6 @@ $("hm-fr").addEventListener("change", e => {
   homeRender();
   if (HM.page === "Actions" && HM.act === "hist" && AM.loaded) amRender();
   if (HM.page === "Proposals" && HM.prop === "hist" && OP.loaded) opRender();
-  if (HM.page === "Proposals" && HM.prop === "pledges") plgRender();
 });
 // ----- Upcoming actions (open RE actions from the Action Management data) -----
 // Show: Upcoming (today on), Overdue (before today, all of it) or All open. Click a header to sort; 25 rows at a time inside
@@ -9988,7 +9994,7 @@ function homeOpenRender() {
    Data: the "Hub - Pledges" flow (Projections access), which sends the file saved each morning by "Hub - Pledges Sync".
    Whose pledge it is, whether payment subtypes match, and every flag are worked out in the Hub Pledges Export Office
    Script, NOT here. This only shows them.
-     Proposal Management › Open Pledges   pledges with a balance (plgRender)
+     Pledge Management                    pledges with a balance (plgRender)
      Data Cleanup                         the flags, with Mark OK (plgCheckCard) */
 const PLEDGES_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/824ce1564c9948db831de3cba6e81817/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Cbktf-ThJ_7WZ7pSlUrT6NfnAXqmcngf0dosqNiVdp8";
 const PLG = { rows: [], info: {}, loaded: false, loading: false, err: "", kind: "", sort: "bal", dir: -1, show: [], chk: "", ok: false, drawn: [] };
@@ -10199,7 +10205,7 @@ const HUB_SOURCES = {
     from: "Overview: the same ProjectionsTable as Projections Data. Action Management: RE actions (ActionManagement.csv). My Recent Activity and Proposal Management: the Opportunities data (RE opportunity query 49231) and household gifts from the Projections workbook's Attribution table, plus RE actions.",
     path: ["Projections workbook › ProjectionsTable › Hub – Data flow", "RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Hub – Action Management flow",
       "RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Hub Opportunities Export script › Hub – Opportunities flow",
-      "Open Pledges: RE queries Hub - Pledges (-725136) and Hub - Pledge Payments (-725208), plus Blackbaud's list of payments applied to each pledge › Hub - Pledges Sync (daily, 6 AM) › Hub Pledges Export script, run in the Projections workbook (household and fundraiser matching, all the pledge rules) › Pledges - Hub.json in Projections Data › Hub - Pledges flow. The pledge checks in Data Cleanup use the same file; Mark OK is saved in Hub Data Checks.xlsx by Hub - Data Checks",
+      "Pledge Management: RE queries Hub - Pledges (-725136) and Hub - Pledge Payments (-725208), plus Blackbaud's list of payments applied to each pledge › Hub - Pledges Sync (daily, 6 AM) › Hub Pledges Export script, run in the Projections workbook (household and fundraiser matching, all the pledge rules) › Pledges - Hub.json in Projections Data › Hub - Pledges flow. The pledge checks in Data Cleanup use the same file; Mark OK is saved in Hub Data Checks.xlsx by Hub - Data Checks",
       "Quick Hub Actions (Submit an action, Request Invoice, Update Projections) › Hub – Submit Action flow › who gets the email: /Permissions/Hub Action Routing.xlsx (Routing table) › sent from smith@ with a copy to the sender › logged in /Permissions/Hub Action Log.xlsx (ActionLog table)"],
     related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. Submit an action always goes to Reporting; Request Invoice and Update Projections skip Reporting. Philanthropic interests are part of Submit an action and go out in its email; Reporting enters them in RE (Prospect management, Giving preferences).",
     access: "Projections gives all of Home. The Home column (for people without Projections, e.g. interns) gives Home with Quick Hub Actions only: Submit an action and Request Invoice, no portfolio, actions or proposals. Update Projections needs Projections. Hub – Submit Action checks the same columns before it sends"
