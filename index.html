@@ -1250,6 +1250,11 @@
   .rp-switch{margin:0 0 18px;width:max-content;max-width:100%}
   .hmo-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-weight:inherit;text-align:inherit}
   .hmo-sort:hover{text-decoration:underline}
+  .pg-k{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap;background:#E8EEF1;color:#3A4A55}
+  .pg-k.Verified{background:#E1F0E7;color:#22573A}
+  .pg-k.Unverified{background:#FBF0DC;color:#7A4B00}
+  .pg-more{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .dc-gap{margin-top:18px}
   .hmo-next{font-size:13px;color:var(--muted);margin-right:12px;white-space:nowrap}
   .hmo-next b{color:var(--navy);font-size:14px;margin-left:4px}
   .hmo-ar{font-size:10px;color:var(--muted);opacity:.7}
@@ -1431,9 +1436,12 @@
     <div class="hm-page" data-hmpage="Proposals" hidden>
       <div class="segbtn hm-subnav" role="group" aria-label="Proposal Management">
         <button type="button" data-hmq="open" aria-pressed="true">Open Proposals</button>
+        <button type="button" data-hmq="pledges" aria-pressed="false">Open Pledges</button>
         <button type="button" data-hmq="hist" aria-pressed="false">Proposal History</button>
       </div>
       <div data-hmqsec="open"><div class="card" id="hm-open"></div></div>
+      <!-- Open Pledges: pledges with a balance (plRender). Pledge data checks are in Data Cleanup, not here -->
+      <div data-hmqsec="pledges" hidden><div class="card" id="hm-pledges"></div></div>
       <!-- Proposal History: the All Opportunities view (formerly in Portfolio Management) -->
       <div data-hmqsec="hist" hidden>
       <div id="op-msg"></div>
@@ -2606,7 +2614,8 @@ function rsOpen() {
 
 /* ===== Data Cleanup (Reporting menu) =====
    One place for the checks the Hub already runs elsewhere, as lists to work through in RE:
-     Opportunities & pledges  the flags from Proposal Management (opFlag), with the same "Reviewed: OK" marks (Hub - Data Checks)
+     Opportunities & pledges  pledge flags (worked out by the Hub Pledges Export script) and the opportunity flags (opFlag),
+                              both with "Reviewed: OK" marks (Hub - Data Checks)
      Addresses & counties     households whose state or county in RE doesn't match a real place, or that have none
      Deceased                 households marked Deceased in the Projections workbook (couples may need only one spouse marked)
      Actions                  actions Action Management leaves out: 2022 Projections, Never Completed, blank type, no constituent
@@ -2616,6 +2625,7 @@ function rsOpen() {
 const DC = { view: "Proposals", showOk: false, issue: "", refs: [], timer: null };
 function dcOpen() {
   if (ROWS.length && typeof opLoad === "function" && !OP.loaded && !OP.loading) opLoad();
+  if (allowed("Projections") && !PLG.loaded && !PLG.loading) plgLoad();
   if (typeof chkLoad === "function" && !CHK.loaded && !CHK.loading) chkLoad();
   if (typeof amLoad === "function" && !AM.loaded && !AM.loading) amLoad();
   if (!GEO.data && typeof loadGeo === "function") loadGeo().then(dcRefresh, dcRefresh);
@@ -2626,7 +2636,7 @@ function dcOpen() {
   let n = 0;
   DC.timer = setInterval(() => {
     n++; dcRefresh();
-    if ((OP.loaded || !ROWS.length) && (AM.loaded || AM.err) && (CHK.loaded || n > 30) || n > 90) clearInterval(DC.timer);
+    if ((OP.loaded || !ROWS.length) && (AM.loaded || AM.err) && (PLG.loaded || PLG.err || !PLG.loading) && (CHK.loaded || n > 30) || n > 90) clearInterval(DC.timer);
   }, 1000);
 }
 const dcVisible = () => { const p = $("panel-Cleanup"); return p && !p.hidden; };
@@ -2676,7 +2686,7 @@ function dcMediaVariants() {
     .map(g => Object.entries(g).sort((a, b) => b[1] - a[1])).sort((a, b) => a[0][0].localeCompare(b[0][0]));
 }
 function dcCount(view) {
-  if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length : null;
+  if (view === "Proposals") return OP.loaded ? OP.rows.filter(opNeeds).length + (PLG.loaded ? plgFlagRows().filter(plgNeeds).length : 0) : null;
   if (view === "Addresses") return ROWS.length ? dcAddressIssues().list.filter(x => x.kind !== "No address").length : null;
   if (view === "Deceased") return ROWS.length ? dcDeceased().length : null;
   if (view === "Actions") return AM.loaded ? (AM.skipped || []).length : null;
@@ -2699,16 +2709,18 @@ function dcRender() {
   const v = DC.view;
   if (v === "Proposals") {
     if (!ROWS.length) { body.innerHTML = dcNoData("Opportunities need Projections access."); return; }
-    if (!OP.loaded) { body.innerHTML = OP.loading ? dcWait("opportunities") : dcNoData("Opportunities didn't load. Open Home › Proposal Management to retry."); return; }
+    const plgCard = plgCheckCard();   // pledges first, then opportunities
+    if (!OP.loaded) { body.innerHTML = plgCard + (OP.loading ? dcWait("opportunities") : dcNoData("Opportunities didn't load. Open Home › Proposal Management to retry.")); plgCheckBind(); return; }
     const flagged = OP.rows.filter(o => o.flag), todo = flagged.filter(opNeeds), ok = flagged.length - todo.length;
     const list = (DC.showOk ? flagged : todo).sort((a, b) => String(a.flag).localeCompare(String(b.flag)) || String(a.householdName || "").localeCompare(String(b.householdName || "")));
-    body.innerHTML = `<div class="card"><div class="card-head"><div><h2>Opportunities &amp; pledges to check</h2>
+    body.innerHTML = plgCard + `<div class="card dc-gap"><div class="card-head"><div><h2>Opportunities to check</h2>
         <div class="sub">Opportunities whose data looks off (only shown here). ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone, with an optional note; marks are saved in Hub Data Checks.xlsx (Permissions folder), not in RE." : "Marks are added by people with Edit Permissions (Projections)."}</div></div>
         <div class="card-tools"><label><input type="checkbox" id="dc-showok"${DC.showOk ? " checked" : ""}> Show the ${ok.toLocaleString("en-US")} already marked OK</label></div></div>
       ${!list.length ? `<p class="rc-muted">Nothing to check. 🎉</p>` : dcTable(["Household", "Opportunity", "Status", "Assigned fundraiser", "Check"],
         list.map(o => `<tr><td class="txt">${oppNameBtn(o)}</td><td class="txt">${esc(o.name)}<small>${esc(o.purpose || "")}</small></td>
           <td class="txt">${esc(o.status || o.group || "")}</td><td class="txt">${esc(o.assigned || "None")}</td><td class="txt dc-chk">${opChkCell(o)}</td></tr>`))}</div>`;
     const s = $("dc-showok"); if (s) s.onchange = () => { DC.showOk = s.checked; dcRender(); };
+    plgCheckBind();
     return;
   }
   if (v === "Addresses") {
@@ -6397,30 +6409,33 @@ function chkLoad() {
       CHK.marks = new Map((d && Array.isArray(d.marks) ? d.marks : []).filter(m => m && m.key).map(m => [m.key, m]));
       CHK.canEdit = !!(d && d.canEdit === true);
       CHK.loaded = true;
-      if (OP.loaded) chkRefresh();
+      chkRefresh();
     })
     .catch(() => {})
     .finally(() => { CHK.loading = false; });
 }
 const chkWhen = v => { const t = String(v || ""); const d = toDate(t.slice(0, 10)); return d ? fmtDate(t.slice(0, 10)) : t; };
-// The Check column for one opportunity
-function opChkCell(o) {
-  if (!o.flag) return "";
-  const k = opKey(o), m = CHK.marks.get(k), busy = CHK.busy === k, err = CHK.err[k] ? `<div class="chk-err">${esc(CHK.err[k])}</div>` : "";
+// The Check column: the flag, with Mark OK / Undo. k = the mark's key, text = what the flag says
+const opChkCell = o => o.flag ? chkCell(opKey(o), o.flag) : "";
+function chkCell(k, text) {
+  const m = CHK.marks.get(k), busy = CHK.busy === k, err = CHK.err[k] ? `<div class="chk-err">${esc(CHK.err[k])}</div>` : "";
   if (m) {
     const tip = [m.note ? `Note: ${m.note}` : "", m.by ? `Marked by ${m.by}` : "", m.on ? `on ${chkWhen(m.on)}` : ""].filter(Boolean).join(" · ");
-    return `<span class="chk-ok" data-tip="${esc(o.flag + (tip ? " · " + tip : ""))}">✓ Reviewed OK</span>${m.note ? `<small>${esc(m.note)}</small>` : ""}
+    return `<span class="chk-ok" data-tip="${esc(text + (tip ? " · " + tip : ""))}">✓ Reviewed OK</span>${m.note ? `<small>${esc(m.note)}</small>` : ""}
       ${CHK.canEdit ? `<button type="button" class="chk-btn link" data-chk-undo="${esc(k)}"${busy ? " disabled" : ""}>${busy ? "Undoing…" : "Undo"}</button>` : ""}${err}`;
   }
-  if (CHK.editing === k) return `<span class="op-flag">${esc(o.flag)}</span>
+  if (CHK.editing === k) return `<span class="op-flag">${esc(text)}</span>
     <div class="chk-form"><input type="text" maxlength="200" placeholder="Note (optional), e.g. always has multiple pledges" data-chk-note="${esc(k)}" aria-label="Note for this mark">
       <div><button type="button" class="chk-btn" data-chk-save="${esc(k)}"${busy ? " disabled" : ""}>${busy ? "Saving…" : "Save as OK"}</button><button type="button" class="chk-btn link" data-chk-cancel="1">Cancel</button></div></div>${err}`;
-  return `<span class="op-flag">${esc(o.flag)}</span>${CHK.canEdit ? `<br><button type="button" class="chk-btn" data-chk-mark="${esc(k)}">Mark OK</button>` : ""}${err}`;
+  return `<span class="op-flag">${esc(text)}</span>${CHK.canEdit ? `<br><button type="button" class="chk-btn" data-chk-mark="${esc(k)}">Mark OK</button>` : ""}${err}`;
 }
 function chkSave(k, note) {
-  const o = OP.rows.find(x => x.flag && opKey(x) === k); if (!o) return;
+  // An opportunity's flag, or a pledge's
+  const o = (OP.rows || []).find(x => x.flag && opKey(x) === k), pf = o ? null : plgFlagRows().find(x => x.k === k);
+  const rec = o ? { type: "Opportunity", id: opId(o), name: o.householdName || o.name, flag: o.flag } : pf ? { type: "Pledge", id: pf.p.giftId, name: pf.p.householdName, flag: pf.key } : null;
+  if (!rec) return;
   CHK.busy = k; delete CHK.err[k]; chkRefresh();
-  chkPost({ action: "mark", type: "Opportunity", id: opId(o), name: o.householdName || o.name, flag: o.flag, note: note || "" })
+  chkPost(Object.assign({ action: "mark", note: note || "" }, rec))
     .then(async res => {
       if (res.status === 403) throw new Error("You don't have permission to mark checks.");
       if (!res.ok) throw new Error("Didn't save. Try again.");
@@ -6452,7 +6467,7 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   const n = e.target.closest && e.target.closest("[data-chk-note]"); if (!n) return;
   if (e.key === "Enter") { e.preventDefault(); chkSave(n.dataset.chkNote, n.value.trim()); }
-  if (e.key === "Escape") { CHK.editing = ""; ooRender(); }
+  if (e.key === "Escape") { CHK.editing = ""; chkRefresh(); }
 });
 document.addEventListener("hub:reset", () => { CHK.marks = new Map(); CHK.canEdit = false; CHK.loaded = false; CHK.loading = false; CHK.editing = ""; CHK.busy = ""; CHK.err = {}; OO.chk = false; OO.only = false; });
 
@@ -6974,8 +6989,8 @@ function raRender() {
 
 /* Recent Activity › Gifts
    Every gift from the last 30 days in the Projections workbook's gift data (the Attribution table),
-   sent by the Hub Opportunities Export script as recentGifts. The Income query leaves out pledges and
-   pledge payments, so these are outright gifts; pledges will come from their own source later. */
+   sent by the Hub Opportunities Export script as recentGifts. The Income query counts pledge
+   payments and leaves out the pledges themselves (except Projected DAF pledges). Pledges have their own data: see PLG. */
 const RG_SIZES = [["all", "All"], ["1000", "$1K+"], ["10000", "$10K+"]];
 function rgRender() {
   const box = $("ra-gifts"); if (!box) return;
@@ -7019,7 +7034,7 @@ function rgRender() {
         ${hasFund ? `<td class="txt">${esc(g.fund || "–")}</td>` : ""}${hasApp ? `<td class="txt">${esc(g.appeal || "–")}</td>` : ""}${hasType ? `<td class="txt">${esc(g.giftType || "–")}</td>` : ""}
         <td class="txt">${esc(frOf(g))}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="notice"><p>No gifts${RA.gSize !== "all" || RA.gFr ? " match these filters" : ""} in the last ${RA_DAYS} days.</p></div>`}
-    <p class="bs-note">From the Projections workbook's gift data, the same gifts counted in Money In, credited to the household they belong to. Pledges and pledge payments aren't included, since they're left out of that data on purpose; they'll be added here from their own source later.${daf ? " A “DAF pledge” is a donor-advised fund pledge kept in the data so it counts against projections." : ""}</p>`;
+    <p class="bs-note">From the Projections workbook's gift data, the same gifts counted in Money In, credited to the household they belong to. Pledge payments are included; pledges themselves aren't, because their payments count instead. Open pledges are in Liberty Workshop › Proposal Management.${daf ? " A “DAF pledge” is a donor-advised fund pledge kept in the data so it counts against projections." : ""}</p>`;
   box.querySelectorAll("[data-rgs]").forEach(b => b.onclick = () => { RA.gSize = b.dataset.rgs; rgRender(); });
   $("rg-fr").onchange = e => { RA.gFr = e.target.value; rgRender(); };
   box.querySelectorAll("button[data-rgi]").forEach(b => b.onclick = () => openDrawer(POOL[+b.dataset.rgi]));
@@ -9771,7 +9786,9 @@ function homeShow() {
   } else if (HM.page === "Proposals") {
     HM.want.ops = true;
     if (!OP.loaded && !OP.loading) opLoad();                      // opening the page starts the opportunity data
-    if (HM.prop === "open") homeOpenRender(); else opEnsure();
+    if (HM.prop === "open") homeOpenRender();
+    else if (HM.prop === "pledges") { if (!PLG.loaded && !PLG.loading) plgLoad(); plgRender(); }   // pledges load only when opened
+    else opEnsure();
   } else if (HM.page === "Changes" || HM.page === "Stats") {
     if (ROWS.length && KEYS.curYear) renderPortfolios();   // draws Donor Changes for Home's fundraiser (shared with Portfolio Management)
   } else if (HM.page === "Roadshow") {
@@ -9788,6 +9805,7 @@ $("hm-fr").addEventListener("change", e => {
   homeRender();
   if (HM.page === "Actions" && HM.act === "hist" && AM.loaded) amRender();
   if (HM.page === "Proposals" && HM.prop === "hist" && OP.loaded) opRender();
+  if (HM.page === "Proposals" && HM.prop === "pledges") plgRender();
 });
 // ----- Upcoming actions (open RE actions from the Action Management data) -----
 // Show: Upcoming (today on), Overdue (before today, all of it) or All open. Click a header to sort; 25 rows at a time inside
@@ -9948,7 +9966,7 @@ function homeOpenRender() {
   const sortNote = HMO.sort === "days" && HMO.dir < 0 ? "longest open first" : `sorted by ${(HMO_COLS.find(c => c.k === HMO.sort) || {}).t || ""} (click a heading to change)`;
   // Data flags live in Reporting › Data Cleanup only; Proposal Management just shows the proposals
   const nx = opNextNumber();
-  box.innerHTML = head(`${who} opportunities still open, ${sortNote}. Open pledges will be added once they have their own data.`) +
+  box.innerHTML = head(`${who} opportunities still open, ${sortNote}.`) +
     `<div class="card-tools">${nx ? `<span class="hmo-next" data-tip="${esc(nx.tip)}">Next proposal number <b>${esc(nx.next)}</b></span>` : ""}<div class="segbtn" role="group" aria-label="Status">${sb("Open", "Asked, waiting", asked.length)}${sb("Identification", "Not asked yet", prep.length)}</div></div></div>` +
     (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr>${HMO_COLS.map(c => `<th class="${c.txt ? "txt " : ""}hmo-th"${HMO.sort === c.k ? ` aria-sort="${HMO.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" class="hmo-sort${HMO.sort === c.k ? " on" : ""}" data-hmos="${c.k}">${esc(c.t)}<span class="hmo-ar">${HMO.sort === c.k ? (HMO.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`).join("")}<th class="txt"></th></tr></thead><tbody>
       ${list.map((o, i) => `<tr><td class="txt">${esc(o.householdName || o.name)}</td>
@@ -9965,6 +9983,138 @@ function homeOpenRender() {
     else { HMO.sort = k; HMO.dir = (k === "amt" || k === "days" || k === "asked") ? -1 : 1; }   // numbers and dates start biggest/newest first, text A→Z
     homeOpenRender(); });
   box.querySelectorAll("[data-hmopp]").forEach(b => b.onclick = () => homeOppPanel(HMO.list[+b.dataset.hmopp]));
+}
+/* ===== Pledges =====
+   Data: the "Hub - Pledges" flow (Projections access), which sends the file saved each morning by "Hub - Pledges Sync".
+   Whose pledge it is, whether payment subtypes match, and every flag are worked out in the Hub Pledges Export Office
+   Script, NOT here. This only shows them.
+     Proposal Management › Open Pledges   pledges with a balance (plgRender)
+     Data Cleanup                         the flags, with Mark OK (plgCheckCard) */
+const PLEDGES_URL = "https://default3877db98b5154133ac939a6ce4072c.91.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/824ce1564c9948db831de3cba6e81817/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Cbktf-ThJ_7WZ7pSlUrT6NfnAXqmcngf0dosqNiVdp8";
+const PLG = { rows: [], info: {}, loaded: false, loading: false, err: "", kind: "", sort: "bal", dir: -1, show: [], chk: "", ok: false, drawn: [] };
+const GIFT_URL = id => `https://app.blackbaud.com/gift/page/${encodeURIComponent(id)}?envid=${ENV_ID}&svcid=renxt`;
+const PLG_KIND = { Verified: "Verified", Unverified: "Unverified", Projected: "Projected (DAF)", Conditional: "Conditional" };
+const plgKind = p => `<span class="pg-k ${p.kind === "Verified" || p.kind === "Unverified" ? p.kind : ""}">${esc(PLG_KIND[p.kind] || p.kind)}</span>`;
+const plgToday = () => new Date().toLocaleDateString("en-CA");
+const plgLate = p => p.balance > 0 && p.due && p.due < plgToday();
+function plgLoad() {
+  if (PLG.loading) return;
+  PLG.loading = true; PLG.err = "";
+  client.getUserIdentityToken()
+    .then(token => fetch(PLEDGES_URL, { method: "POST", body: token }))
+    .then(async res => {
+      if (res.status === 403) throw new Error("You don't have access to pledges. They need Projections access.");
+      if (res.status === 404) throw new Error("Pledges aren't in demo view.");
+      if (!res.ok) throw new Error(`Pledges didn't load (status ${res.status}).`);
+      const d = await res.json(), x = d && d.pledges;
+      if (!x || !Array.isArray(x.pledges)) throw new Error("Pledges didn't load: the data service sent back something unexpected.");
+      PLG.rows = x.pledges; PLG.info = x; PLG.loaded = true;
+      if (!CHK.loaded) chkLoad();
+    })
+    .catch(e => { PLG.err = /^(You|Pledges)/.test(e.message || "") ? e.message : "Pledges didn't load. Check your connection and try again."; })
+    .finally(() => { PLG.loading = false; plgRender(); dcRefresh(); });
+}
+document.addEventListener("hub:reset", () => { Object.assign(PLG, { rows: [], info: {}, loaded: false, loading: false, err: "", kind: "", chk: "", ok: false, show: [], drawn: [] }); plgRender(); });
+const PLG_COLS = [
+  { k: "hh", t: "Household", txt: true, v: p => p.householdName },
+  { k: "date", t: "Pledged", v: p => p.date },
+  { k: "kind", t: "Subtype", txt: true, v: p => p.kind },
+  { k: "fund", t: "Fund", txt: true, v: p => p.funds.join(", ") },
+  { k: "amt", t: "Pledge", v: p => p.amount },
+  { k: "paid", t: "Paid", v: p => p.amount - p.balance },
+  { k: "bal", t: "Still owed", v: p => p.balance },
+  { k: "due", t: "Last due", v: p => p.due },
+  { k: "fr", t: "Fundraiser", txt: true, v: p => p.assigned }];
+const plgName = p => conBtn(p.householdSys, p.householdName) + (p.through ? `<small>through ${esc(p.through)}</small>` : "");
+function plgRender() {
+  const box = $("hm-pledges"); if (!box) return;
+  if (!allowed("Projections")) { box.hidden = true; return; }
+  box.hidden = false;
+  const fr = HM.fr || "", head = sub => `<div class="card-head"><div><h2>Open pledges</h2><div class="sub">${sub}</div></div>`;
+  const whose = `${fr ? esc(fr) + "'s" : "Everyone's"} pledges with money still owed`;
+  if (!PLG.loaded) {
+    box.innerHTML = head(whose + ".") + "</div>" + (PLG.err ? `<p class="hm-muted">${esc(PLG.err)}</p><button type="button" class="btn sm" id="pg-retry">Try again</button>` : `<div class="loading" style="padding:16px 0">Loading pledges…</div>`);
+    if ($("pg-retry")) $("pg-retry").onclick = () => { plgLoad(); plgRender(); };
+    return;
+  }
+  const pool = PLG.rows.filter(p => p.balance > 0 && hmFrMatch(p.assigned, fr));
+  const kinds = [...new Set(pool.map(p => p.kind))].sort((a, b) => (["Verified", "Unverified"].indexOf(a) + 9) % 9 - (["Verified", "Unverified"].indexOf(b) + 9) % 9 || a.localeCompare(b));
+  if (PLG.kind && !kinds.includes(PLG.kind)) PLG.kind = "";
+  const c = PLG_COLS.find(x => x.k === PLG.sort) || PLG_COLS[6];
+  const list = pool.filter(p => !PLG.kind || p.kind === PLG.kind).sort((a, b) => { const x = c.v(a), y = c.v(b);
+    if (typeof x === "number") return (x - y) * PLG.dir || b.balance - a.balance;
+    if (!x && y) return 1; if (x && !y) return -1;
+    return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" }) * PLG.dir; });
+  PLG.show = list;
+  const owed = l => l.reduce((t, p) => t + p.balance, 0), late = list.filter(plgLate);
+  const kb = (v, l, n) => `<button type="button" data-pgk="${esc(v)}" aria-pressed="${PLG.kind === v}">${esc(l)}<span class="cnt">(${n})</span></button>`;
+  const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s" style="font-size:12px;color:var(--muted)">${sub}</div>` : ""}</div>`;
+  box.innerHTML = head(`${whose}. Click a heading to sort.`) +
+    `<div class="card-tools"><div class="segbtn" role="group" aria-label="Subtype">${kb("", "All", pool.length)}${kinds.map(k => kb(k, PLG_KIND[k] || k, pool.filter(p => p.kind === k).length)).join("")}</div></div></div>
+    <div class="stats">${stat("Open pledges", list.length.toLocaleString("en-US"))}${stat("Still owed", money(owed(list)))}${stat("Past due", `${late.length} · ${short(owed(late))}`, "last payment date has passed")}</div>` +
+    (list.length ? `<div class="hm-upwrap"><table class="bs op-tbl"><thead><tr>${PLG_COLS.map(x => `<th class="${x.txt ? "txt " : ""}hmo-th"${PLG.sort === x.k ? ` aria-sort="${PLG.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" class="hmo-sort${PLG.sort === x.k ? " on" : ""}" data-pgs="${x.k}">${esc(x.t)}<span class="hmo-ar">${PLG.sort === x.k ? (PLG.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`).join("")}<th class="txt"></th></tr></thead><tbody>
+      ${list.map((p, i) => `<tr><td class="txt">${plgName(p)}</td><td>${opDate(p.date)}</td><td class="txt">${plgKind(p)}</td><td class="txt">${esc(p.funds.join(", ") || "–")}</td>
+        <td>${money(p.amount)}</td><td>${p.amount > p.balance ? money(p.amount - p.balance) : "–"}</td><td><b>${money(p.balance)}</b></td>
+        <td>${p.due ? opDate(p.due) : "–"}${plgLate(p) ? '<small class="hm-od">past due</small>' : ""}</td><td class="txt">${esc(p.assigned || "None")}</td><td class="txt">${oppMoreBtn("data-pgp", i)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hm-muted">No open pledges${fr ? " for " + esc(fr) : ""}.</p>`) +
+    `<p class="hm-src">From RE${PLG.info.updated ? " as of " + esc(opDate(PLG.info.updated.slice(0, 10))) : ""}, updated each morning. A pledge is credited to a household the same way Projections credits a gift. Verified includes older pledges with a blank subtype. Data checks on pledges are in Free Market Engine Room (Research &amp; Reporting) › Data Cleanup.</p>`;
+  box.querySelectorAll("[data-pgk]").forEach(b => b.onclick = () => { PLG.kind = b.dataset.pgk; plgRender(); });
+  box.querySelectorAll("[data-pgs]").forEach(b => b.onclick = () => { const k = b.dataset.pgs;
+    if (PLG.sort === k) PLG.dir = -PLG.dir; else { PLG.sort = k; PLG.dir = ["hh", "kind", "fund", "fr", "due"].includes(k) ? 1 : -1; } plgRender(); });
+  box.querySelectorAll("[data-pgp]").forEach(b => b.onclick = () => plgPanel(PLG.show[+b.dataset.pgp]));
+}
+// Pledge side panel: the pledge, every payment applied to it, and gifts that may belong on it
+function plgPanel(p) {
+  if (!p) return;
+  // One line per payment gift (RE can split one payment across two installments)
+  const pays = []; p.payments.forEach(x => { const e = pays.find(y => y.id === x.id); if (e) e.applied += x.applied; else pays.push(Object.assign({}, x)); });
+  const link = (id, t) => id ? `<a href="${esc(GIFT_URL(id))}" target="_blank" rel="noopener" title="Open this gift in RE">${esc(t)}</a>` : esc(t);
+  const line = (l, v) => `<div class="kv"><span>${l}</span><span>${v}</span></div>`;
+  const html = `<h4>Pledge ${esc(p.giftId)}</h4>` + hubKv("Pledged", esc(opDate(p.date))) + hubKv("Amount", money(p.amount)) + hubKv("Paid", money(p.amount - p.balance)) +
+    hubKv("Still owed", `<b>${money(p.balance)}</b>`) + (p.due ? hubKv("Last payment due", esc(opDate(p.due)) + (plgLate(p) ? ' <span class="hm-od">past due</span>' : "")) : "") +
+    hubKv("Subtype", plgKind(p) + (p.subtype ? "" : " (blank in RE)")) + hubKv("Fund", esc(p.funds.join(", ") || "–")) + hubKv("Status", esc(p.status || "–")) +
+    `<h4>Who</h4>` + hubKv("Pledged by", esc(p.through || p.donor)) + (p.softCredits.length ? hubKv("Soft credit", esc([...new Set(p.softCredits)].join(", "))) : "") + hubKv("Assigned fundraiser", esc(p.assigned || "None")) +
+    `<h4>Payments (${pays.length})</h4>` + (pays.length ? pays.map(x => line(link(x.id, x.date ? opDate(x.date) : "Gift " + x.id), money(x.applied) + (x.writeOff ? " · written off" : "") + (x.mismatch ? ` · ${esc(x.subtype || "blank subtype")}` : ""))).join("")
+      : `<p class="hm-muted">${p.linksOk ? "Nothing applied yet." : "Payments couldn't be checked this morning."}</p>`) +
+    (p.gifts.length ? `<h4>Other gifts since the pledge</h4>` + p.gifts.map(g => line(esc(opDate(g.date)), `${money(g.amount)} · ${esc(g.type)} ${esc(g.giftId)}${g.from && g.from !== p.householdName ? " from " + esc(g.from) : ""}`)).join("") + `<p class="hm-muted">Not applied to this pledge.</p>` : "");
+  hubPanel(p.householdName, p.assigned || "", html, "Open Pledge in RE", p.id ? GIFT_URL(p.id) : "");
+}
+// ----- Data Cleanup: one row per pledge flag -----
+const PLG_FLAGS = { subtype: "Subtype doesn't match", unapplied: "Gift not applied", duplicate: "Possible duplicate", nosubtype: "No subtype", pastdue: "Past due", activezero: "Active, $0 owed" };
+// The mark's flag name stays the same when an amount changes; a new gift, payment or due date makes a new flag
+const plgFlagKey = f => (PLG_FLAGS[f.code] || f.code) + (f.ref ? " " + f.ref : "");
+function plgFlagRows() {
+  const out = [];
+  PLG.rows.forEach(p => p.flags.forEach(f => { const key = plgFlagKey(f); out.push({ p, f, key, k: chkKey("Pledge", p.giftId, key) }); }));
+  const at = (x) => x.f.code === "unapplied" ? (x.p.gifts.find(g => g.giftId === x.f.ref) || {}).amount || 0 : x.f.code === "subtype" ? (x.p.payments.filter(y => y.giftId === x.f.ref).reduce((t, y) => t + y.applied, 0)) : x.p.balance || x.p.amount;
+  out.forEach(x => x.amt = at(x));
+  const ord = Object.keys(PLG_FLAGS);
+  return out.sort((a, b) => a.f.level - b.f.level || ord.indexOf(a.f.code) - ord.indexOf(b.f.code) || b.amt - a.amt);
+}
+const plgNeeds = x => !CHK.marks.has(x.k);
+function plgCheckCard() {
+  const head = sub => `<div class="card"><div class="card-head"><div><h2>Pledges to check</h2><div class="sub">${sub}</div></div>`;
+  if (!PLG.loaded) return head("Pledges and payments whose data looks off.") + "</div>" + (PLG.err ? `<p class="rc-muted">${esc(PLG.err)}</p>` : `<div class="loading" style="padding:12px 0">Loading pledges…</div>`) + "</div>";
+  const all = plgFlagRows(), todo = all.filter(plgNeeds), base = PLG.ok ? all : todo;
+  const codes = Object.keys(PLG_FLAGS).filter(c => base.some(x => x.f.code === c));
+  if (PLG.chk && !codes.includes(PLG.chk)) PLG.chk = "";
+  const list = base.filter(x => !PLG.chk || x.f.code === PLG.chk);
+  PLG.drawn = list;
+  const b = (v, l, n) => `<button type="button" data-pgc="${v}" aria-pressed="${PLG.chk === v}">${esc(l)} <span class="cnt">(${n})</span></button>`;
+  const info = PLG.info, warn = [info.lookupsFailed ? `Payments couldn't be checked on ${info.lookupsFailed} pledge${info.lookupsFailed === 1 ? "" : "s"} this morning.` : "", info.paymentsNotFound ? `${info.paymentsNotFound} payment${info.paymentsNotFound === 1 ? " wasn't" : "s weren't"} in the payments query, so ${info.paymentsNotFound === 1 ? "its subtype" : "their subtypes"} couldn't be checked.` : ""].filter(Boolean).join(" ");
+  return head(`Pledges and payments that may need fixing in RE, the ones that can change a total first. Gifts are checked through ${esc(opDate(info.incomeThrough || ""))}, the latest gift in the Projections workbook. ${CHK.canEdit ? "Mark OK hides a flag you've checked, for everyone." : "Marks are added by people with Edit Permissions (Projections)."}`) +
+    `<div class="card-tools"><label><input type="checkbox" id="pg-showok"${PLG.ok ? " checked" : ""}> Show the ${(all.length - todo.length).toLocaleString("en-US")} already marked OK</label></div></div>
+    ${warn ? `<p class="hm-od">${esc(warn)}</p>` : ""}
+    ${codes.length > 1 ? `<div class="segbtn dc-issues" role="group" aria-label="Which check">${b("", "All", base.length)}${codes.map(c => b(c, PLG_FLAGS[c], base.filter(x => x.f.code === c).length)).join("")}</div>` : ""}
+    ${!list.length ? `<p class="rc-muted">Nothing to check. 🎉</p>` : dcTable(["Household", "Pledge", "Still owed", "Fundraiser", "Check"], list.map((x, i) => `<tr>
+      <td class="txt"><button type="button" class="hm-conbtn" data-pgd="${i}" title="Pledge details">${esc(x.p.householdName)}</button>${x.p.through ? `<small>through ${esc(x.p.through)}</small>` : ""}</td>
+      <td class="txt">${esc(x.p.giftId)} · ${money(x.p.amount)}<small>${esc(opDate(x.p.date))} · ${esc(x.p.subtype || "blank subtype")}</small></td>
+      <td class="txt">${x.p.balance ? money(x.p.balance) : "–"}</td><td class="txt">${esc(x.p.assigned || "None")}</td><td class="txt dc-chk">${chkCell(x.k, x.f.text)}</td></tr>`))}</div>`;
+}
+function plgCheckBind() {
+  const s = $("pg-showok"); if (s) s.onchange = () => { PLG.ok = s.checked; dcRender(); };
+  document.querySelectorAll("#dc-body [data-pgc]").forEach(b => b.onclick = () => { PLG.chk = b.dataset.pgc; dcRender(); });
+  document.querySelectorAll("#dc-body [data-pgd]").forEach(b => b.onclick = () => { const x = PLG.drawn[+b.dataset.pgd]; if (x) plgPanel(x.p); });
 }
 // Open proposal side panel: the proposal, the actions tied to it (the action's Opportunity field), the household's
 // last action and other open proposals, all in one panel. The button opens the constituent in RE: RE's web view needs the
@@ -10049,6 +10199,7 @@ const HUB_SOURCES = {
     from: "Overview: the same ProjectionsTable as Projections Data. Action Management: RE actions (ActionManagement.csv). My Recent Activity and Proposal Management: the Opportunities data (RE opportunity query 49231) and household gifts from the Projections workbook's Attribution table, plus RE actions.",
     path: ["Projections workbook › ProjectionsTable › Hub – Data flow", "RE action query “Power Automate - Actions” › Action Management – Scheduled Update (nightly) › Hub – Action Management flow",
       "RE opportunity query 49231 › Hub – Opportunities Sync (nightly) › Hub Opportunities Export script › Hub – Opportunities flow",
+      "Open Pledges: RE queries Hub - Pledges (-725136) and Hub - Pledge Payments (-725208), plus Blackbaud's list of payments applied to each pledge › Hub - Pledges Sync (daily, 6 AM) › Hub Pledges Export script, run in the Projections workbook (household and fundraiser matching, all the pledge rules) › Pledges - Hub.json in Projections Data › Hub - Pledges flow. The pledge checks in Data Cleanup use the same file; Mark OK is saved in Hub Data Checks.xlsx by Hub - Data Checks",
       "Quick Hub Actions (Submit an action, Request Invoice, Update Projections) › Hub – Submit Action flow › who gets the email: /Permissions/Hub Action Routing.xlsx (Routing table) › sent from smith@ with a copy to the sender › logged in /Permissions/Hub Action Log.xlsx (ActionLog table)"],
     related: "Every page follows the Fundraiser picked at the top, which is the same filter as Portfolio Management. Proposal History is the same view that was Portfolio Management › All Opportunities; Strategic Plan 3A/3B count the same meetings as Action History. Submit an action always goes to Reporting; Request Invoice and Update Projections skip Reporting. Philanthropic interests are part of Submit an action and go out in its email; Reporting enters them in RE (Prospect management, Giving preferences).",
     access: "Projections gives all of Home. The Home column (for people without Projections, e.g. interns) gives Home with Quick Hub Actions only: Submit an action and Request Invoice, no portfolio, actions or proposals. Update Projections needs Projections. Hub – Submit Action checks the same columns before it sends"
