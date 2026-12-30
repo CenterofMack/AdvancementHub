@@ -975,12 +975,14 @@
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
   #panel-Mailing .card > .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
-  /* External mailings comparison: dollars on the left, gift counts shaded on the right */
+  /* External mailings comparison: dollars in teal on the left, gift counts in tan on the right */
   table.mpx-cmp.g6 tr:not(.grp)>:nth-child(n+6),table.mpx-cmp.g5 tr:not(.grp)>:nth-child(n+5),table.mpx-cmp tr.grp>.gf{background:#F1ECDD}
   table.mpx-cmp.g6 thead tr:not(.grp)>:nth-child(n+6),table.mpx-cmp.g5 thead tr:not(.grp)>:nth-child(n+5),table.mpx-cmp tr.grp>.gf{background:#E6DEC6}
   table.mpx-cmp.g6 tr:not(.grp)>:nth-child(6),table.mpx-cmp.g5 tr:not(.grp)>:nth-child(5),table.mpx-cmp tr.grp>.gf{border-left:2px solid #C9BC94}
+  table.mpx-cmp.g6 tbody tr>:nth-child(n+2):nth-child(-n+5),table.mpx-cmp.g5 tbody tr>:nth-child(n+2):nth-child(-n+4){background:#E9F3F6}
+  .bs-tablewrap table.bs.mpx-cmp.g6 thead tr:not(.grp)>:nth-child(n+2):nth-child(-n+5),.bs-tablewrap table.bs.mpx-cmp.g5 thead tr:not(.grp)>:nth-child(n+2):nth-child(-n+4){background:#CFE4EA}
   table.mpx-cmp tr.grp>th{text-align:center;padding-bottom:2px;border-bottom:0;font-size:12.5px}
-  .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th{background:#F0F3F8!important} .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th.gf{background:#E6DEC6!important}
+  .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th{background:#F0F3F8!important} .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th:nth-child(2){background:#CFE4EA!important} .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th.gf{background:#E6DEC6!important}
   .mpx-scroll{scrollbar-width:auto}.mpx-scroll::-webkit-scrollbar{height:12px;width:12px}.mpx-scroll::-webkit-scrollbar-thumb{background:#B8C2CF;border-radius:6px}.mpx-scroll::-webkit-scrollbar-track{background:#EEF1F5}
   .mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px}
   .mp-chart h4{margin:0 0 4px;font-size:13.5px;font-weight:600;color:var(--navy-deep)}
