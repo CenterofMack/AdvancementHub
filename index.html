@@ -975,6 +975,12 @@
   /* ===== Mailing Program ===== */
   .mp-views{margin:0 0 14px}
   #panel-Mailing .card > .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
+  /* External mailings comparison: dollars on the left, gift counts shaded on the right */
+  table.mpx-cmp.g6 tr:not(.grp)>:nth-child(n+6),table.mpx-cmp.g5 tr:not(.grp)>:nth-child(n+5),table.mpx-cmp tr.grp>.gf{background:#F1ECDD}
+  table.mpx-cmp.g6 thead tr:not(.grp)>:nth-child(n+6),table.mpx-cmp.g5 thead tr:not(.grp)>:nth-child(n+5),table.mpx-cmp tr.grp>.gf{background:#E6DEC6}
+  table.mpx-cmp.g6 tr:not(.grp)>:nth-child(6),table.mpx-cmp.g5 tr:not(.grp)>:nth-child(5),table.mpx-cmp tr.grp>.gf{border-left:2px solid #C9BC94}
+  table.mpx-cmp tr.grp>th{text-align:center;padding-bottom:2px;border-bottom:0;font-size:12.5px}
+  .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th{background:#F0F3F8!important} .bs-tablewrap table.bs.mpx-cmp thead tr.grp>th.gf{background:#E6DEC6!important}
   .mpx-scroll{scrollbar-width:auto}.mpx-scroll::-webkit-scrollbar{height:12px;width:12px}.mpx-scroll::-webkit-scrollbar-thumb{background:#B8C2CF;border-radius:6px}.mpx-scroll::-webkit-scrollbar-track{background:#EEF1F5}
   .mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px}
   .mp-chart h4{margin:0 0 4px;font-size:13.5px;font-weight:600;color:var(--navy-deep)}
@@ -3177,7 +3183,7 @@ function mpxAppealYear(c) {
     ${flag}
     ${mpxH3(`${year} mailings vs. ${year - 1} mailings, through ${esc(thru)}`)}
     <p class="sub">${year - 1} YTD is what the ${year - 1} mailings had raised by this date last year, so the comparison is fair. ${year - 1} final is everything those mailings have raised to date. All dollar figures are gross income (before mailing costs).</p>
-    <div class="bs-tablewrap"><table class="bs"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="bs-tablewrap"><table class="bs mpx-cmp g6"><thead><tr class="grp"><th class="txt"></th><th colspan="4">Dollars raised</th><th colspan="3" class="gf">Number of gifts</th></tr><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     ${mpxShowSel(true)}
     ${meas === "net" ? `${mpxH3(`Net income: ${year} mailings vs. ${year - 1} mailings`)}
       <div class="mp-flag">Not all of this year's mailing expenses are in RE yet. Costs are entered from the Bluebook and reviewed monthly, so net comes down as they're added. Mailings still waiting on a cost count their income with no expense taken off yet; the note in each cell says how many mailings have their cost in.</div>
@@ -3235,8 +3241,8 @@ function mpxGiftDate(c) {
       Think of it as asking how many Metallica albums sold this calendar year, across every album they've ever put out, not how one album has done over its life.
       A January gift to last December's mailing counts for this year. Dollar figures are gross income; net isn't available this way because mailing costs belong to a mailing, not a calendar year.</p>
     ${mpxH3(`Year to date through ${esc(thru)}`)}
-    <div class="bs-tablewrap"><table class="bs">
-      <thead><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1} YTD</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1} YTD</th><th>Gift change</th><th>Avg gift ${year}</th></tr></thead>
+    <div class="bs-tablewrap"><table class="bs mpx-cmp g5">
+      <thead><tr class="grp"><th class="txt"></th><th colspan="3">Dollars raised</th><th colspan="4" class="gf">Gifts</th></tr><tr><th class="txt">Program</th><th>${year}</th><th>${year - 1} YTD</th><th>Change</th><th>Gifts ${year}</th><th>Gifts ${year - 1} YTD</th><th>Gift change</th><th>Avg gift ${year}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${mpxShowSel(false)}`;
   const key = meas === "gifts" ? "gifts" : "amount", fmt = meas === "gifts" ? mpCount : mpMoney;
