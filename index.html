@@ -764,6 +764,7 @@
   .sp-src.live{background:#E6F2F5;color:var(--navy-deep)} .sp-src.plan{background:#F3EFE4;color:#7A6330} .sp-src.part{background:#FDF0D5;color:#7A4B00} .sp-src.todo{background:#ECEFF3;color:#4A5563}
   .sp-sec{margin-bottom:22px} .sp-sec h2{margin:0 0 4px}
   .sp-note2{display:block;font-size:12px;color:var(--muted);font-style:italic;margin-top:2px}
+  table.sp-goals tr.sp-sub>td{padding-top:5px;padding-bottom:5px;background:#FAFBFC;color:var(--muted)} table.sp-goals tr.sp-sub>td:first-child{padding-left:38px}
   .sp-frow{display:flex;gap:10px} .sp-frow label{display:block;font-size:12px;font-weight:600;color:var(--navy);flex:0 0 120px;font-style:normal} .sp-frow .sp-fcom{flex:1 1 auto;min-width:0}
   .sp-frow input,.sp-frow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:400 13px var(--sans);background:#fff;color:inherit}
   .sp-fbtn{display:flex;gap:12px;align-items:center;margin-top:8px}
@@ -6577,6 +6578,8 @@ function opGoalsHtml(gy, gAsks, share, inPortfolio) {
    A goal with no "live" has track: "hand" (someone keeps the number) or "wire" (the data exists but isn't linked yet).
    People with Edit Permissions (Projections) can enter those on the page; see "Progress kept by hand" below.
    Any live goal whose data didn't load says so. 2026 falls back to the plan workbook's figures. */
+// 2C: the fundraisers it covers (last names, matched to the assigned fundraiser on Projections) and how many plans each
+const SP_PLAN_FRS = ["Ferguson", "Caruso", "Irrer", "Cobb", "Barsenas", "Walker", "Posthumus"], SP_PLAN_EACH = 20;
 const SP_PLAN = {
   "2026": { updated: "2026-12-08", due: "2026-12-31", sections: [
     { n: "1", title: "Raise sufficient funds to fully carry out MCPP mission", goals: [
@@ -6615,8 +6618,8 @@ const SP_PLAN = {
     { n: "2", title: "Increase major gift opportunities", goals: [
       { id: "2A", pri: "A", who: "Team", live: "asks:n", kind: "count", target: 150, text: "Make 150 direct asks of $10K or more for grants or proposals" },
       { id: "2B", pri: "A", who: "Team", live: "asks:amt", kind: "money", target: 40e6, text: "Ask for a total of $40M+ in grants or proposals of $10K or more" },
-      { id: "2C", pri: "A", who: "Fundraisers", track: "hand", kind: "count", text: "Create a donor action plan for the top 20 constituents in each fundraiser's portfolio",
-        why: "To be counted from notes on RE records later." },
+      { id: "2C", pri: "A", who: "Fundraisers", live: "plans", handOk: true, kind: "count", target: SP_PLAN_FRS.length * SP_PLAN_EACH, text: "Create a donor action plan for the top 20 constituents in each fundraiser's portfolio",
+        why: "To be counted from Donor Action Plan notes in RE." },
       { id: "2D-1", pri: "B", who: "Posthumus", track: "wire", kind: "count", target: 10, text: "Ask 10 proposals of $10K or more, for general operating support or FBC4J, that help us reach new audiences and carry our message more broadly",
         why: "To be counted from RE once these proposals are marked there." },
       { id: "2D-2", pri: "B", who: "Posthumus", track: "wire", kind: "money", target: 500e3, text: "Of those proposals, ask for a total of $500K", why: "Same as 2D-1." }] },
@@ -6715,16 +6718,49 @@ function spUnique(rows, gy) {
   });
   return { n: yes.size, below: no.size };
 }
+/* 2C: donor action plans, from RE constituent notes of type "Donor Action Plan" (RE query "Hub - Donor Action Plan").
+   The Hub - Action Management flow sends them as "plans": who has one and its date, never the note's text.
+   The query only returns constituents who have such a note. If the note columns on a row show a different note
+   (RE can list a record's other notes there), the date is unknown and the plan still counts. */
+function spPlansParse(csv) {
+  const t = amParseCsv(csv); if (!t.length) return [];
+  const h = t[0].map(x => x.trim()), id = h.indexOf("Constituent ID"), sys = h.indexOf("System Record ID");
+  if (id < 0) return null;
+  const pairs = h.map((x, i) => { const m = x.match(/^(.*Notes.*\s)Type$/i); return m ? [i, h.findIndex(y => y.toLowerCase() === (m[1] + "Date").toLowerCase())] : null; }).filter(Boolean);
+  return t.slice(1).filter(r => String(r[id] ?? "").trim()).map(r => ({ cid: String(r[id]).trim(), sys: sys < 0 ? "" : String(r[sys] ?? "").trim(),
+    dates: pairs.filter(([a]) => /^donor action plan$/i.test(String(r[a] ?? "").trim())).map(([, b]) => amIso(b < 0 ? "" : r[b])).filter(Boolean) }));
+}
+// Plans by fundraiser: one per household, at most SP_PLAN_EACH each, so extra plans in one portfolio don't cover for another
+function spPlans(rows, gy) {
+  const at = new Map(), last = n => String(n || "").trim().split(/\s+/).pop().toLowerCase();
+  rows.forEach(r => { const id = String(r.ID ?? "").trim(); if (!id) return; const x = { id, fr: last(r.Solicitor) };
+    at.set("c" + id, x); const sy = String(r["System Record ID"] ?? "").trim(); if (sy) at.set("s" + sy, x); });
+  const by = {}; SP_PLAN_FRS.forEach(f => by[f] = new Set());
+  const other = new Set();
+  AM.plans.forEach(p => {
+    if (p.dates.length && !p.dates.some(d => d.slice(0, 4) === gy)) return;   // a plan for another year
+    const x = at.get("c" + p.cid) || at.get("s" + p.sys), f = x && SP_PLAN_FRS.find(n => n.toLowerCase() === x.fr);
+    if (f) by[f].add(x.id); else other.add(p.cid);
+  });
+  const sub = SP_PLAN_FRS.map(f => ({ name: f, v: by[f].size, target: SP_PLAN_EACH }));
+  return { v: sub.reduce((t, x) => t + Math.min(x.v, SP_PLAN_EACH), 0), sub, other: other.size };
+}
 // 2027 asks: dated this plan year, $10,000 or more, MCA asks included, Reason "C4 Gift" left out
 const spBigAsks = gy => OP.rows.filter(o => opAsked(o, gy) && !opC4Gift(o) && o.ask >= 1e4);
 // A live goal's current value: { v, target, kind }, or { loading: true }, or { err: "why there's no number" }
 function spLive(gl, gy) {
   const k = gl.live, kind = gl.kind || "money";
-  if (/^act:/.test(k) || k === "unique") {
+  if (/^act:/.test(k) || k === "unique" || k === "plans") {
     // Only fetch the action data when Strategic Plan is on screen (it also redraws in the background when other data arrives)
     if (!AM.loaded) {
       if (!AM.loading && !AM.err && typeof client !== "undefined" && client && !$("panel-StrategicPlan").hidden) amLoad();
       return AM.err ? { err: "Live figure didn't load: " + AM.err + "." } : { loading: true };
+    }
+    if (k === "plans") {
+      if (!AM.plans) return { byHand: true };   // the flow isn't sending them yet: progress is entered by hand meanwhile
+      const y = spYear(gy); if (y.err || y.loading) return y;
+      const u = spPlans(y.rows, gy);
+      return { v: u.v, target: gl.target, kind: "count", sub: u.sub, extra: u.other ? `${u.other} more ${u.other === 1 ? "plan is" : "plans are"} for donors outside these portfolios.` : "" };
     }
     if (k === "unique") {
       const y = spYear(gy); if (y.err || y.loading) return y;
@@ -6824,7 +6860,7 @@ const SP_NOTES = {
   },
   "2027": {
     "1": `Money received, not projections or pledges still owed. 1A is everything received less Mackinac Center Action (1B), and 1F is both together. New or recaptured means the household gave this year and nothing last year. 1D counts all giving from new and recaptured Tri-County households, plus the amount of any increase. 1E counts only the amount of the increase, once a household is at least $5,000 above its 2026 giving. The same gift can count toward more than one goal.`,
-    "2": `2A and 2B count opportunities with an ask date in 2027 and an ask of $10,000 or more, for the whole team. MCA asks are included, Reason "C4 Gift" is left out, and there is no upper limit on the size of an ask.`,
+    "2": `2A and 2B count opportunities with an ask date in 2027 and an ask of $10,000 or more, for the whole team. MCA asks are included, Reason "C4 Gift" is left out, and there is no upper limit on the size of an ask. 2C counts households with a “Donor Action Plan” note dated in 2027, under their assigned fundraiser, up to 20 each.`,
     "3": `3A counts completed meetings (action category Meeting) dated in 2027, leaving out networking events; study meetings count as visits. 3B counts completed actions of type “First Visit” (study first visits aren't included). 3E counts donors with a completed action of type “Stewardship” and Stewardship Type “Unique Stewardship”, who gave at the 1851 level ($10,000) or above in 2026 or 2027. Each donor counts once.`,
     "4": `4A-1 counts households whose first gift ever was in 2027, against the number in all of 2026. 4A-2 is the share of 2026 donors who have given again in 2027, against the 2026 rate for the full year, so it starts at zero and builds.`
   }
@@ -6849,7 +6885,8 @@ function spRender() {
   const bar = p => `<div style="display:flex;align-items:center;gap:8px"><div class="op-bar"><i style="width:${Math.min(100, Math.max(0, p) * 100).toFixed(0)}%"></i></div>${Math.round(p * 100)}%</div>`;
   const chipOf = (cls, text, tip) => `<span class="sp-src ${cls}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(text)}</span>`;
   const row = gl => {
-    const r = gl.live ? spLive(gl, gy) : null, live = !!r && !r.err && !r.loading && !r.unlinked;
+    let r = gl.live ? spLive(gl, gy) : null; if (r && r.byHand) r = null;
+    const live = !!r && !r.err && !r.loading && !r.unlinked;
     const f = (x, kind) => kind === "pct" ? (x * 100).toFixed(1).replace(/\.0$/, "") + "%" : kind === "count" ? Math.round(x).toLocaleString("en-US") : short(x);
     const small = t => t ? `<span class="sp-note2">${esc(t)}</span>` : "";
     const pri = plan.noPri ? "" : `<td class="c">${esc(gl.pri || "–")}</td>`, who = `<td class="txt">${esc((window.HUB_DEMO && gl.demoWho) || gl.who || "–")}</td>`;
@@ -6858,7 +6895,8 @@ function spRender() {
     // Still waiting on data: say "Loading…" rather than an older number that then jumps
     if (r && r.loading) return `<tr>${goal(gl.text, "", "")}${pri}<td class="sp-wait">Loading…</td><td>${tgt}</td><td class="txt sp-wait">Loading…</td>${who}</tr>`;
     if (live) return `<tr>${goal(gl.text, r.part ? chipOf("part", "Live, partial", "Counts most of this goal, but not all of it yet") : chipOf("live", "Live"), r.part ? gl.partNote : r.extra)}${pri}
-      <td>${f(r.v, r.kind)}</td><td>${r.target ? f(r.target, r.kind) : "–"}</td><td class="txt">${r.target ? bar(r.v / r.target) : "–"}</td>${who}</tr>`;
+      <td>${f(r.v, r.kind)}</td><td>${r.target ? f(r.target, r.kind) : "–"}</td><td class="txt">${r.target ? bar(r.v / r.target) : "–"}</td>${who}</tr>`
+      + (r.sub || []).map(x => `<tr class="sp-sub"><td class="txt">${esc(window.HUB_DEMO ? "Fundraiser" : x.name)}</td>${plan.noPri ? "" : "<td></td>"}<td>${f(x.v, r.kind)}</td><td>${f(x.target, r.kind)}</td><td class="txt">${bar(x.v / x.target)}</td><td class="txt"></td></tr>`).join("");
     // No live number. A plan with workbook figures (2026) shows those; otherwise say how the goal is tracked
     if (typeof gl.prog === "number") return `<tr>${goal(gl.plan, gl.live ? chipOf("plan", "Plan " + upd) : chipOf("plan", "Manually tracked", `Updated by hand in the plan workbook (last ${upd})`), r ? r.err : gl.why)}${pri}
       <td>–</td><td>${gl.live ? "–" : tgt}</td><td class="txt">${bar(gl.prog)}</td>${who}</tr>`;
@@ -7511,6 +7549,7 @@ function amLoad() {
       if (res.status === 403) { amMessage("You don't have access to Action Management", `Ask ${OWNER} to add you to the Advancement Hub access list.`, false); return; }
       if (!res.ok) { amMessage("Actions didn't load", `The data service returned an error (status ${res.status}).`, true); return; }
       const b = d && typeof d.csv === "string" ? amBuild(d.csv) : null;
+      AM.plans = d && typeof d.plans === "string" ? spPlansParse(d.plans) : null;   // Donor Action Plan notes (Strategic Plan 2C)
       if (!b) { amMessage("Actions didn't load", "The data service sent back something unexpected.", true); return; }
       AM.rows = b.rows; AM.media = b.media; AM.left = b.left; AM.skipped = b.skipped || []; AM.hasPri = b.hasPri; AM.hasNotes = b.hasNotes; AM.loaded = true; AM.err = "";
       $("am-msg").innerHTML = ""; $("am-body").hidden = false;
@@ -7526,7 +7565,7 @@ function amLoad() {
     .catch(() => amMessage("Actions didn't load", "The data service couldn't be reached. Check your connection and try again.", true))
     .finally(() => { AM.loading = false; });
 }
-document.addEventListener("hub:reset", () => { AM.media = [];  AM.rows = []; AM.loaded = false; AM.loading = false; AM.err = ""; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
+document.addEventListener("hub:reset", () => { AM.media = []; AM.plans = null;  AM.rows = []; AM.loaded = false; AM.loading = false; AM.err = ""; const m = $("am-msg"), b = $("am-body"); if (m) m.innerHTML = ""; if (b) b.hidden = true; });
 
 // ----- Helpers -----
 const amNowIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
