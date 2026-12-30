@@ -6723,11 +6723,11 @@ function spUnique(rows, gy) {
    The query only returns constituents who have such a note. If the note columns on a row show a different note
    (RE can list a record's other notes there), the date is unknown and the plan still counts. */
 function spPlansParse(csv) {
-  const t = amParseCsv(csv); if (!t.length) return [];
-  const h = t[0].map(x => x.trim()), id = h.indexOf("Constituent ID"), sys = h.indexOf("System Record ID");
+  const t = amParseCsv(csv); if (!t.length) return null;
+  const h = t[0].map(x => x.trim()), id = h.indexOf("Constituent ID"), sys = h.indexOf("System Record ID"), fr = h.findIndex(x => /(fundraiser|solicitor)/i.test(x) && /name/i.test(x));
   if (id < 0) return null;
   const pairs = h.map((x, i) => { const m = x.match(/^(.*Notes.*\s)Type$/i); return m ? [i, h.findIndex(y => y.toLowerCase() === (m[1] + "Date").toLowerCase())] : null; }).filter(Boolean);
-  return t.slice(1).filter(r => String(r[id] ?? "").trim()).map(r => ({ cid: String(r[id]).trim(), sys: sys < 0 ? "" : String(r[sys] ?? "").trim(),
+  return t.slice(1).filter(r => String(r[id] ?? "").trim()).map(r => ({ cid: String(r[id]).trim(), sys: sys < 0 ? "" : String(r[sys] ?? "").trim(), fr: fr < 0 ? "" : String(r[fr] ?? "").trim(),
     dates: pairs.filter(([a]) => /^donor action plan$/i.test(String(r[a] ?? "").trim())).map(([, b]) => amIso(b < 0 ? "" : r[b])).filter(Boolean) }));
 }
 // Plans by fundraiser: one per household, at most SP_PLAN_EACH each, so extra plans in one portfolio don't cover for another
@@ -6739,8 +6739,9 @@ function spPlans(rows, gy) {
   const other = new Set();
   AM.plans.forEach(p => {
     if (p.dates.length && !p.dates.some(d => d.slice(0, 4) === gy)) return;   // a plan for another year
-    const x = at.get("c" + p.cid) || at.get("s" + p.sys), f = x && SP_PLAN_FRS.find(n => n.toLowerCase() === x.fr);
-    if (f) by[f].add(x.id); else other.add(p.cid);
+    const x = at.get("c" + p.cid) || at.get("s" + p.sys), who = x ? x.fr : last(p.fr);   // not on Projections (a prospect, say): use the assigned fundraiser the query sends
+    const f = SP_PLAN_FRS.find(n => n.toLowerCase() === who);
+    if (f) by[f].add(x ? x.id : p.cid); else other.add(p.cid);
   });
   const sub = SP_PLAN_FRS.map(f => ({ name: f, v: by[f].size, target: SP_PLAN_EACH }));
   return { v: sub.reduce((t, x) => t + Math.min(x.v, SP_PLAN_EACH), 0), sub, other: other.size };
@@ -7455,7 +7456,7 @@ function amParseCsv(text) {
 // "1/31/2022 12:00:00 AM" (or 2022-01-31) → "2022-01-31"
 function amIso(s) {
   s = String(s || "").trim(); if (!s) return "";
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) || s.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;   // 2027-01-06, or RE's 20270106
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
 }
