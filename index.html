@@ -764,6 +764,7 @@
   .sp-src.live{background:#E6F2F5;color:var(--navy-deep)} .sp-src.plan{background:#F3EFE4;color:#7A6330} .sp-src.part{background:#FDF0D5;color:#7A4B00} .sp-src.todo{background:#ECEFF3;color:#4A5563}
   .sp-sec{margin-bottom:22px} .sp-sec h2{margin:0 0 4px}
   .sp-note2{display:block;font-size:12px;color:var(--muted);font-style:italic;margin-top:2px}
+  .sp-tog{margin-top:5px;font-size:12.5px}
   table.sp-goals tr.sp-sub>td{padding-top:5px;padding-bottom:5px;background:#FAFBFC;color:var(--muted)} table.sp-goals tr.sp-sub>td:first-child{padding-left:38px}
   .sp-frow{display:flex;gap:10px} .sp-frow label{display:block;font-size:12px;font-weight:600;color:var(--navy);flex:0 0 120px;font-style:normal} .sp-frow .sp-fcom{flex:1 1 auto;min-width:0}
   .sp-frow input,.sp-frow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:400 13px var(--sans);background:#fff;color:inherit}
@@ -6639,7 +6640,7 @@ const SP_PLAN = {
       { id: "4D", pri: "C", who: "Rickel", track: "hand", kind: "status", text: "Recruit interns from major schools and have them promote Mackinac's work within their network of conservative students" }] }
   ] }
 };
-const SP = { year: "2027", yrs: {}, edit: null };
+const SP = { year: "2027", yrs: {}, edit: null, open: {} };   // open: goals whose breakdown by name is showing
 /* The plan year's own projections. If the Hub is already showing that year, use what's loaded; otherwise ask the same flow
    for it once, in the background, without changing the year shown anywhere else. Returns { ov, rows } when ready,
    { loading: true } or { err: "..." }. */
@@ -6838,6 +6839,8 @@ function spEditForm(gl) {
     <div class="sp-fbtn"><button type="button" class="btn primary sm" data-sp-save="1"${dis}>${e.busy ? "Saving…" : "Save"}</button><button type="button" class="chk-btn link" data-sp-cancel="1"${dis}>Cancel</button></div>${e.err ? `<div class="chk-err" role="alert">${esc(e.err)}</div>` : ""}</div>`;
 }
 $("sp-body").addEventListener("click", ev => {
+  const g = ev.target.closest("[data-sp-tog]");
+  if (g) { const id = g.dataset.spTog; SP.open[id] = !SP.open[id]; spRender(); const n = $("sp-body").querySelector(`[data-sp-tog="${id}"]`); if (n) n.focus({ preventScroll: true }); return; }
   const b = ev.target.closest("[data-sp-edit],[data-sp-save],[data-sp-cancel]"); if (!b) return;
   if (b.dataset.spEdit) {
     const x = spEntry(SP.year, b.dataset.spEdit) || { val: "", com: "" };
@@ -6895,9 +6898,11 @@ function spRender() {
     const tgt = gl.target ? f(gl.target, gl.kind || "money") : "–";
     // Still waiting on data: say "Loading…" rather than an older number that then jumps
     if (r && r.loading) return `<tr>${goal(gl.text, "", "")}${pri}<td class="sp-wait">Loading…</td><td>${tgt}</td><td class="txt sp-wait">Loading…</td>${who}</tr>`;
-    if (live) return `<tr>${goal(gl.text, r.part ? chipOf("part", "Live, partial", "Counts most of this goal, but not all of it yet") : chipOf("live", "Live"), r.part ? gl.partNote : r.extra)}${pri}
+    const subs = live && r.sub && r.sub.length, open = subs && !!SP.open[gl.id];
+    const tog = subs ? `<br><button type="button" class="rt-exp sp-tog" data-sp-tog="${esc(gl.id)}" aria-expanded="${open}"><span class="rt-car" aria-hidden="true">${open ? "▾" : "▸"}</span>${open ? "Hide" : "Show"} by fundraiser</button>` : "";
+    if (live) return `<tr>${goal(gl.text, r.part ? chipOf("part", "Live, partial", "Counts most of this goal, but not all of it yet") : chipOf("live", "Live"), r.part ? gl.partNote : r.extra).replace(/<\/td>$/, tog + "</td>")}${pri}
       <td>${f(r.v, r.kind)}</td><td>${r.target ? f(r.target, r.kind) : "–"}</td><td class="txt">${r.target ? bar(r.v / r.target) : "–"}</td>${who}</tr>`
-      + (r.sub || []).map(x => `<tr class="sp-sub"><td class="txt">${esc(window.HUB_DEMO ? "Fundraiser" : x.name)}</td>${plan.noPri ? "" : "<td></td>"}<td>${f(x.v, r.kind)}</td><td>${f(x.target, r.kind)}</td><td class="txt">${bar(x.v / x.target)}</td><td class="txt"></td></tr>`).join("");
+      + (open ? r.sub : []).map(x => `<tr class="sp-sub"><td class="txt">${esc(window.HUB_DEMO ? "Fundraiser" : x.name)}</td>${plan.noPri ? "" : "<td></td>"}<td>${f(x.v, r.kind)}</td><td>${f(x.target, r.kind)}</td><td class="txt">${bar(x.v / x.target)}</td><td class="txt"></td></tr>`).join("");
     // No live number. A plan with workbook figures (2026) shows those; otherwise say how the goal is tracked
     if (typeof gl.prog === "number") return `<tr>${goal(gl.plan, gl.live ? chipOf("plan", "Plan " + upd) : chipOf("plan", "Manually tracked", `Updated by hand in the plan workbook (last ${upd})`), r ? r.err : gl.why)}${pri}
       <td>–</td><td>${gl.live ? "–" : tgt}</td><td class="txt">${bar(gl.prog)}</td>${who}</tr>`;
