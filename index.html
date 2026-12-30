@@ -6627,8 +6627,7 @@ const SP_PLAN = {
         why: "To be counted from RE events later." },
       { id: "3C-2", pri: "A", who: "Vitale / Rickel", demoWho: "Events Director / Research Director", track: "hand", kind: "count", target: 5, text: "Of those 5 donor-hosted events, get 5 new or recaptured donors",
         why: "May be linked later, from who attended an event and then had a first visit." },
-      { id: "3E", pri: "B", who: "Smith", track: "hand", kind: "count", target: 15, text: "Personally steward or engage 15 donors in the 1851 Society and above through unique gestures (drive a donor to an event, thoughtful gift, invite to golf)",
-        why: "To be counted from an RE attribute later." }] },
+      { id: "3E", pri: "B", who: "Smith", live: "unique", kind: "count", target: 15, text: "Personally steward or engage 15 donors in the 1851 Society and above through unique gestures (drive a donor to an event, thoughtful gift, invite to golf)" }] },
     { n: "4", title: "Additional team goals", goals: [
       { id: "4A-1", pri: "A", who: "Team", live: "wbk", wb: "New donors", wbt: "New donors last year", kind: "count", text: "Increase donor acquisition year over year" },
       { id: "4A-2", pri: "A", who: "Team", live: "wbk", wb: "Retention", wbt: "Retention last year", kind: "pct", text: "Increase donor retention year over year" },
@@ -6702,16 +6701,35 @@ function spActCount(id, gy) {
   const done = AM.rows.filter(r => r.done && r.y === gy && r.d <= today && r.cat === "Meeting" && !r.net);
   return id === "3A" ? done.length : done.filter(r => /^First Visit$/i.test(r.type)).length;
 }
+// 3E: donors with a completed "Stewardship" action this plan year whose Stewardship Type custom field is "Unique Stewardship",
+// at the 1851 level or above ($10,000 or more in the plan year or the year before). Each donor counts once.
+// Returns { n, below }: below = donors with such an action who aren't at that level (or aren't on Projections)
+function spUnique(rows, gy) {
+  const today = amNowIso(), ck = `Money In ${gy}`, pk = `Money In ${gy - 1}`, big = new Map();
+  rows.forEach(r => { const v = Math.max(num(r[ck]), num(r[pk])) >= 1e4 ? String(r.ID ?? "").trim() : "";
+    if (v) { big.set("c" + v, v); const sys = String(r["System Record ID"] ?? "").trim(); if (sys) big.set("s" + sys, v); } });
+  const yes = new Set(), no = new Set();
+  AM.rows.forEach(r => {
+    if (!r.done || r.y !== gy || r.d > today || !/^stewardship$/i.test(r.type) || !(r.attr["Stewardship Type"] || []).some(v => /^unique stewardship$/i.test(v.trim()))) return;
+    const hh = big.get("c" + r.cid) || big.get("s" + r.sys); if (hh) yes.add(hh); else no.add(r.cid);
+  });
+  return { n: yes.size, below: no.size };
+}
 // 2027 asks: dated this plan year, $10,000 or more, MCA asks included, Reason "C4 Gift" left out
 const spBigAsks = gy => OP.rows.filter(o => opAsked(o, gy) && !opC4Gift(o) && o.ask >= 1e4);
 // A live goal's current value: { v, target, kind }, or { loading: true }, or { err: "why there's no number" }
 function spLive(gl, gy) {
   const k = gl.live, kind = gl.kind || "money";
-  if (/^act:/.test(k)) {
+  if (/^act:/.test(k) || k === "unique") {
     // Only fetch the action data when Strategic Plan is on screen (it also redraws in the background when other data arrives)
     if (!AM.loaded) {
       if (!AM.loading && !AM.err && typeof client !== "undefined" && client && !$("panel-StrategicPlan").hidden) amLoad();
       return AM.err ? { err: "Live figure didn't load: " + AM.err + "." } : { loading: true };
+    }
+    if (k === "unique") {
+      const y = spYear(gy); if (y.err || y.loading) return y;
+      const u = spUnique(y.rows, gy);
+      return { v: u.n, target: gl.target, kind: "count", extra: u.below ? `${u.below} more ${u.below === 1 ? "donor has" : "donors have"} a unique stewardship action but ${u.below === 1 ? "isn't" : "aren't"} at the 1851 level.` : "" };
     }
     return { v: spActCount(k.slice(4), gy), target: gl.target, kind: "count" };
   }
@@ -6807,7 +6825,7 @@ const SP_NOTES = {
   "2027": {
     "1": `Money received, not projections or pledges still owed. 1A is everything received less Mackinac Center Action (1B), and 1F is both together. New or recaptured means the household gave this year and nothing last year. 1D counts all giving from new and recaptured Tri-County households, plus the amount of any increase. 1E counts only the amount of the increase, once a household is at least $5,000 above its 2026 giving. The same gift can count toward more than one goal.`,
     "2": `2A and 2B count opportunities with an ask date in 2027 and an ask of $10,000 or more, for the whole team. MCA asks are included, Reason "C4 Gift" is left out, and there is no upper limit on the size of an ask.`,
-    "3": `3A counts completed meetings (action category Meeting) dated in 2027, leaving out networking events; study meetings count as visits. 3B counts completed actions of type “First Visit” (study first visits aren't included).`,
+    "3": `3A counts completed meetings (action category Meeting) dated in 2027, leaving out networking events; study meetings count as visits. 3B counts completed actions of type “First Visit” (study first visits aren't included). 3E counts donors with a completed action of type “Stewardship” and Stewardship Type “Unique Stewardship”, who gave at the 1851 level ($10,000) or above in 2026 or 2027. Each donor counts once.`,
     "4": `4A-1 counts households whose first gift ever was in 2027, against the number in all of 2026. 4A-2 is the share of 2026 donors who have given again in 2027, against the 2026 rate for the full year, so it starts at zero and builds.`
   }
 };
@@ -6839,7 +6857,7 @@ function spRender() {
     const tgt = gl.target ? f(gl.target, gl.kind || "money") : "–";
     // Still waiting on data: say "Loading…" rather than an older number that then jumps
     if (r && r.loading) return `<tr>${goal(gl.text, "", "")}${pri}<td class="sp-wait">Loading…</td><td>${tgt}</td><td class="txt sp-wait">Loading…</td>${who}</tr>`;
-    if (live) return `<tr>${goal(gl.text, r.part ? chipOf("part", "Live, partial", "Counts most of this goal, but not all of it yet") : chipOf("live", "Live"), r.part ? gl.partNote : "")}${pri}
+    if (live) return `<tr>${goal(gl.text, r.part ? chipOf("part", "Live, partial", "Counts most of this goal, but not all of it yet") : chipOf("live", "Live"), r.part ? gl.partNote : r.extra)}${pri}
       <td>${f(r.v, r.kind)}</td><td>${r.target ? f(r.target, r.kind) : "–"}</td><td class="txt">${r.target ? bar(r.v / r.target) : "–"}</td>${who}</tr>`;
     // No live number. A plan with workbook figures (2026) shows those; otherwise say how the goal is tracked
     if (typeof gl.prog === "number") return `<tr>${goal(gl.plan, gl.live ? chipOf("plan", "Plan " + upd) : chipOf("plan", "Manually tracked", `Updated by hand in the plan workbook (last ${upd})`), r ? r.err : gl.why)}${pri}
