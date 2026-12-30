@@ -764,7 +764,10 @@
   .sp-src.live{background:#E6F2F5;color:var(--navy-deep)} .sp-src.plan{background:#F3EFE4;color:#7A6330} .sp-src.part{background:#FDF0D5;color:#7A4B00} .sp-src.todo{background:#ECEFF3;color:#4A5563}
   .sp-sec{margin-bottom:22px} .sp-sec h2{margin:0 0 4px}
   .sp-note2{display:block;font-size:12px;color:var(--muted);font-style:italic;margin-top:2px}
-  .sp-form{max-width:420px;font-style:normal} .sp-form select{border:1px solid var(--line);border-radius:5px;padding:4px 6px;font-size:12px}
+  .sp-frow{display:flex;gap:10px} .sp-frow label{display:block;font-size:12px;font-weight:600;color:var(--navy);flex:0 0 120px;font-style:normal} .sp-frow .sp-fcom{flex:1 1 auto;min-width:0}
+  .sp-frow input,.sp-frow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:400 13px var(--sans);background:#fff;color:inherit}
+  .sp-fbtn{display:flex;gap:12px;align-items:center;margin-top:8px}
+  table.sp-goals tr.sp-ed>td,table.sp-goals tr.sp-edrow>td{background:#F3F8FA} table.sp-goals tr.sp-ed>td:not([rowspan]){border-bottom:0} table.sp-goals tr.sp-edrow>td{padding-top:2px;padding-bottom:12px;white-space:normal}
   .sp-lead{margin:0 0 16px;max-width:90ch;font-size:15px}
   table.sp-goals td.c{text-align:center}
   table.sp-goals td.sp-wait{color:var(--muted);font-style:italic}
@@ -6612,9 +6615,9 @@ const SP_PLAN = {
     { n: "3", title: "Deepen cultivation and stewardship", goals: [
       { id: "3A", pri: "A", who: "Irrer", live: "act:3A", kind: "count", target: 550, text: "Conduct 550 visits" },
       { id: "3B", pri: "A", who: "Irrer / Rickel", live: "act:3B", kind: "count", target: 132, text: "Make 24% of total visits (132) first-time visits" },
-      { id: "3C-1", pri: "A", who: "Vitaly", track: "hand", kind: "count", target: 5, text: "Host 5 donor events (salon dinners, 40th birthday party)",
+      { id: "3C-1", pri: "A", who: "Vitale", demoWho: "Events Director", track: "hand", kind: "count", target: 5, text: "Host 5 donor events (salon dinners, 40th birthday party)",
         why: "To be counted from RE events later." },
-      { id: "3C-2", pri: "A", who: "Vitaly / Rickel", track: "hand", kind: "count", target: 5, text: "Of those 5 donor-hosted events, get 5 new or recaptured donors",
+      { id: "3C-2", pri: "A", who: "Vitale / Rickel", demoWho: "Events Director / Research Director", track: "hand", kind: "count", target: 5, text: "Of those 5 donor-hosted events, get 5 new or recaptured donors",
         why: "May be linked later, from who attended an event and then had a first visit." },
       { id: "3E", pri: "B", who: "Smith", track: "hand", kind: "count", target: 15, text: "Personally steward or engage 15 donors in the 1851 Society and above through unique gestures (drive a donor to an event, thoughtful gift, invite to golf)",
         why: "To be counted from an RE attribute later." }] },
@@ -6765,10 +6768,11 @@ function spEditSave() {
 function spEditForm(gl) {
   const e = SP.edit, dis = e.busy ? " disabled" : "";
   const inp = gl.kind === "status"
-    ? `<select data-spf="val"${dis} aria-label="Status"><option value="">Not entered</option>${SP_STATUS.map(x => `<option${x === e.val ? " selected" : ""}>${x}</option>`).join("")}</select>`
-    : `<input type="text" inputmode="decimal" maxlength="15" data-spf="val" value="${esc(e.val)}" placeholder="${gl.kind === "money" ? "Dollars so far" : "Number so far"}" aria-label="So far"${dis}>`;
-  return `<div class="chk-form sp-form">${inp}<input type="text" maxlength="200" data-spf="com" value="${esc(e.com)}" placeholder="Comment (optional)" aria-label="Comment"${dis}>
-    <div><button type="button" class="chk-btn" data-sp-save="1"${dis}>${e.busy ? "Saving…" : "Save"}</button><button type="button" class="chk-btn link" data-sp-cancel="1"${dis}>Cancel</button></div>${e.err ? `<div class="chk-err" role="alert">${esc(e.err)}</div>` : ""}</div>`;
+    ? `<select data-spf="val"${dis}><option value="">Not entered</option>${SP_STATUS.map(x => `<option${x === e.val ? " selected" : ""}>${x}</option>`).join("")}</select>`
+    : `<input type="text" inputmode="decimal" maxlength="15" data-spf="val" value="${esc(e.val)}"${dis}>`;
+  return `<div class="sp-form"><div class="sp-frow"><label>${gl.kind === "status" ? "Status" : gl.kind === "money" ? "Dollars so far" : "Number so far"}${inp}</label>
+      <label class="sp-fcom">Comment (optional)<input type="text" maxlength="200" data-spf="com" value="${esc(e.com)}"${dis}></label></div>
+    <div class="sp-fbtn"><button type="button" class="btn primary sm" data-sp-save="1"${dis}>${e.busy ? "Saving…" : "Save"}</button><button type="button" class="chk-btn link" data-sp-cancel="1"${dis}>Cancel</button></div>${e.err ? `<div class="chk-err" role="alert">${esc(e.err)}</div>` : ""}</div>`;
 }
 $("sp-body").addEventListener("click", ev => {
   const b = ev.target.closest("[data-sp-edit],[data-sp-save],[data-sp-cancel]"); if (!b) return;
@@ -6823,7 +6827,7 @@ function spRender() {
     const f = (x, kind) => kind === "pct" ? (x * 100).toFixed(1).replace(/\.0$/, "") + "%" : kind === "count" ? Math.round(x).toLocaleString("en-US") : short(x);
     const small = t => t ? `<span class="sp-note2">${esc(t)}</span>` : "";
     const pri = plan.noPri ? "" : `<td class="c">${esc(gl.pri || "–")}</td>`, who = `<td class="txt">${esc((window.HUB_DEMO && gl.demoWho) || gl.who || "–")}</td>`;
-    const goal = (text, chip, why) => `<td class="txt"><b>${esc(gl.id)})</b> ${esc(text)}${chip}${small(gl.note)}${small(why)}${SP.edit && SP.edit.id === gl.id ? spEditForm(gl) : ""}</td>`;
+    const goal = (text, chip, why) => `<td class="txt"><b>${esc(gl.id)})</b> ${esc(text)}${chip}${small(gl.note)}${small(why)}</td>`;
     const tgt = gl.target ? f(gl.target, gl.kind || "money") : "–";
     // Still waiting on data: say "Loading…" rather than an older number that then jumps
     if (r && r.loading) return `<tr>${goal(gl.text, "", "")}${pri}<td class="sp-wait">Loading…</td><td>${tgt}</td><td class="txt sp-wait">Loading…</td>${who}</tr>`;
@@ -6839,8 +6843,10 @@ function spRender() {
     const chip = chipOf("plan", "Kept by hand", "Not counted from data yet, so someone enters it here");
     const more = x && (has || x.com) ? `${x.com ? x.com + " · " : ""}Updated ${chkWhen(x.on)}${x.by ? " by " + x.by : ""}` : "";
     const btn = CHK.loaded && CHK.canEdit && !(SP.edit && SP.edit.id === gl.id) ? `<br><button type="button" class="chk-btn" data-sp-edit="${esc(gl.id)}" aria-label="Edit progress for goal ${esc(gl.id)}">Edit</button>` : "";
-    return `<tr>${goal(gl.text, chip, more || gl.why)}${pri}<td${has ? "" : ' class="sp-wait"'}>${!has ? none : num1 !== null && isFinite(num1) ? f(num1, gl.kind) : esc(x.val)}${btn}</td><td>${tgt}</td>
-      <td class="txt${num1 !== null && gl.target ? "" : " sp-wait"}">${num1 !== null && isFinite(num1) && gl.target ? bar(num1 / gl.target) : "–"}</td>${who}</tr>`;
+    // Editing: the goal, priority and persons cells stretch down, and the boxes sit under So far / Target / Progress
+    const ed = CHK.canEdit && SP.edit && SP.edit.id === gl.id, span = h => ed ? h.replace("<td", '<td rowspan="2"') : h;
+    return `<tr${ed ? ' class="sp-ed"' : ""}>${span(goal(gl.text, chip, more || gl.why))}${pri ? span(pri) : ""}<td${has ? "" : ' class="sp-wait"'}>${!has ? none : num1 !== null && isFinite(num1) ? f(num1, gl.kind) : esc(x.val)}${btn}</td><td>${tgt}</td>
+      <td class="txt${num1 !== null && gl.target ? "" : " sp-wait"}">${num1 !== null && isFinite(num1) && gl.target ? bar(num1 / gl.target) : "–"}</td>${span(who)}</tr>${ed ? `<tr class="sp-edrow"><td class="txt" colspan="3">${spEditForm(gl)}</td></tr>` : ""}`;
   };
   // Redrawn when data arrives in the background: keep the cursor in the box someone is typing in
   const ae = document.activeElement, fk = ae && body.contains(ae) && ae.dataset.spf, pos = fk && ae.tagName === "INPUT" ? ae.selectionStart : null;
